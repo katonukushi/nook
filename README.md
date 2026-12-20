@@ -28,6 +28,11 @@ feature, its states are the behaviour. See [`docs/design.md`](docs/design.md).
 - [Clickable prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57)
 - [`prototype/index.html`](prototype/index.html): the first static HTML prototype
 
+## Preview deploy
+
+Every push to `main` builds the interface and deploys it to Cloudflare Workers as a static
+preview; pull requests get their own preview version. Setup: [`docs/deploy.md`](docs/deploy.md).
+
 ## Non-goals
 
 - Replacing claude.ai (artifacts, connectors, settings stay there)
