@@ -7,13 +7,13 @@ feature, and its states are the behaviour the code has to implement.
 |---|---|
 | Figma file | [nook wireframes](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes) |
 | Clickable prototype | [Open prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57) |
-| Static HTML prototype | [`prototype/index.html`](../prototype/index.html) |
+| Static HTML prototype | [`prototype/index.html`](../prototype/index.html) (first sketch; Figma is now ahead of it) |
 
 ## Pages in the Figma file
 
 | Page | What it holds |
 |---|---|
-| [Hi-fi wireframe](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=0-1) | The main screen, 1:1 with the HTML prototype |
+| [Hi-fi wireframe](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=0-1) | The main screen, built from the elements; identical to prototype screen 1 |
 | [Lo-fi wireframe](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=2-2) | The same screen in black and white |
 | [Hi-fi elements](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=7-26) | Every element as a component, with its states |
 | [HTA](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=7-165) | Hierarchical task analyses of the core behaviour |
