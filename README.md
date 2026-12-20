@@ -19,6 +19,15 @@ hub; nook is the small, focused room next to it.
   own subscription through Anthropic's own flow. No token handling, no API proxy.
 - **Minimal.** One input box, one chat pane, one sidebar. Early-ChatGPT simple.
 
+## Design
+
+The interface is designed in Figma, and the interface is the spec: each element is a
+feature, its states are the behaviour. See [`docs/design.md`](docs/design.md).
+
+- [Figma file](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes): wireframes, elements, HTA
+- [Clickable prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57)
+- [`prototype/index.html`](prototype/index.html): the first static HTML prototype
+
 ## Non-goals
 
 - Replacing claude.ai (artifacts, connectors, settings stay there)
