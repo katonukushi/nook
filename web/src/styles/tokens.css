@@ -1,0 +1,61 @@
+/* Generated from the Figma file "nook wireframes", version "v1 spec (frozen)".
+   Variables: collection "nook · Light UI". Text styles: nook/*.
+   Do not edit by hand; change Figma, then regenerate. */
+
+:root {
+  --surface-base: #ffffff;
+  --text-primary: #24211e;
+  --text-secondary: #6b655d;
+  --text-disabled: #a39d94;
+  --surface-subtle: #f6f3ee;
+  --surface-selected: #efebe4;
+  --surface-disabled: #eeeae4;
+  --surface-primary-action: #2b2723;
+  --border-subtle: #e7e2da;
+  --border-input: #e3ddd4;
+  --status-running: #3f8a5f;
+  --status-running-surface: #eff6f0;
+  --status-running-border: #cfe3d4;
+  --status-saved-outline: #8a8378;
+  --status-archived: #5f5a53;
+  --status-archived-surface: #f4f2ee;
+  --status-archived-border: #e2ddd5;
+  --status-failed: #c1664c;
+  --status-failed-surface: #fcf1ec;
+  --status-failed-border: #f1d2c6;
+  --workspace-default-accent: #3f8a5f;
+  --feedback-copied: #3f8a5f;
+  --diff-addition: #246844;
+  --diff-addition-surface: #eaf6ee;
+  --space-0: 0px;
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --radius-2: 2px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-999: 999px;
+  /* Not in Figma yet: removed lines in diffs reuse the failed colours. */
+  --diff-removal: var(--status-failed);
+  --diff-removal-surface: var(--status-failed-surface);
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.type-display { font-family: var(--font-sans); font-weight: 700; font-size: 32px; line-height: 40px; letter-spacing: -0.5px; }
+.type-chat-body { font-family: var(--font-sans); font-weight: 400; font-size: 16px; line-height: 24px; }
+.type-section-heading { font-family: var(--font-sans); font-weight: 600; font-size: 18px; line-height: 24px; }
+.type-documentation-note { font-family: var(--font-sans); font-weight: 400; font-size: 14px; line-height: 22px; }
+.type-ui-emphasis { font-family: var(--font-sans); font-weight: 500; font-size: 14px; line-height: 20px; }
+.type-metadata { font-family: var(--font-sans); font-weight: 400; font-size: 12px; line-height: 16px; }
+.type-ui-body { font-family: var(--font-sans); font-weight: 400; font-size: 14px; line-height: 20px; }
+.type-compact-label { font-family: var(--font-sans); font-weight: 500; font-size: 12px; line-height: 16px; }
+.type-code { font-family: var(--font-mono); font-weight: 400; font-size: 13px; line-height: 18px; }
+.type-control-label { font-family: var(--font-sans); font-weight: 600; font-size: 14px; line-height: 20px; }

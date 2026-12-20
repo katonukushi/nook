@@ -10,5 +10,8 @@
     "not_found_handling": "404-page"
   },
   "workers_dev": true,
-  "preview_urls": true
+  "preview_urls": true,
+  // Needed by `wrangler preview`, which Workers Builds runs for branch previews.
+  // Empty: previews use the top-level settings above.
+  "previews": {}
 }
