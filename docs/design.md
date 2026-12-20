@@ -33,6 +33,7 @@ feature, and its states are the behaviour the code has to implement.
 | Model picker | — | Under the composer: model, effort and approval mode for the next message. | #18, #9 |
 | Copy resume command | Default · Copied | Copies `cd <folder> && claude --resume <id>`. | #7 |
 | Sidebar controls | Workspace chip · New chat · Search (Empty, Typing) | Names the folder; starts a session there; filters this workspace only. | #4, #7 |
+| Sidebar footer | — | Pinned to the bottom of the sidebar: nook, who is signed in to Claude Code and their plan, and a settings gear (settings not defined yet). | #7 |
 
 ## Core behaviour (HTA)
 
