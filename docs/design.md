@@ -8,7 +8,6 @@ feature, and its states are the behaviour the code has to implement.
 | Figma file | [nook wireframes](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes) |
 | Clickable prototype | [Open prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57) |
 | Front end (code) | [`web/`](../web/), built from the frozen Figma version **v1 spec (frozen)**; tokens in `web/src/styles/tokens.css` |
-| Static HTML prototype | [`prototype/index.html`](../prototype/index.html) (first sketch; Figma is now ahead of it) |
 
 ## Pages in the Figma file
 

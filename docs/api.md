@@ -61,6 +61,6 @@ arrives as an event.
 ## Mock back end
 
 Without `VITE_NOOK_API_URL` the app uses [`mock.ts`](../web/src/api/mock.ts): queries return
-the prototype's sample data, commands are accepted with no effect. The dev panel
+the sample data from the Figma prototype, commands are accepted with no effect. The dev panel
 (bottom right) lists every command sent and switches scenarios, also via
 `?scenario=conversation|running|queued|new-chat|archived|failed`.

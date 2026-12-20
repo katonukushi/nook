@@ -1,71 +1,103 @@
 # nook
 
-A minimal, per-workspace web chat for your local Claude Code sessions.
+A minimal web chat for your local Claude Code sessions, with **one workspace per folder**.
 
-One folder = one workspace. Open a workspace in a browser tab and you see only
-its sessions, its memory and its agents, nothing else. claude.ai stays your main
-hub; nook is the small, focused room next to it.
+Open a workspace in its own browser tab and you see only that folder's sessions, memory
+and agents, nothing else. claude.ai stays your main hub; nook is the small, focused room
+next to it, running on your own Claude subscription through the official `claude` program.
 
-## Idea
+![nook: one workspace with its sessions, a conversation with Claude's background activity opened to a diff, and the composer](docs/images/nook.png)
 
-- **Workspace = folder.** Each workspace is a directory with its own
-  `CLAUDE.md`, `.claude/agents`, skills and session history.
-- **Separate memory.** Each workspace gets its own Claude Code config folder,
-  so nothing global leaks in (to verify: `CLAUDE_CONFIG_DIR`).
-- **Sidebar of sessions.** Past sessions are read from disk and listed as
-  inactive. Click one to read the dialog; send a message to resume it.
-- **Runs the real thing.** nook starts the unmodified `claude` program
-  (`claude -p --resume <id> --output-format stream-json`) and signs in with your
-  own subscription through Anthropic's own flow. No token handling, no API proxy.
-- **Minimal.** One input box, one chat pane, one sidebar. Early-ChatGPT simple.
+## Status
 
-## Design
+| Milestone | State |
+|---|---|
+| **M1 · Interface**: design in Figma, front end, deploy pipeline | ✅ done |
+| **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | next |
+| **M2 · Local server**: the back end that makes the interface live | next |
+| M3 · Separate workspaces, M4 · Nice to have | later |
 
-The interface is designed in Figma, and the interface is the spec: each element is a
-feature, its states are the behaviour. See [`docs/design.md`](docs/design.md).
+Right now the front end runs against a **mock back end** with sample data: every screen
+and state from the design works, and every action is logged instead of executed.
+Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
+[issues](https://github.com/katonukushi/nook/issues).
 
-- [Figma file](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes): wireframes, elements, HTA
-- [Clickable prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57)
-- [`prototype/index.html`](prototype/index.html): the first static HTML prototype
-
-## Preview deploy
-
-Cloudflare Workers Builds deploys the interface as a static preview on every push to `main`;
-other branches get their own preview URL. Setup: [`docs/deploy.md`](docs/deploy.md).
-
-## Non-goals
-
-- Replacing claude.ai (artifacts, connectors, settings stay there)
-- Exposing Claude as an API for other apps
-- Multi-user hosting
-
-## Layout
+## How it works
 
 ```
-nook/
-  web/         front end: TypeScript + Preact, renders state, forwards every action
-  server/      local server: lists sessions, runs claude, streams output (planned)
-  prototype/   first static HTML prototype, served at /prototype/
-  docs/        design.md (Figma ↔ code), api.md (contract), deploy.md
+ browser tab (one per workspace)                 your machine
+┌──────────────────────────────┐   commands    ┌────────────────────────────┐
+│ web/  front end              │ ────────────▶ │ server/  nook server (M2)  │
+│ draws state, forwards every  │               │ runs the unmodified        │
+│ action through dispatch()    │ ◀──────────── │ `claude` in the folder,    │
+└──────────────────────────────┘ queries+events│ reads its session files    │
+                                               └────────────────────────────┘
 ```
 
-## Develop
+- **The front end is "dead" by design.** It shows what the back end sends and turns every
+  click that asks for work into a typed command. Only visual things (typing, the
+  dictation waveform, opening a diff) stay in the browser.
+- **The contract is written down:** 3 queries, 12 commands, 3 events, in
+  [`web/src/api/contract.ts`](web/src/api/contract.ts) and [`docs/api.md`](docs/api.md).
+- **A workspace is a folder.** Claude Code already stores sessions per folder; nook adds a
+  backup so they survive Claude Code's 30-day cleanup.
+
+## Quick start
 
 ```
 npm install
-npm run dev      # front end with the mock back end at http://localhost:5173
-npm run check    # lint, typecheck, tests, build: what CI runs
+npm run dev       # front end with the mock back end: http://localhost:5173
+npm run check     # lint, typecheck, tests, build: the same as CI
 ```
 
-The front end is "dead" by design: it shows what the back end sends and forwards
-every action as a typed command. See [`docs/api.md`](docs/api.md).
+Try `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open the
+**Mock back end** panel (top right) to see the commands the front end sends.
 
-## Usage (planned)
+## Project layout
 
 ```
-nook ~/workspaces/traveling   # opens http://localhost:<port> for that workspace
+web/        front end: TypeScript, Preact, Vite
+  src/api/    contract, runtime decoders, mock and HTTP adapters
+  src/core/   dispatch() and helpers
+  src/ui/     components, one per Figma element
+docs/       design.md, api.md, deploy.md, images
+scripts/    build post-processing
+server/     local nook server (M2, not started)
 ```
 
-## Note
+## Design
+
+The interface is designed in Figma and the code follows the frozen version **v1 spec
+(frozen)**, tagged `design-v1` here. Every element is a feature, and its variants are its
+states. Colours and type are generated from the Figma variables into
+[`tokens.css`](web/src/styles/tokens.css).
+
+- [Figma file](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes): wireframes, elements, task analysis
+- [Clickable Figma prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57)
+- [`docs/design.md`](docs/design.md): every element, its states and its issue
+
+## Code quality
+
+Strong types, no workarounds. TypeScript runs at its strictest settings, and ESLint
+forbids `any`, type assertions, non-null assertions, `@ts-ignore` and inline disables.
+Data from the network is decoded field by field before the app uses it.
+
+## Deploy
+
+Cloudflare Workers Builds deploys the front end (with the mock back end) on every push
+to `main`; other branches get a preview behind Cloudflare Access. The nook server is
+never deployed: it runs next to Claude Code on your machine.
+Details: [`docs/deploy.md`](docs/deploy.md).
+
+## Ground rules
+
+- Always run the unmodified `claude` program, signed in with your own subscription.
+- Never read, store or forward sign-in tokens.
+- Never expose nook as an API for other apps.
+- Never put "Claude" in the product name.
 
 nook runs Claude Code; it is not made by or affiliated with Anthropic.
+
+## Licence
+
+Not chosen yet ([#13](https://github.com/katonukushi/nook/issues/13)).
