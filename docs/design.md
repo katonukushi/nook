@@ -23,7 +23,7 @@ feature, and its states are the behaviour the code has to implement.
 
 | Element | States | Meaning | Issue |
 |---|---|---|---|
-| Status marker | Active · Inactive · Archived · Error | Green: Claude is running. Grey ring: saved on disk; sending resumes it. Amber: only in nook's backup. Terracotta: last run failed. Warm, calm colours on purpose: nothing should feel alarming. | #5, #16 |
+| Status marker | Active · Inactive · Archived · Error | Green: Claude is running. Grey ring: saved on disk; sending resumes it. Dark grey square: only in nook's backup. Terracotta: last run failed. Warm, calm colours on purpose: nothing should feel alarming. | #5, #16 |
 | Session row | State × Open | One session in the sidebar; click opens it. Open = shown in the chat pane. | #5, #7 |
 | Status tag | Active · Inactive · Archived · Error | The open session's state, in the header. | #7, #16 |
 | Background activity | Collapsed (default) · Expanded · Diff | What Claude Code did behind the scenes. Hidden unless you open it. | #15 |
