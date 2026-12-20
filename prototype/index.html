@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nook interface</title>
+<meta name="claude:search" content="A static prototype of nook, a per-workspace web chat for local Claude Code sessions, shown like a screenshot. A sidebar lists one workspace's sessions as active, earlier or archived from backup; the main pane shows a conversation with tool-call rows and a message box. Plain, light, early-chatbot style interface with sample travel sessions.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1b1b1a);--side:light-dark(#f7f7f5,#222221);--ink:light-dark(#1d1d1b,#ecebe8);--mute:light-dark(#6f6e69,#a3a29d);--line:light-dark(#e6e5e1,#34332f);--soft:light-dark(#efeee9,#2c2b28);--acc:light-dark(#0f7b74,#4fc1b8);--warn:light-dark(#9a5b00,#e0a548)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+code{font-size:14px;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<style>
+.wrap{overflow-x:auto;height:100%}
+.app{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:100%;min-width:880px}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;gap:10px}
+.brand{font-size:20px;font-weight:700;letter-spacing:-.01em;padding:0 8px}
+.ws{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}
+.ws div{display:flex;flex-direction:column;line-height:1.25}
+.ws small{color:var(--mute);font-size:13px}
+.new{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;font-weight:500}
+.search{min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-size:15px}
+.list{flex:1;display:flex;flex-direction:column;gap:2px}
+.list h3{font-size:13px;font-weight:500;color:var(--mute);margin:12px 10px 4px}
+.s{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 10px;border-radius:8px}
+.s.on{background:var(--soft);font-weight:500}
+.s span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.s small{color:var(--mute);font-size:13px;flex:none}
+.live,.idle,.arch{width:8px;height:8px;flex:none;border-radius:50%}
+.live{background:var(--acc)}.idle{border:1.5px solid var(--mute)}.arch{background:var(--warn);border-radius:2px}
+.foot{border-top:1px solid var(--line);padding:10px 8px 0;font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+.foot b{color:var(--ink);font-weight:500}
+.note{font-size:13px;color:var(--mute);padding:0 10px;margin:0}
+</style>
+<div class="wrap"><div class="app">
+<aside>
+  <div class="brand">nook</div>
+  <div class="ws"><i class="dot"></i><div><b>traveling</b><small>~/workspaces/traveling</small></div></div>
+  <div class="new">＋ New chat</div>
+  <div class="search">Search this workspace</div>
+  <div class="list">
+    <h3>Active</h3>
+    <div class="s on"><i class="live"></i><span>Lisbon in March: 5-day plan</span><small>now</small></div>
+    <h3>Earlier</h3>
+    <div class="s"><i class="idle"></i><span>Rail passes Germany to Portugal</span><small>2 h</small></div>
+    <div class="s"><i class="idle"></i><span>Packing list, carry-on only</span><small>Yesterday</small></div>
+    <div class="s"><i class="idle"></i><span>Daily budget, Lisbon vs Porto</span><small>3 d</small></div>
+    <div class="s"><i class="idle"></i><span>Hotel shortlist, Alfama</span><small>Last week</small></div>
+    <h3>Archived from backup</h3>
+    <div class="s"><i class="arch"></i><span>Barcelona trip notes (Oct)</span><small>47 d</small></div>
+  </div>
+  <p class="note">Sample sessions</p>
+  <div class="foot">
+    <span>Keeps chats: <b>99,999 days</b></span>
+    <span>Backup: <b>6 sessions archived</b></span>
+    <span>Runs Claude Code · your subscription</span>
+  </div>
+</aside>
+
+<style>
+main{display:flex;flex-direction:column;min-height:100%}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px;flex-wrap:wrap}
+header h1{font-size:16px;font-weight:600;margin:0;flex:1}
+.tag{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.copy{font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);white-space:nowrap}
+.feed{flex:1;padding:24px 16px}
+.col{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.u{align-self:flex-end;background:var(--soft);padding:10px 14px;border-radius:14px;max-width:85%}
+.a p{margin:0 0 10px}.a p:last-child{margin:0}
+.a ul{margin:0 0 10px;padding-left:20px}
+.tool{font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:10px}
+.tool div{padding:8px 12px}
+.tool pre{margin:0;padding:0 12px 12px;font-size:13px;white-space:pre-wrap}
+</style>
+<main>
+  <header>
+    <h1>Lisbon in March: 5-day plan</h1>
+    <span class="tag">active</span>
+    <span class="copy">Copy resume command</span>
+  </header>
+  <div class="feed">
+    <div class="col">
+      <div class="u">Plan 5 days in Lisbon in late March. I like walking and food markets, no guided tours.</div>
+      <div class="tool"><div>▾ Read notes/preferences.md</div><pre>- budget: mid
+- walking: yes, up to 15 km a day
+- avoid: tours, early starts</pre></div>
+      <div class="a">
+        <p>Here's a walking-first plan built around your notes:</p>
+        <ul>
+          <li><b>Day 1</b>: Baixa and Chiado, sunset at a viewpoint</li>
+          <li><b>Day 2</b>: Alfama on foot, lunch at a market hall</li>
+          <li><b>Day 3</b>: Belém along the river</li>
+          <li><b>Day 4</b>: Príncipe Real and LX Factory</li>
+          <li><b>Day 5</b>: Free day, buffer for rain</li>
+        </ul>
+        <p>I saved it to <code>plans/lisbon.md</code>.</p>
+      </div>
+      <div class="tool"><div>▸ Write plans/lisbon.md</div></div>
+      <div class="u">Swap day 5 for a day trip.</div>
+      <div class="a"><p>Sintra works well by train from Rossio. I've updated day 5 in <code>plans/lisbon.md</code> and kept a rain fallback.</p></div>
+    </div>
+  </div>
+
+<style>
+.inp{padding:0 16px 16px}
+.box{max-width:720px;margin:0 auto;border:1px solid var(--line);border-radius:16px;background:var(--bg);padding:12px 10px 8px 14px;box-shadow:0 1px 3px light-dark(#0000000d,#0000004d)}
+.ph{color:var(--mute);min-height:44px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.send{border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;padding:8px 14px;opacity:.35}
+</style>
+  <div class="inp">
+    <div class="box">
+      <div class="ph">Message this workspace…</div>
+      <div class="row"><small>Resumes: claude -p --resume 7f3a91c2</small><span class="send">Send</span></div>
+    </div>
+  </div>
+</main>
+</div></div>
+</body>
+</html>
