@@ -5,10 +5,9 @@ builds the site into `dist/` and deploys it to the Worker `nook`. Every other br
 gets a preview build with its own URL, and Cloudflare posts the preview link on the
 pull request.
 
-**What is deployed:** only the browser UI, as a static preview with sample data.
-Today that is `prototype/`; once `web/` exists (#7), the build serves `web/` at `/` and
-keeps the prototype at `/prototype/`. The nook server, which runs Claude Code on
-your machine, is never deployed, because it must stay on localhost.
+**What is deployed:** only the front end from `web/`, running against the mock back end
+with sample data. The nook server, which runs Claude Code on your machine, is never
+deployed, because it must stay on localhost.
 
 ## Cloudflare settings
 
@@ -30,8 +29,8 @@ Wrangler's version comes from `package.json`.
 
 | File | Purpose |
 |---|---|
-| `wrangler.jsonc` | Worker name `nook`, serves `dist/` as static assets |
-| `scripts/build.mjs` | Copies `prototype/` (later `web/`) into `dist/`, adds `_headers` and `404.html` |
+| `wrangler.jsonc` | Worker name `nook`, serves `dist/` as static assets; the empty `previews` block is required by `wrangler preview` (branch previews) |
+| `scripts/build.mjs` | Runs after `vite build`: adds `_headers` and `404.html` to `dist/` |
 | `package.json` | Pins Wrangler 4 and the `build`, `preview`, `deploy` scripts |
 | `.github/workflows/deploy.yml` | Build check only (no deploy): build plus `wrangler deploy --dry-run` on every push and PR |
 
@@ -45,6 +44,6 @@ npm run deploy    # build + deploy, after `npx wrangler login`
 
 ## Keeping it private
 
-The `workers.dev` address is public. Pages are marked `noindex`, but anyone with the
-link can open them. To limit who can see the preview, put it behind
-Cloudflare Access (*Zero Trust → Access → Applications*).
+Branch previews sit behind Cloudflare Access: opening one asks you to sign in.
+The production `workers.dev` address is marked `noindex`; to make it private as well,
+add it to Cloudflare Access (*Zero Trust → Access → Applications*).
