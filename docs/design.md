@@ -32,8 +32,8 @@ feature, and its states are the behaviour the code has to implement.
 | Composer | Empty · Typing · Dictating · Running · Running, typing · Queued · Archived | Where you write; the box grows with the text. While Claude runs you can write ahead and queue, send now or drop. Archived shows no box, only Restore. No technical hints. | #6, #17, #18, #19, #20 |
 | Model picker | — | Under the composer: model, effort and approval mode for the next message. | #18, #9 |
 | Copy resume command | Default · Copied | Copies `cd <folder> && claude --resume <id>`. | #7 |
-| Sidebar controls | Workspace chip · New chat · Search (Empty, Typing) | Names the folder; starts a session there; filters this workspace only. | #4, #7 |
-| Sidebar footer | — | Pinned to the bottom of the sidebar: nook, who is signed in to Claude Code and their plan, and a settings gear (settings not defined yet). | #7 |
+| Sidebar controls | Workspace chip · New chat · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer). New chat starts a session in that folder; search filters this workspace only. | #4, #7 |
+| Sidebar footer | — | Pinned to the bottom of the sidebar: nook, the workspace's folder path, and a settings gear (settings not defined yet). | #7 |
 
 ## Core behaviour (HTA)
 
