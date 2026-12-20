@@ -28,11 +28,11 @@ feature, and its states are the behaviour the code has to implement.
 | Status tag | Active · Inactive · Archived · Error | The open session's state, in the header. | #7, #16 |
 | Background activity | Collapsed (default) · Expanded · Diff | What Claude Code did behind the scenes. Hidden unless you open it. | #15 |
 | Message | User · Assistant · Streaming · Error | One turn. Streaming shows a green cursor; Error ends a failed run. | #6, #16 |
-| Send button | Disabled · Ready · Stop | Empty box: disabled. Typing: ready. While Claude replies: terracotta Stop ends the run. | #6 |
-| Composer | Empty · Typing · Running · Read-only | Where you write. No technical hints (no resume command shown). Read-only for archived chats: asks "Do you want to restore this chat?" with a Restore button. | #6, #17 |
+| Composer button | Plus · Mic · Send · Stop · Stop dictation · Queue | Icon buttons inside the composer. Plus holds more actions (not defined yet). Stop ends a run. Queue lines up a message while Claude works. | #18, #19 |
+| Composer | Empty · Typing · Dictating · Running · Running, typing · Queued · Archived | Where you write; the box grows with the text. While Claude runs you can write ahead and queue, send now or drop. Archived shows no box, only Restore. No technical hints. | #6, #17, #18, #19, #20 |
+| Model picker | — | Under the composer: model, effort and approval mode for the next message. | #18, #9 |
 | Copy resume command | Default · Copied | Copies `cd <folder> && claude --resume <id>`. | #7 |
 | Sidebar controls | Workspace chip · New chat · Search (Empty, Typing) | Names the folder; starts a session there; filters this workspace only. | #4, #7 |
-| Archived banner | — | "Archived chat. Claude Code removed its copy; nook kept this one." | #11, #17 |
 
 ## Core behaviour (HTA)
 
@@ -47,9 +47,9 @@ Starts on screen 1. Clicking sidebar entries moves between screens; elements cha
 
 | Screen | Reached by | Try |
 |---|---|---|
-| 1 Conversation | Lisbon session | Click the activity summary, then the edited file to see its diff. Click the box, Send, Stop. |
+| 1 Conversation | Lisbon session | Click the activity summary, then the edited file to see its diff. In the composer: mic to dictate, click the box to type, Send, then write ahead and Queue. |
 | 2 New chat | + New chat | Click the box and Send. |
-| 3 Archived chat | Barcelona session | Banner, then answer Restore in the composer. |
+| 3 Archived chat | Barcelona session | The composer is an archived panel; Restore turns it into a normal composer. |
 | 4 Failed run | Rail passes session | Terracotta marker, failed tag, error note. |
 
 ## Colours
