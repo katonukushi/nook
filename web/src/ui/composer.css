@@ -1,0 +1,93 @@
+.composer {
+  flex: none;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.box {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--surface-base);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+}
+.box--dictating { align-items: center; }
+.box:focus-within { border-color: var(--border-input); box-shadow: 0 1px 3px rgb(0 0 0 / 5%), 0 0 0 3px var(--surface-subtle); }
+.box__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 200px;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--text-primary);
+}
+.box__input::placeholder { color: var(--text-secondary); }
+
+.cbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  width: 36px; height: 36px; flex: none;
+  border-radius: 10px;
+  color: var(--text-secondary);
+}
+.cbtn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+.cbtn--send, .cbtn--queue { background: var(--surface-primary-action); color: var(--surface-base); }
+.cbtn--send:hover, .cbtn--queue:hover { background: var(--surface-primary-action); color: var(--surface-base); opacity: 0.9; }
+.cbtn--stop, .cbtn--stop-dictation { background: var(--surface-subtle); color: var(--text-primary); }
+.cbtn--queue { width: auto; padding: 0 12px 0 10px; }
+
+.waveform {
+  flex: 1; min-width: 0; height: 36px;
+  display: flex; align-items: center; gap: 4px; overflow: hidden;
+}
+.waveform span { width: 2px; flex: none; border-radius: 1px; background: var(--text-secondary); animation: level 900ms ease-in-out infinite alternate; }
+@keyframes level { from { transform: scaleY(1); } to { transform: scaleY(1.8); } }
+
+.queued {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.queued__label { color: var(--text-secondary); }
+.queued__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queued__now { padding: 4px 8px; border-radius: 6px; }
+.queued__now:hover { background: var(--surface-selected); }
+
+.archived {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 12px 14px 16px;
+  border: 1px solid var(--status-archived-border);
+  border-radius: 16px;
+  background: var(--status-archived-surface);
+}
+.archived__icon { color: var(--status-archived); display: inline-flex; }
+.archived__text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.archived__text .type-ui-body { color: var(--text-secondary); }
+.restore { padding: 9px 16px; border-radius: 10px; background: var(--surface-primary-action); color: var(--surface-base); }
+
+.model-picker { display: flex; justify-content: flex-end; align-items: center; gap: 14px; height: 32px; padding: 0 8px; }
+.select { position: relative; display: inline-flex; align-items: center; gap: 2px; color: var(--text-secondary); }
+.select select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 2px 14px 2px 2px;
+  cursor: pointer;
+}
+.select svg { position: absolute; right: 0; pointer-events: none; }
+.select--emphasis { color: var(--text-primary); }
+.select--emphasis select { font-weight: 500; }
+.select:focus-within { outline: 2px solid var(--border-input); border-radius: 6px; }

@@ -1,7 +1,7 @@
-name: Build check
+name: Check
 
 # Deploys are done by Cloudflare Workers Builds (connected in the Cloudflare dashboard).
-# This workflow only checks that the site still builds, on every push and pull request.
+# This workflow keeps main healthy: strict lint, typecheck, tests and the production build.
 on:
   push:
     branches: [main]
@@ -11,14 +11,17 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
       - run: npx wrangler deploy --dry-run

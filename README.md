@@ -39,14 +39,26 @@ other branches get their own preview URL. Setup: [`docs/deploy.md`](docs/deploy.
 - Exposing Claude as an API for other apps
 - Multi-user hosting
 
-## Planned layout
+## Layout
 
 ```
 nook/
-  server/      tiny local server: lists sessions, spawns claude, streams output
-  web/         single-page UI: sidebar + chat pane + input
-  workspaces/  example workspace folders (gitignored in real use)
+  web/         front end: TypeScript + Preact, renders state, forwards every action
+  server/      local server: lists sessions, runs claude, streams output (planned)
+  prototype/   first static HTML prototype, served at /prototype/
+  docs/        design.md (Figma ↔ code), api.md (contract), deploy.md
 ```
+
+## Develop
+
+```
+npm install
+npm run dev      # front end with the mock back end at http://localhost:5173
+npm run check    # lint, typecheck, tests, build: what CI runs
+```
+
+The front end is "dead" by design: it shows what the back end sends and forwards
+every action as a typed command. See [`docs/api.md`](docs/api.md).
 
 ## Usage (planned)
 
