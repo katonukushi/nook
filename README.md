@@ -30,8 +30,8 @@ feature, its states are the behaviour. See [`docs/design.md`](docs/design.md).
 
 ## Preview deploy
 
-Every push to `main` builds the interface and deploys it to Cloudflare Workers as a static
-preview; pull requests get their own preview version. Setup: [`docs/deploy.md`](docs/deploy.md).
+Cloudflare Workers Builds deploys the interface as a static preview on every push to `main`;
+other branches get their own preview URL. Setup: [`docs/deploy.md`](docs/deploy.md).
 
 ## Non-goals
 
