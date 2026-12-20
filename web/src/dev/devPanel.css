@@ -1,4 +1,5 @@
-.dev { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 10; }
+/* Top right, under the header: clear of the composer and the model picker. */
+.dev { position: fixed; right: 16px; top: 68px; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; z-index: 10; }
 .dev__toggle {
   padding: 6px 10px;
   border-radius: var(--radius-999);
