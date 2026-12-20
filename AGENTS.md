@@ -1,0 +1,33 @@
+# nook
+
+What nook is, its milestones and ground rules: [README.md](README.md).
+The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...).
+
+## Architecture
+
+- The front end in `web/` is "dead" by design: it draws state and turns every action that asks for work into a typed command through `dispatch()`.
+  Only visual state (typing, dictation waveform, opening a diff) stays in the browser.
+- [`web/src/api/contract.ts`](web/src/api/contract.ts) is the single source of truth between front end and server, explained in [`docs/api.md`](docs/api.md).
+  Change the contract there first, then the mock and the HTTP adapter.
+- The UI follows the frozen Figma v1 spec (tag `design-v1`); [`docs/design.md`](docs/design.md) maps every element to its states and issue.
+  Colours and type come from the Figma variables in `web/src/styles/tokens.css`: do not hand-pick values.
+
+## Code quality
+
+- Strictest TypeScript, and ESLint forbids `any`, type assertions, non-null assertions, `@ts-ignore` and inline disables.
+  Fix the types instead of working around them.
+- Data from the network is decoded field by field before the app uses it.
+
+## Where this is heading
+
+- nook becomes a local tool: `nook <folder>` starts a server on `127.0.0.1` that serves the front end and runs the unmodified `claude` (#4).
+  Then `just up` starts that server, and `reset`, `q` and `logs` get real work (session backup and SQLite index, #11).
+- Cloudflare only hosts the mock preview until then and goes away once the server serves the front end (#24).
+  Until then `just check` keeps the `wrangler deploy --dry-run` step that CI runs.
+
+## Gotchas
+
+- Tools come from `flake.nix`; the justfile runs everything through `nix develop -c`.
+  CI still uses `setup-node` with `.node-version`, so keep its major equal to `nodejs_22` in the flake until CI moves to Nix.
+- `just up` runs Vite detached; `just down` stops it.
+  Its output goes to `.just/up.log`.
