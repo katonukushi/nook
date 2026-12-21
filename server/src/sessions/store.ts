@@ -23,9 +23,11 @@ export function claudeConfigFolder(env: NodeJS.ProcessEnv = process.env): string
 }
 
 const TITLE_LENGTH = 80;
+/** The title of a session whose file has no title and no prompt (yet). */
+export const UNTITLED = "Untitled session";
 
 function titleOf(parsed: ParsedSession): string {
-  const raw = parsed.title ?? parsed.firstPrompt ?? "Untitled session";
+  const raw = parsed.title ?? parsed.firstPrompt ?? UNTITLED;
   const line = raw.replace(/\s+/g, " ").trim();
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line;
 }
@@ -41,6 +43,8 @@ export interface SessionStore {
   list(): Promise<readonly SessionSummary[]>;
   /** Null when this workspace has no session with that id. */
   read(id: SessionId): Promise<SessionDetail | null>;
+  /** The shell command that continues a session in a terminal. */
+  resumeCommand(id: SessionId): string;
 }
 
 interface Cached { readonly size: number; readonly mtimeMs: number; readonly parsed: ParsedSession }
@@ -64,12 +68,15 @@ export function createSessionStore(options: { readonly folder: string; readonly 
   const summary = (id: SessionId, parsed: ParsedSession, mtime: Date): SessionSummary => ({
     id,
     title: titleOf(parsed),
-    // Running sessions become "active" with #6, archived ones come from the backup (#11).
+    // The runner marks running and failed sessions; archived ones come from the backup (#11).
     state: "inactive",
     updatedAt: parsed.updatedAt ?? mtime.toISOString(),
   });
 
+  const resumeCommand = (id: SessionId): string => `cd ${shellPath(options.displayPath)} && claude --resume ${id}`;
+
   return {
+    resumeCommand,
     async list() {
       let names: string[];
       try { names = await readdir(dir); } catch { return []; }
@@ -91,7 +98,7 @@ export function createSessionStore(options: { readonly folder: string; readonly 
         summary: summary(id, loaded.parsed, loaded.mtime),
         messages: loaded.parsed.messages,
         run: { kind: "idle" },
-        resumeCommand: `cd ${shellPath(options.displayPath)} && claude --resume ${id}`,
+        resumeCommand: resumeCommand(id),
       };
     },
   };

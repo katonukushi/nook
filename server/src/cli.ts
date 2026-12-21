@@ -49,7 +49,7 @@ async function main(): Promise<void> {
   const port = parsePort(parsed.values.port);
   let nook;
   try {
-    nook = await startNook({ folder, port, token: newToken(), webRoot: WEB_ROOT, configFolder: claudeConfigFolder() });
+    nook = await startNook({ folder, port, token: newToken(), webRoot: WEB_ROOT, configFolder: claudeConfigFolder(), claude: { command: process.env["NOOK_CLAUDE"] ?? "claude", args: [] } });
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EADDRINUSE") {
       fail(`port ${String(port)} is busy (another nook?): pass --port <n>, or --port 0 for a free one`);

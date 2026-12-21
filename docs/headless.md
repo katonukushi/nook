@@ -20,6 +20,8 @@ claude -p --input-format stream-json --output-format stream-json --verbose \
   Every line written to stdin is a message: `{"type":"user","message":{"role":"user","content":"…"}}`.
   Each turn ends with a `result` event; the process stays up until stdin is closed.
 - Resuming keeps the session id: there is no fork unless `--fork-session` is passed.
+- **nook starts one process per turn** ([`server/src/runs/turn.ts`](../server/src/runs/turn.ts)) and closes stdin after the `result`, so a chat holds no process while nobody is writing.
+  Every turn after the first resumes the session; with 0.3 s to `init`, a warm process would save little and add state to keep in sync.
 - A short reply with Haiku took 0.3 s to `init`, 1.6 s to the first token and 2.4 s to exit.
 - The process loads the user's own settings, hooks, plugins and MCP servers, exactly like `claude` in a terminal.
   That is the point of running it unmodified, and the hooks show up as `system/hook_*` events.

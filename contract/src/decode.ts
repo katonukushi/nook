@@ -5,7 +5,7 @@
  */
 import {
   APPROVAL_MODES, EFFORTS, MODELS, SESSION_STATES, isMessageId, isSessionId,
-  type ActivityStep, type Command, type CommandResult, type DiffLine, type Message, type MessageId,
+  type ActivityStep, type AssistantMessage, type Command, type CommandResult, type DiffLine, type Message, type MessageId,
   type ModelChoice, type RunState, type ServerEvent, type SessionDetail, type SessionId,
   type SessionSummary, type Workspace,
 } from "./contract.ts";
@@ -109,14 +109,21 @@ function decodeStep(value: unknown, at: string): ActivityStep {
 
 export function decodeMessage(value: unknown, at = "message"): Message {
   const obj = record(value, at);
-  const kind = oneOf(["user", "assistant", "error", "activity"] as const, obj["kind"], `${at}.kind`);
+  const kind = oneOf(["user", "assistant", "error", "activity", "approval"] as const, obj["kind"], `${at}.kind`);
   const id = messageId(obj, "id", at);
   switch (kind) {
     case "user": return { kind, id, text: str(obj, "text", at) };
     case "assistant": return { kind, id, text: str(obj, "text", at), streaming: bool(obj, "streaming", at) };
     case "error": return { kind, id, title: str(obj, "title", at), detail: str(obj, "detail", at) };
     case "activity": return { kind, id, steps: list(obj, "steps", at, decodeStep) };
+    case "approval": return { kind, id, title: str(obj, "title", at), detail: str(obj, "detail", at) };
   }
+}
+
+function decodeAssistantMessage(value: unknown, at: string): AssistantMessage {
+  const message = decodeMessage(value, at);
+  if (message.kind === "assistant") return message;
+  throw new DecodeError(`${at}.kind: expected assistant`);
 }
 
 function decodeRun(value: unknown, at: string): RunState {
@@ -149,10 +156,11 @@ export function decodeCommandResult(value: unknown, at = "result"): CommandResul
 
 export function decodeServerEvent(value: unknown, at = "event"): ServerEvent {
   const obj = record(value, at);
-  const type = oneOf(["sessions.changed", "session.changed", "workspace.changed"] as const, obj["type"], `${at}.type`);
+  const type = oneOf(["sessions.changed", "session.changed", "session.reply", "workspace.changed"] as const, obj["type"], `${at}.type`);
   switch (type) {
     case "sessions.changed": return { type, sessions: list(obj, "sessions", at, decodeSessionSummary) };
     case "session.changed": return { type, session: decodeSessionDetail(obj["session"], `${at}.session`) };
+    case "session.reply": return { type, sessionId: sessionId(obj, "sessionId", at), message: decodeAssistantMessage(obj["message"], `${at}.message`) };
     case "workspace.changed": return { type, workspace: decodeWorkspace(obj["workspace"], `${at}.workspace`) };
   }
 }
@@ -162,11 +170,12 @@ export function decodeCommand(value: unknown, at = "command"): Command {
   const obj = record(value, at);
   const type = oneOf(
     ["session.create", "message.send", "run.stop", "message.queue", "queue.sendNow", "queue.drop",
-      "session.restore", "model.change", "dictation.start", "dictation.stop", "actions.open", "settings.open"] as const,
+      "session.restore", "approval.answer", "model.change", "dictation.start", "dictation.stop", "actions.open", "settings.open"] as const,
     obj["type"], `${at}.type`,
   );
   switch (type) {
-    case "session.create": return { type, text: str(obj, "text", at) };
+    case "session.create": return { type, sessionId: sessionId(obj, "sessionId", at), text: str(obj, "text", at) };
+    case "approval.answer": return { type, sessionId: sessionId(obj, "sessionId", at), approvalId: messageId(obj, "approvalId", at), allow: bool(obj, "allow", at) };
     case "message.send":
     case "message.queue": return { type, sessionId: sessionId(obj, "sessionId", at), text: str(obj, "text", at) };
     case "run.stop":

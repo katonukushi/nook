@@ -4,12 +4,13 @@
  * API's queries; every action goes through dispatch().
  */
 import type { JSX } from "preact";
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { NookApi, SessionDetail, SessionId, SessionSummary, Workspace } from "@nook/contract";
 import type { MockApi, ScenarioId } from "../api/mock";
 import { findScenario } from "../api/mock";
 import { DispatchContext } from "../core/context";
 import type { Dispatcher } from "../core/dispatch";
+import { withReply } from "../core/reply";
 import { DevPanel } from "../dev/devPanel";
 import { Composer } from "../ui/composer";
 import { Conversation, EmptyState, Header } from "../ui/conversation";
@@ -39,6 +40,16 @@ export function App({ api, dispatcher, mock }: AppProps): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId | null>(mock ? mock.scenario() : null);
   const [now] = useState(() => Date.now());
+  /** A chat the composer asked to start: opened as soon as the back end lists it. */
+  const [opening, setOpening] = useState<SessionId | null>(null);
+
+  /**
+   * The open chat and how many events changed it. An event can overtake the
+   * request that loads the chat; the loaded copy is then older and is dropped.
+   */
+  const openId = useRef<SessionId | null>(null);
+  const updates = useRef(0);
+  openId.current = view?.kind === "session" ? view.id : null;
 
   const fail = useCallback((e: unknown) => { setError(e instanceof Error ? e.message : String(e)); }, []);
 
@@ -54,15 +65,27 @@ export function App({ api, dispatcher, mock }: AppProps): JSX.Element {
       switch (event.type) {
         case "workspace.changed": setWorkspace(event.workspace); break;
         case "sessions.changed": setSessions(event.sessions); break;
-        case "session.changed": setDetail((d) => (d?.summary.id === event.session.summary.id ? event.session : d)); break;
+        case "session.changed":
+          if (event.session.summary.id !== openId.current) break;
+          updates.current += 1;
+          setDetail(event.session);
+          break;
+        case "session.reply": setDetail((d) => (d?.summary.id === event.sessionId ? withReply(d, event.message) : d)); break;
       }
     });
   }, [api, fail]);
 
   useEffect(() => {
+    if (opening === null || !sessions.some((s) => s.id === opening)) return;
+    setView({ kind: "session", id: opening });
+    setOpening(null);
+  }, [opening, sessions]);
+
+  useEffect(() => {
     if (view?.kind !== "session") { setDetail(null); return; }
     let live = true;
-    api.getSession(view.id).then((d) => { if (live) setDetail(d); }).catch(fail);
+    const before = updates.current;
+    api.getSession(view.id).then((d) => { if (live && updates.current === before) setDetail(d); }).catch(fail);
     return () => { live = false; };
   }, [api, view, fail]);
 
@@ -96,14 +119,14 @@ export function App({ api, dispatcher, mock }: AppProps): JSX.Element {
             <>
               <Header title="New chat" />
               <EmptyState workspace={workspace} />
-              <Composer key="new" target={{ kind: "new" }} model={workspace.model} />
+              <Composer key="new" target={{ kind: "new" }} model={workspace.model} onCreate={setOpening} />
             </>
-          ) : detail === null ? (
+          ) : detail?.summary.id !== view.id ? (
             <p class="loading">Loading…</p>
           ) : (
             <>
               <Header title={detail.summary.title} state={detail.summary.state} resumeCommand={detail.resumeCommand} />
-              <Conversation messages={detail.messages} />
+              <Conversation key={detail.summary.id} messages={detail.messages} sessionId={detail.summary.id} />
               <Composer key={detail.summary.id} target={{ kind: "session", session: detail }} model={workspace.model} />
             </>
           )}

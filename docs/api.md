@@ -38,9 +38,10 @@ arrives as an event.
 
 | Command | Sent by (Figma element, HTA step) | Back end does |
 |---|---|---|
-| `session.create { text }` | Composer, Send on a new chat (HTA 1, 4.3) | `claude -p` in the workspace folder |
+| `session.create { sessionId, text }` | Composer, Send on a new chat (HTA 1, 4.3) | `claude -p --session-id <id>` in the workspace folder; the front end picks the UUID, so it can open the chat at once |
 | `message.send { sessionId, text }` | Composer, Send (HTA 1, 3.4) | `claude -p --resume <id>` |
-| `run.stop { sessionId }` | Composer button, Stop (HTA 1, 3.6) | Ends the running process |
+| `run.stop { sessionId }` | Composer button, Stop (HTA 1, 3.6) | Interrupts the run; what was written so far stays |
+| `approval.answer { sessionId, approvalId, allow }` | Approval card, Allow or Deny (#9) | Lets Claude Code use the tool, or tells it the user declined |
 | `message.queue { sessionId, text }` | Composer button, Queue (#19) | Holds the message until the run ends |
 | `queue.sendNow { sessionId, queuedId }` | Queued, Send now (#19) | Interrupts and sends it |
 | `queue.drop { sessionId, queuedId }` | Queued, × (#19) | Removes it from the queue |
@@ -58,6 +59,7 @@ arrives as an event.
 |---|---|
 | `sessions.changed { sessions }` | A session was added, renamed, changed state or moved |
 | `session.changed { session }` | Anything in one session changed: new text, run state, queue |
+| `session.reply { sessionId, message }` | Claude is writing: the reply so far, as an assistant message with `streaming: true`. It replaces the message with the same id, or is appended |
 | `workspace.changed { workspace }` | Model choice or workspace details changed |
 
 ## Security

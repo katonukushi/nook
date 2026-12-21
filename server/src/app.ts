@@ -1,13 +1,17 @@
 /**
  * The nook server for one workspace folder (#4): the front end, the API from
  * @nook/contract (docs/api.md) and the event stream, on 127.0.0.1 only.
- *
- * Running claude (#6) is not wired yet: commands that need it answer with an
- * error naming their issue.
+ * Chats run the unmodified `claude` (#6, docs/headless.md); commands that are not
+ * built yet answer with an error naming their issue.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { decodeCommand, DecodeError, isSessionId, type Command, type CommandResult, type ModelChoice, type ServerEvent } from "@nook/contract";
+import {
+  decodeCommand, DecodeError, isSessionId,
+  type Command, type CommandResult, type ModelChoice, type ServerEvent, type SessionDetail, type SessionId,
+} from "@nook/contract";
+import { createRunner } from "./runs/runner.ts";
+import type { ClaudeCommand } from "./runs/turn.ts";
 import { createGate } from "./security.ts";
 import { createSessionStore } from "./sessions/store.ts";
 import { readStatic } from "./static.ts";
@@ -23,6 +27,8 @@ export interface NookOptions {
   readonly webRoot: string;
   /** Claude Code's config folder, which holds the session files (`~/.claude`). */
   readonly configFolder: string;
+  /** How to start Claude Code: `claude` itself, or a stand-in for tests. */
+  readonly claude: ClaudeCommand;
 }
 
 export interface Nook {
@@ -63,10 +69,9 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-const NOT_YET: Readonly<Record<Exclude<Command["type"], "model.change">, string>> = {
-  "session.create": "starting a chat arrives with #6",
-  "message.send": "sending a message arrives with #6",
-  "run.stop": "stopping a run arrives with #6",
+type Built = "model.change" | "session.create" | "message.send" | "run.stop" | "approval.answer";
+
+const NOT_YET: Readonly<Record<Exclude<Command["type"], Built>, string>> = {
   "message.queue": "the queue arrives with #19",
   "queue.sendNow": "the queue arrives with #19",
   "queue.drop": "the queue arrives with #19",
@@ -87,13 +92,43 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     for (const stream of streams) stream.write(frame);
   };
 
-  const run = (command: Command): CommandResult => {
-    if (command.type === "model.change") {
-      model = command.choice;
-      broadcast({ type: "workspace.changed", workspace: describeWorkspace(options.folder, model) });
-      return { ok: true };
+  const detail = async (id: SessionId): Promise<SessionDetail | null> =>
+    runner.overlay(id, await sessions.read(id), sessions.resumeCommand(id));
+  const list = async (): Promise<ReturnType<typeof runner.overlayList>> => runner.overlayList(await sessions.list());
+  const report = (task: Promise<void>): void => { task.catch((error: unknown) => { console.error("nook:", error); }); };
+
+  const runner = createRunner({
+    folder: options.folder,
+    claude: options.claude,
+    hooks: {
+      changed: (id) => { report(detail(id).then((session) => { if (session !== null) broadcast({ type: "session.changed", session }); })); },
+      listChanged: () => { report(list().then((all) => { broadcast({ type: "sessions.changed", sessions: all }); })); },
+      reply: (sessionId, message) => { broadcast({ type: "session.reply", sessionId, message }); },
+    },
+  });
+
+  const run = async (command: Command): Promise<CommandResult> => {
+    switch (command.type) {
+      case "model.change":
+        model = command.choice;
+        broadcast({ type: "workspace.changed", workspace: describeWorkspace(options.folder, model) });
+        return { ok: true };
+      case "session.create":
+        if (runner.running(command.sessionId) || await sessions.read(command.sessionId) !== null) {
+          return { ok: false, error: "A chat with this id exists already." };
+        }
+        return runner.start(command.sessionId, command.text, false, model);
+      case "message.send":
+        if (!runner.running(command.sessionId) && await sessions.read(command.sessionId) === null) {
+          return { ok: false, error: "There is no such chat in this workspace." };
+        }
+        return runner.start(command.sessionId, command.text, true, model);
+      case "run.stop": return runner.stop(command.sessionId);
+      case "approval.answer": return runner.answer(command.sessionId, command.approvalId, command.allow);
+      case "message.queue": case "queue.sendNow": case "queue.drop": case "session.restore":
+      case "dictation.start": case "dictation.stop": case "actions.open": case "settings.open":
+        return { ok: false, error: NOT_YET[command.type] };
     }
-    return { ok: false, error: NOT_YET[command.type] };
   };
 
   const server = createServer();
@@ -152,7 +187,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
         sendJson(response, 400, { ok: false, error: message });
         return;
       }
-      sendJson(response, 200, run(command));
+      sendJson(response, 200, await run(command));
       return;
     }
 
@@ -162,12 +197,12 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     }
 
     if (path === "/api/workspace") { sendJson(response, 200, describeWorkspace(options.folder, model)); return; }
-    if (path === "/api/sessions") { sendJson(response, 200, await sessions.list()); return; }
+    if (path === "/api/sessions") { sendJson(response, 200, await list()); return; }
     if (path.startsWith("/api/sessions/")) {
       const id = path.slice("/api/sessions/".length);
-      const detail = isSessionId(id) ? await sessions.read(id) : null;
-      if (detail === null) sendJson(response, 404, { error: "no such session in this workspace" });
-      else sendJson(response, 200, detail);
+      const session = isSessionId(id) ? await detail(id) : null;
+      if (session === null) sendJson(response, 404, { error: "no such session in this workspace" });
+      else sendJson(response, 200, session);
       return;
     }
     if (path === "/api/events") {
@@ -204,6 +239,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     url: `http://127.0.0.1:${String(port)}/?token=${options.token}`,
     close: () => new Promise<void>((resolve, reject) => {
       clearInterval(ping);
+      runner.stopAll();
       for (const stream of streams) stream.end();
       server.close((error) => { if (error) reject(error); else resolve(); });
       server.closeAllConnections();

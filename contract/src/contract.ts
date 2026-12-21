@@ -99,12 +99,19 @@ export interface SessionDetail {
 
 // ---------- Messages ----------
 
-/** Figma: Message (User, Assistant, Streaming, Error) and Background activity. */
+/**
+ * Figma: Message (User, Assistant, Streaming, Error) and Background activity.
+ * `approval` is a tool Claude Code waits to use until the user allows or denies it (#9, design in #35);
+ * it is always the last message while it waits.
+ */
 export type Message =
   | { readonly kind: "user"; readonly id: MessageId; readonly text: string }
   | { readonly kind: "assistant"; readonly id: MessageId; readonly text: string; readonly streaming: boolean }
   | { readonly kind: "error"; readonly id: MessageId; readonly title: string; readonly detail: string }
-  | { readonly kind: "activity"; readonly id: MessageId; readonly steps: readonly ActivityStep[] };
+  | { readonly kind: "activity"; readonly id: MessageId; readonly steps: readonly ActivityStep[] }
+  | { readonly kind: "approval"; readonly id: MessageId; readonly title: string; readonly detail: string };
+
+export type AssistantMessage = Extract<Message, { readonly kind: "assistant" }>;
 
 export type ActivityStep =
   | { readonly kind: "read"; readonly path: string }
@@ -124,13 +131,15 @@ export interface DiffLine {
  * activity panel, the dictation waveform) stay in the front end and are not here.
  */
 export type Command =
-  | { readonly type: "session.create"; readonly text: string }
+  /** The front end picks the new session's id (a random UUID), so it can open the chat once it appears. */
+  | { readonly type: "session.create"; readonly sessionId: SessionId; readonly text: string }
   | { readonly type: "message.send"; readonly sessionId: SessionId; readonly text: string }
   | { readonly type: "run.stop"; readonly sessionId: SessionId }
   | { readonly type: "message.queue"; readonly sessionId: SessionId; readonly text: string }
   | { readonly type: "queue.sendNow"; readonly sessionId: SessionId; readonly queuedId: MessageId }
   | { readonly type: "queue.drop"; readonly sessionId: SessionId; readonly queuedId: MessageId }
   | { readonly type: "session.restore"; readonly sessionId: SessionId }
+  | { readonly type: "approval.answer"; readonly sessionId: SessionId; readonly approvalId: MessageId; readonly allow: boolean }
   | { readonly type: "model.change"; readonly choice: ModelChoice }
   | { readonly type: "dictation.start" }
   | { readonly type: "dictation.stop"; readonly send: boolean }
@@ -148,6 +157,8 @@ export type CommandResult =
 export type ServerEvent =
   | { readonly type: "sessions.changed"; readonly sessions: readonly SessionSummary[] }
   | { readonly type: "session.changed"; readonly session: SessionDetail }
+  /** The reply Claude is writing right now, sent as it grows: replaces the message with the same id, or is appended. */
+  | { readonly type: "session.reply"; readonly sessionId: SessionId; readonly message: AssistantMessage }
   | { readonly type: "workspace.changed"; readonly workspace: Workspace };
 
 // ---------- The API ----------

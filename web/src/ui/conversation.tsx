@@ -4,8 +4,9 @@
  * and copying the command are visual concerns, so they stay in the front end.
  */
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
-import type { ActivityStep, Message, SessionState, Workspace } from "@nook/contract";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ActivityStep, Message, MessageId, SessionId, SessionState, Workspace } from "@nook/contract";
+import { useDispatch } from "../core/context";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "./icons";
 import { RichText } from "./richText";
 import { StatusMarker } from "./sidebar";
@@ -125,7 +126,30 @@ export function BackgroundActivity({ steps }: { readonly steps: readonly Activit
   );
 }
 
-export function MessageView({ message }: { readonly message: Message }): JSX.Element {
+/** A tool Claude Code waits to use (#9). Not in the Figma v1 spec yet: built from the tokens, design in #35. */
+export function ApprovalCard(props: { readonly sessionId: SessionId; readonly id: MessageId; readonly title: string; readonly detail: string }): JSX.Element {
+  const dispatch = useDispatch();
+  const [sent, setSent] = useState(false);
+  const answer = async (allow: boolean): Promise<void> => {
+    setSent(true);
+    const result = await dispatch({ type: "approval.answer", sessionId: props.sessionId, approvalId: props.id, allow });
+    if (!result.ok) setSent(false);
+  };
+  return (
+    <div class="approval" role="group" aria-label="Claude asks for approval">
+      <span class="approval__text">
+        <strong class="type-ui-emphasis">{props.title}</strong>
+        <span class="approval__detail type-code">{props.detail}</span>
+      </span>
+      <span class="approval__actions">
+        <button type="button" class="approval__deny type-control-label" disabled={sent} onClick={() => { void answer(false); }}>Deny</button>
+        <button type="button" class="approval__allow type-control-label" disabled={sent} onClick={() => { void answer(true); }}>Allow</button>
+      </span>
+    </div>
+  );
+}
+
+export function MessageView({ message, sessionId }: { readonly message: Message; readonly sessionId: SessionId }): JSX.Element {
   switch (message.kind) {
     case "user":
       return <div class="msg-user type-chat-body">{message.text}</div>;
@@ -144,14 +168,33 @@ export function MessageView({ message }: { readonly message: Message }): JSX.Ele
       );
     case "activity":
       return <BackgroundActivity steps={message.steps} />;
+    case "approval":
+      return <ApprovalCard sessionId={sessionId} id={message.id} title={message.title} detail={message.detail} />;
   }
 }
 
-export function Conversation({ messages }: { readonly messages: readonly Message[] }): JSX.Element {
+/** How close to the bottom (px) still counts as "reading the newest message". */
+const STICK = 48;
+
+/**
+ * Opens at the newest message and follows new ones as they stream in, unless the user
+ * has scrolled up to read (#33). Remounted per session, so each chat opens at its end.
+ */
+export function Conversation({ messages, sessionId }: { readonly messages: readonly Message[]; readonly sessionId: SessionId }): JSX.Element {
+  const scroller = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el !== null && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
   return (
-    <div class="conversation">
+    <div
+      class="conversation"
+      ref={scroller}
+      onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK; }}
+    >
       <div class="conversation__column">
-        {messages.map((message) => <MessageView key={message.id} message={message} />)}
+        {messages.map((message) => <MessageView key={message.id} message={message} sessionId={sessionId} />)}
       </div>
     </div>
   );
