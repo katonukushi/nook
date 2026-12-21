@@ -113,7 +113,7 @@ export function Sidebar(props: {
             </section>
           );
         })}
-        {visible.length === 0 && <p class="empty-search type-ui-body">No sessions match.</p>}
+        {visible.length === 0 && <p class="empty-search type-ui-body">{q === "" ? "No sessions yet." : "No sessions match."}</p>}
       </nav>
       <SidebarFooter workspace={workspace} />
     </aside>

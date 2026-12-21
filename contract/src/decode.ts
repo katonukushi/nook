@@ -5,7 +5,7 @@
  */
 import {
   APPROVAL_MODES, EFFORTS, MODELS, SESSION_STATES, isMessageId, isSessionId,
-  type ActivityStep, type CommandResult, type DiffLine, type Message, type MessageId,
+  type ActivityStep, type Command, type CommandResult, type DiffLine, type Message, type MessageId,
   type ModelChoice, type RunState, type ServerEvent, type SessionDetail, type SessionId,
   type SessionSummary, type Workspace,
 } from "./contract.ts";
@@ -154,5 +154,29 @@ export function decodeServerEvent(value: unknown, at = "event"): ServerEvent {
     case "sessions.changed": return { type, sessions: list(obj, "sessions", at, decodeSessionSummary) };
     case "session.changed": return { type, session: decodeSessionDetail(obj["session"], `${at}.session`) };
     case "workspace.changed": return { type, workspace: decodeWorkspace(obj["workspace"], `${at}.workspace`) };
+  }
+}
+
+/** Commands arrive at the server from the browser: the server trusts none until decoded. */
+export function decodeCommand(value: unknown, at = "command"): Command {
+  const obj = record(value, at);
+  const type = oneOf(
+    ["session.create", "message.send", "run.stop", "message.queue", "queue.sendNow", "queue.drop",
+      "session.restore", "model.change", "dictation.start", "dictation.stop", "actions.open", "settings.open"] as const,
+    obj["type"], `${at}.type`,
+  );
+  switch (type) {
+    case "session.create": return { type, text: str(obj, "text", at) };
+    case "message.send":
+    case "message.queue": return { type, sessionId: sessionId(obj, "sessionId", at), text: str(obj, "text", at) };
+    case "run.stop":
+    case "session.restore": return { type, sessionId: sessionId(obj, "sessionId", at) };
+    case "queue.sendNow":
+    case "queue.drop": return { type, sessionId: sessionId(obj, "sessionId", at), queuedId: messageId(obj, "queuedId", at) };
+    case "model.change": return { type, choice: decodeModelChoice(obj["choice"], `${at}.choice`) };
+    case "dictation.stop": return { type, send: bool(obj, "send", at) };
+    case "dictation.start":
+    case "actions.open":
+    case "settings.open": return { type };
   }
 }

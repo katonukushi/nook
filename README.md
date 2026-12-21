@@ -14,11 +14,12 @@ next to it, running on your own Claude subscription through the official `claude
 |---|---|
 | **M1 · Interface**: design in Figma, front end, deploy pipeline | ✅ done |
 | **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | next |
-| **M2 · Local server**: the back end that makes the interface live | next |
+| **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` serves the UI (#4, #8) |
 | M3 · Separate workspaces, M4 · Nice to have | later |
 
-Right now the front end runs against a **mock back end** with sample data: every screen
-and state from the design works, and every action is logged instead of executed.
+The front end runs against a **mock back end** with sample data (every screen and state
+from the design), or against the **nook server**, which so far serves the interface for one
+folder but does not read sessions or run `claude` yet (#5, #6).
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
 
@@ -27,7 +28,7 @@ Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 ```
  browser tab (one per workspace)                 your machine
 ┌──────────────────────────────┐   commands    ┌────────────────────────────┐
-│ web/  front end              │ ────────────▶ │ server/  nook server (M2)  │
+│ web/  front end              │ ────────────▶ │ server/  nook server       │
 │ draws state, forwards every  │               │ runs the unmodified        │
 │ action through dispatch()    │ ◀──────────── │ `claude` in the folder,    │
 └──────────────────────────────┘ queries+events│ reads its session files    │
@@ -48,14 +49,15 @@ Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 Tools come from Nix (`flake.nix`), commands from the [`justfile`](justfile):
 
 ```
-just up       # front end with the mock back end: http://localhost:5173
-just down     # stop it again
+just up [folder]  # nook server on FOLDER (default: this repo) + mock front end
+just down         # stop both
 just test     # Vitest, or `just test <filter>`
 just check    # lint, typecheck, builds: the same as CI
 just screenshots  # every scenario into web/screenshots/
 ```
 
-Try `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open the
+`just up` prints two links: the mock at http://localhost:5173 and the server link with
+its token. Try the mock with `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open the
 **Mock back end** panel (top right) to see the commands the front end sends.
 
 ## Project layout
@@ -68,7 +70,7 @@ web/        @nook/web, front end: TypeScript, Preact, Vite
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
 docs/       design.md, api.md, deploy.md, images
-server/     local nook server (M2, not started)
+server/     @nook/server: `nook <folder>`, Node, no build step, no dependencies
 ```
 
 ## Design

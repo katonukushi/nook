@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "VITE_NOOK_BACKEND=mock vite",
-    "build": "VITE_NOOK_BACKEND=server vite build",
+    "build": "VITE_NOOK_BACKEND=server vite build --outDir dist-server --emptyOutDir",
     "build:preview": "VITE_NOOK_BACKEND=mock vite build && node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "screenshots": "node scripts/screenshots.mjs"

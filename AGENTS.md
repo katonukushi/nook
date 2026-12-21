@@ -21,8 +21,8 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 ## Where this is heading
 
-- nook becomes a local tool: `nook <folder>` starts a server on `127.0.0.1` that serves the front end and runs the unmodified `claude` (#4).
-  Then `just up` starts that server, and `reset`, `q` and `logs` get real work (session backup and SQLite index, #11).
+- `nook <folder>` ([`server/`](server/src/app.ts)) serves the front end built with `VITE_NOOK_BACKEND=server` on `127.0.0.1` (#4).
+  Next it reads sessions (#5) and runs the unmodified `claude` (#6); `reset` and `q` get real work with the session backup and SQLite index (#11).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and (later) the server.
 
@@ -33,5 +33,9 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   Do not add lint or tests to `frontend.yml`.
 - No native npm modules anywhere: Cloudflare runs `npm ci` for the whole repo. The server uses Node's built-in `node:sqlite`.
 - `contract/` imports with `.ts` extensions so Node can run it unbuilt.
-- `just up` runs Vite detached; `just down` stops it.
-  Its output goes to `.just/up.log`.
+- `just up` runs Vite (mock) and the nook server detached; `just down` stops both.
+  Output goes to `.just/up.log` and `.just/server.log`; the server log holds the launch link with its token, so `just logs` masks it.
+- Every request to the server must pass the gate in [`server/src/security.ts`](server/src/security.ts) (#8): own Host, token cookie, own Origin for commands.
+  Do not add a route before that check, and never log the token.
+- The server runs as TypeScript through Node's type stripping: erasable syntax only, imports with `.ts` extensions, no build step.
+- `web/dist/` is the mock build for Cloudflare, `web/dist-server/` the build the server serves; `npm run build -w @nook/web` writes the latter.

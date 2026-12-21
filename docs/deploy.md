@@ -8,7 +8,8 @@ The contract in `contract/` is what lets them run apart: as long as the mock and
 | **Front end** | `web/`, `contract/`, `package.json`, `wrangler.jsonc` or the lockfile change | Cloudflare builds the front end with the mock back end; `frontend.yml` saves screenshots of every scenario as the `ui-screenshots` artifact | Cloudflare preview (Workers Builds) |
 | **Full stack** | every change | `fullstack.yml`: `just check` and `just test` through Nix, exactly as locally | nothing: it is the required check for `main` |
 
-Once the server exists (#4–#6), the full-stack pipeline also gets server tests, contract conformance (every server response decoded with `@nook/contract`) and end-to-end tests with a fake `claude` that replays recorded output.
+The server's tests run in the same `just test`, and they decode every response with `@nook/contract`, so the server cannot drift from the contract.
+With #6 the pipeline also gets end-to-end tests with a fake `claude` that replays recorded output.
 The real `claude` never runs in CI.
 
 ## What is deployed

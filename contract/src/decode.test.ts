@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isSessionId, parseSessionId } from "./contract.ts";
-import { DecodeError, decodeCommandResult, decodeSessionList, decodeWorkspace } from "./decode.ts";
+import { DecodeError, decodeCommand, decodeCommandResult, decodeSessionList, decodeWorkspace } from "./decode.ts";
 
 describe("contract ids", () => {
   it("accepts UUID session ids and rejects others", () => {
@@ -23,5 +23,17 @@ describe("decoders reject bad data", () => {
     expect(decodeCommandResult({ ok: true })).toEqual({ ok: true });
     expect(decodeCommandResult({ ok: false, error: "busy" })).toEqual({ ok: false, error: "busy" });
     expect(() => decodeCommandResult({ ok: "yes" })).toThrow(DecodeError);
+  });
+});
+
+describe("command decoder", () => {
+  const id = "7f3a91c2-4b6e-4d1a-9c3e-2f8b5a6d1e07";
+  it("decodes every field it needs and drops the rest", () => {
+    expect(decodeCommand({ type: "message.send", sessionId: id, text: "hi", extra: 1 })).toEqual({ type: "message.send", sessionId: id, text: "hi" });
+    expect(decodeCommand({ type: "dictation.stop", send: false })).toEqual({ type: "dictation.stop", send: false });
+  });
+  it("rejects unknown types and bad ids", () => {
+    expect(() => decodeCommand({ type: "shell.run", command: "rm -rf /" })).toThrow(DecodeError);
+    expect(() => decodeCommand({ type: "run.stop", sessionId: "../../etc" })).toThrow(DecodeError);
   });
 });

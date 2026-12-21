@@ -60,6 +60,13 @@ arrives as an event.
 | `session.changed { session }` | Anything in one session changed: new text, run state, queue |
 | `workspace.changed { workspace }` | Model choice or workspace details changed |
 
+## Security
+
+The server answers only on `127.0.0.1` and only to the nook tab (#8):
+the launch link carries a random token, which the server swaps for an `HttpOnly`, `SameSite=Strict` cookie before redirecting to a clean URL.
+Every request needs that cookie and nook's own `Host` header; commands also need nook's own `Origin` and `application/json`.
+Commands are decoded with `decodeCommand` before anything runs.
+
 ## Mock back end
 
 A build with `VITE_NOOK_BACKEND=mock` (`npm run dev` and `build:preview` in `web/`) uses [`mock.ts`](../web/src/api/mock.ts);
