@@ -58,7 +58,7 @@ check: _deps
     #!/usr/bin/env bash
     set -uo pipefail
     : > .just/check.log
-    for step in "npm run lint" "npm run typecheck" "npm run build -w @nook/web" "npm run build:preview -w @nook/web" "npx wrangler deploy --dry-run --config web/wrangler.jsonc"; do
+    for step in "npm run lint" "npm run typecheck" "npm run build -w @nook/web" "npm run build:preview -w @nook/web" "npx wrangler deploy --dry-run"; do
       if ! {{nix}} $step >> .just/check.log 2>&1; then
         tail -n 30 .just/check.log; echo "check failed at '$step': .just/check.log" >&2; exit 1
       fi

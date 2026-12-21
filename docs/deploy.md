@@ -5,7 +5,7 @@ The contract in `contract/` is what lets them run apart: as long as the mock and
 
 | Pipeline | Runs when | Does | Deploys |
 |---|---|---|---|
-| **Front end** | `web/`, `contract/`, `package.json` or the lockfile change | Cloudflare builds the front end with the mock back end; `frontend.yml` saves screenshots of every scenario as the `ui-screenshots` artifact | Cloudflare preview (Workers Builds) |
+| **Front end** | `web/`, `contract/`, `package.json`, `wrangler.jsonc` or the lockfile change | Cloudflare builds the front end with the mock back end; `frontend.yml` saves screenshots of every scenario as the `ui-screenshots` artifact | Cloudflare preview (Workers Builds) |
 | **Full stack** | every change | `fullstack.yml`: `just check` and `just test` through Nix, exactly as locally | nothing: it is the required check for `main` |
 
 Once the server exists (#4–#6), the full-stack pipeline also gets server tests, contract conformance (every server response decoded with `@nook/contract`) and end-to-end tests with a fake `claude` that replays recorded output.
@@ -25,15 +25,16 @@ The nook server, which runs Claude Code on your machine, is never deployed, beca
 | Git repository | `katonukushi/nook` |
 | Production branch | `main` |
 | Root directory | `/` (the repo root: `npm ci` needs the workspace lockfile) |
-| Build command | `npm run build:preview -w @nook/web` |
-| Deploy command | `npx wrangler deploy --config web/wrangler.jsonc` |
+| Build command | `npm run build` (root script: the mock build of `web/`) |
+| Deploy command | `npx wrangler deploy` |
 | Builds for non-production branches | on |
-| Non-production branch deploy command | `npx wrangler preview --config web/wrangler.jsonc` |
-| Build watch paths, include | `web/*`, `contract/*`, `package.json`, `package-lock.json` |
+| Non-production branch deploy command | `npx wrangler versions upload` (default) |
+| Build watch paths, include | `web/*`, `contract/*`, `package.json`, `package-lock.json`, `wrangler.jsonc` |
 | Build watch paths, exclude | (none) |
 
-The Worker name in Cloudflare must match `"name": "nook"` in `web/wrangler.jsonc`.
-Wrangler's version comes from `web/package.json`.
+The Worker name in Cloudflare must match `"name": "nook"` in `wrangler.jsonc`.
+The build and deploy commands are Cloudflare's defaults on purpose: everything that defines the build lives in the repo, and only the watch paths are set in the dashboard.
+Wrangler's version comes from the root `package.json`.
 
 **No native modules**, in any workspace: Cloudflare installs the whole repo with `npm ci` and must never compile server-only code.
 For the session index (#11) the server uses Node's built-in `node:sqlite`.
@@ -42,7 +43,7 @@ For the session index (#11) the server uses Node's built-in `node:sqlite`.
 
 | File | Purpose |
 |---|---|
-| `web/wrangler.jsonc` | Worker name `nook`, serves `web/dist/` as static assets; the empty `previews` block is required by `wrangler preview` (branch previews) |
+| `wrangler.jsonc` | At the root so the default commands work: Worker name `nook`, serves `web/dist/` as static assets; the empty `previews` block is required by `wrangler preview` (branch previews) |
 | `web/scripts/build.mjs` | Runs after the preview build: adds `_headers` and `404.html` to `web/dist/` |
 | `web/scripts/screenshots.mjs` | Serves `web/dist/` and saves every mock scenario at 1280×800 into `web/screenshots/` |
 | `.github/workflows/fullstack.yml` | The gate: `just check` and `just test` on every push and PR |
@@ -53,8 +54,8 @@ For the session index (#11) the server uses Node's built-in `node:sqlite`.
 ```
 just check          # what fullstack.yml runs, plus `just test`
 just screenshots    # what frontend.yml runs
-npm run preview -w @nook/web   # preview build + wrangler dev at http://localhost:8787
-npm run deploy -w @nook/web    # preview build + deploy, after `npx wrangler login`
+npm run preview    # mock build + wrangler dev at http://localhost:8787
+npm run deploy     # mock build + deploy, after `npx wrangler login`
 ```
 
 ## Keeping it private

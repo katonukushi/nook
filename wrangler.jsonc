@@ -1,12 +1,14 @@
 {
-  "$schema": "../node_modules/wrangler/config-schema.json",
+  "$schema": "./node_modules/wrangler/config-schema.json",
   // Static preview of nook's interface on Cloudflare Workers.
   // Only the browser UI goes here. The real nook server runs on your own
   // machine, next to Claude Code, and is never deployed.
+  // Lives at the repo root so Cloudflare's default commands work unchanged:
+  // `npm run build` (the mock build of web/) and `npx wrangler deploy`.
   "name": "nook",
   "compatibility_date": "2026-12-20",
   "assets": {
-    "directory": "./dist",
+    "directory": "./web/dist",
     "not_found_handling": "404-page"
   },
   "workers_dev": true,
