@@ -1,6 +1,10 @@
 # nook
 
 What nook is, its milestones and ground rules: [README.md](README.md).
+The words to use (running, ended, archived, resume, restore): [docs/glossary.md](docs/glossary.md).
+
+**nook is a read-only viewer.** It shows the Claude Code sessions of one folder and never starts `claude`, sends anything to Claude, or writes into Claude Code's folders (only `nook restore`, a CLI command, does). Work with Claude happens in the terminal.
+The code still contains the composer and the runner for `claude`: they are being removed (#40). Do not build on them.
 The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...).
 
 ## Architecture
@@ -21,10 +25,10 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 ## Where this is heading
 
-- `nook <folder>` ([`server/`](server/src/app.ts)) serves the front end built with `VITE_NOOK_BACKEND=server` on `127.0.0.1` (#4).
-  It reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5) and runs the unmodified `claude` over stream-json ([`docs/headless.md`](docs/headless.md), #6); next the queue (#19), then `reset` and `q` get real work with the session backup and SQLite index (#11).
+- `nook <folder>` ([`server/`](server/src/app.ts)) serves the front end on `127.0.0.1` (#4) and reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5).
+- Next, in order: design v2 in Figma (#39), then remove the composer, commands and `runs/` (#40), then the live view from file watching and Claude Code's live-session registry (#38, #41), the error marker (#16), the session backup and SQLite index (#11), and `nook restore` (#17).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
-  The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and (later) the server.
+  The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and the server.
 
 ## Gotchas
 

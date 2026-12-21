@@ -1,47 +1,52 @@
 # nook
 
-A minimal web chat for your local Claude Code sessions, with **one workspace per folder**.
+A read-only view of your Claude Code sessions, **one folder at a time**.
 
-Open a workspace in its own browser tab and you see only that folder's sessions, memory
-and agents, nothing else. claude.ai stays your main hub; nook is the small, focused room
-next to it, running on your own Claude subscription through the official `claude` program.
+You work with Claude in the terminal. nook sits next to it in a browser tab and keeps the
+overview the terminal loses: every session of the folder, what is running right now, what
+Claude read and changed, and the command to jump back into any session. nook never talks to
+Claude and never starts it; it only reads the files Claude Code already writes.
 
-![nook: one workspace with its sessions, a conversation with Claude's background activity opened to a diff, and the composer](docs/images/nook.png)
+![nook: one workspace with its sessions, a conversation with Claude's background activity opened to a diff](docs/images/nook.png)
+
+Words used across the project (running, ended, archived, resume, restore): [`docs/glossary.md`](docs/glossary.md).
 
 ## Status
 
+nook has just turned from a chat client into a read-only viewer ([#14](https://github.com/katonukushi/nook/issues/14)).
+The code still contains the composer and can still run `claude`; both go in [#40](https://github.com/katonukushi/nook/issues/40).
+
 | Milestone | State |
 |---|---|
-| **M1 · Interface**: design in Figma, front end, deploy pipeline | ✅ done |
-| **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | session format and headless mode done ([sessions](docs/session-format.md), [headless](docs/headless.md)) |
-| **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` shows the folder's sessions and runs `claude` in them, with approvals in the chat (#4, #5, #6, #8, #9) |
-| M3 · Separate workspaces, M4 · Nice to have | later |
+| **M1 · Interface**: design in Figma, front end, preview, two pipelines | ✅ done |
+| **M0 · Spikes**: session format ✅, headless mode ✅ (retired), running sessions from Claude Code's live registry (#38) | in progress |
+| **M2 · Read-only viewer**: design v2 (#39), remove the composer (#40), live view (#41), error marker, backup, `nook restore` | next |
+| M3 · Later: one launcher for all folders, search across sessions, packaging | later |
 
-The front end runs against a **mock back end** with sample data (every screen and state
-from the design), or against the **nook server**, which shows the sessions of one folder and runs the unmodified `claude` in them (#6).
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
 
 ## How it works
 
 ```
- browser tab (one per workspace)                 your machine
-┌──────────────────────────────┐   commands    ┌────────────────────────────┐
-│ web/  front end              │ ────────────▶ │ server/  nook server       │
-│ draws state, forwards every  │               │ runs the unmodified        │
-│ action through dispatch()    │ ◀──────────── │ `claude` in the folder,    │
-└──────────────────────────────┘ queries+events│ reads its session files    │
-                                               └────────────────────────────┘
+ terminal                         your machine                         browser tab
+┌───────────────┐  writes   ┌──────────────────────────────┐  reads  ┌──────────────────┐
+│ claude        │ ────────▶ │ ~/.claude/projects/<folder>/ │ ◀────── │ nook <folder>    │
+│ (you work     │           │   <session>.jsonl            │         │ server on        │
+│  here)        │           │ ~/.claude/sessions/<pid>.json│         │ 127.0.0.1        │
+└───────────────┘           └──────────────────────────────┘         │ + front end      │
+        ▲                                                             └────────┬─────────┘
+        └──────────────── claude --resume <ID>  (copied from nook) ◀──────────┘
 ```
 
-- **The front end is "dead" by design.** It shows what the back end sends and turns every
-  click that asks for work into a typed command. Only visual things (typing, the
-  dictation waveform, opening a diff) stay in the browser.
-- **The contract is written down:** 3 queries, 12 commands, 3 events, in
-  [`contract/src/contract.ts`](contract/src/contract.ts) and [`docs/api.md`](docs/api.md).
-  Front end and server share it as the package `@nook/contract`.
-- **A workspace is a folder.** Claude Code already stores sessions per folder; nook adds a
-  backup so they survive Claude Code's 30-day cleanup.
+- **One workspace is one folder.** nook reads the sessions Claude Code stores for that folder,
+  shows which one is **running**, which are **ended**, and which are **archived** (deleted by
+  Claude Code's 30-day cleanup but kept in nook's backup).
+- **Everything that changes something happens in the terminal:** continue a session with
+  `claude --resume <ID>`, bring an archived one back with `nook restore <ID>`. nook shows both
+  commands to copy.
+- **The front end is "dead" by design:** it draws what the server sends. The contract between
+  them is [`contract/src/contract.ts`](contract/src/contract.ts), explained in [`docs/api.md`](docs/api.md).
 
 ## Quick start
 
@@ -56,8 +61,7 @@ just screenshots  # every scenario into web/screenshots/
 ```
 
 `just up` prints two links: the mock at http://localhost:5173 and the server link with
-its token. Try the mock with `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open the
-**Mock back end** panel (top right) to see the commands the front end sends.
+its token. Try the mock with `?scenario=running`, `archived` or `failed`.
 
 ## Project layout
 
@@ -68,8 +72,8 @@ web/        @nook/web, front end: TypeScript, Preact, Vite
   src/core/   dispatch() and helpers
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
-docs/       design.md, api.md, deploy.md, session-format.md, headless.md, images
-server/     @nook/server: `nook <folder>`, Node, no build step, no dependencies
+docs/       glossary.md, design.md, api.md, deploy.md, session-format.md, headless.md, images
+server/     @nook/server: `nook <folder>`, reads Claude Code's files, Node, no build step, no dependencies
 ```
 
 ## Design
@@ -101,12 +105,13 @@ Details: [`docs/deploy.md`](docs/deploy.md).
 
 ## Ground rules
 
-- Always run the unmodified `claude` program, signed in with your own subscription.
+- nook never starts `claude`, never sends anything to Claude, and never writes into Claude
+  Code's folders, except `nook restore`, which you run yourself in a terminal.
 - Never read, store or forward sign-in tokens.
-- Never expose nook as an API for other apps.
+- Never expose nook beyond `127.0.0.1`.
 - Never put "Claude" in the product name.
 
-nook runs Claude Code; it is not made by or affiliated with Anthropic.
+nook reads Claude Code's files; it is not made by or affiliated with Anthropic.
 
 ## Licence
 
