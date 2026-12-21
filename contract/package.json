@@ -1,6 +1,7 @@
 {
   "name": "@nook/contract",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "The API between the nook front end and server: types and runtime decoders, no dependencies.",
   "exports": {

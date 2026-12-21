@@ -1,6 +1,7 @@
 {
   "name": "@nook/web",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "VITE_NOOK_BACKEND=mock vite",

@@ -109,4 +109,4 @@ nook runs Claude Code; it is not made by or affiliated with Anthropic.
 
 ## Licence
 
-Not chosen yet ([#13](https://github.com/katonukushi/nook/issues/13)).
+[MIT](LICENSE)
