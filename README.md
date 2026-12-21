@@ -38,7 +38,8 @@ Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
   click that asks for work into a typed command. Only visual things (typing, the
   dictation waveform, opening a diff) stay in the browser.
 - **The contract is written down:** 3 queries, 12 commands, 3 events, in
-  [`web/src/api/contract.ts`](web/src/api/contract.ts) and [`docs/api.md`](docs/api.md).
+  [`contract/src/contract.ts`](contract/src/contract.ts) and [`docs/api.md`](docs/api.md).
+  Front end and server share it as the package `@nook/contract`.
 - **A workspace is a folder.** Claude Code already stores sessions per folder; nook adds a
   backup so they survive Claude Code's 30-day cleanup.
 
@@ -50,7 +51,8 @@ Tools come from Nix (`flake.nix`), commands from the [`justfile`](justfile):
 just up       # front end with the mock back end: http://localhost:5173
 just down     # stop it again
 just test     # Vitest, or `just test <filter>`
-just check    # lint, typecheck, build
+just check    # lint, typecheck, builds: the same as CI
+just screenshots  # every scenario into web/screenshots/
 ```
 
 Try `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open the
@@ -59,12 +61,13 @@ Try `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open 
 ## Project layout
 
 ```
-web/        front end: TypeScript, Preact, Vite
-  src/api/    contract, runtime decoders, mock and HTTP adapters
+contract/   @nook/contract: API types and runtime decoders, shared by both sides
+web/        @nook/web, front end: TypeScript, Preact, Vite
+  src/api/    mock and HTTP adapters
   src/core/   dispatch() and helpers
   src/ui/     components, one per Figma element
+  scripts/    Cloudflare post-processing, screenshots
 docs/       design.md, api.md, deploy.md, images
-scripts/    build post-processing
 server/     local nook server (M2, not started)
 ```
 
@@ -87,9 +90,12 @@ Data from the network is decoded field by field before the app uses it.
 
 ## Deploy
 
-Cloudflare Workers Builds deploys the front end (with the mock back end) on every push
-to `main`; other branches get a preview behind Cloudflare Access. The nook server is
-never deployed: it runs next to Claude Code on your machine.
+Two pipelines.
+The **front end** one runs when `web/` or `contract/` change: Cloudflare Workers Builds
+deploys the front end with the mock back end (branches get a preview behind Cloudflare
+Access), and CI saves screenshots of every scenario.
+The **full stack** one runs on every change and gates `main`: `just check` and `just test`.
+The nook server is never deployed: it runs next to Claude Code on your machine.
 Details: [`docs/deploy.md`](docs/deploy.md).
 
 ## Ground rules

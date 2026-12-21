@@ -11,7 +11,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   APPROVAL_MODES, EFFORTS, MODELS,
   type ApprovalMode, type Command, type Effort, type ModelChoice, type ModelId, type SessionDetail,
-} from "../api/contract";
+} from "@nook/contract";
 import { useDispatch } from "../core/context";
 import { ArchiveIcon, ChevronDownIcon, CloseIcon, MicIcon, PlusIcon, SendIcon, StopIcon } from "./icons";
 import "./composer.css";

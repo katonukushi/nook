@@ -5,7 +5,7 @@
  */
 import type { JSX } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import type { NookApi, SessionDetail, SessionId, SessionSummary, Workspace } from "../api/contract";
+import type { NookApi, SessionDetail, SessionId, SessionSummary, Workspace } from "@nook/contract";
 import type { MockApi, ScenarioId } from "../api/mock";
 import { findScenario } from "../api/mock";
 import { DispatchContext } from "../core/context";

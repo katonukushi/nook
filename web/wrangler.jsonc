@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/wrangler/config-schema.json",
+  "$schema": "../node_modules/wrangler/config-schema.json",
   // Static preview of nook's interface on Cloudflare Workers.
   // Only the browser UI goes here. The real nook server runs on your own
   // machine, next to Claude Code, and is never deployed.

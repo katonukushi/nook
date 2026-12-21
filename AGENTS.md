@@ -7,8 +7,9 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 - The front end in `web/` is "dead" by design: it draws state and turns every action that asks for work into a typed command through `dispatch()`.
   Only visual state (typing, dictation waveform, opening a diff) stays in the browser.
-- [`web/src/api/contract.ts`](web/src/api/contract.ts) is the single source of truth between front end and server, explained in [`docs/api.md`](docs/api.md).
-  Change the contract there first, then the mock and the HTTP adapter.
+- [`contract/`](contract/src/contract.ts) (`@nook/contract`) is the single source of truth between front end and server, explained in [`docs/api.md`](docs/api.md).
+  `web/` imports it only as `@nook/contract`; it has no dependencies and no DOM or Node types.
+- The back end is chosen at build time with `VITE_NOOK_BACKEND` (`mock` or `server`), never by a silent default.
 - The UI follows the frozen Figma v1 spec (tag `design-v1`); [`docs/design.md`](docs/design.md) maps every element to its states and issue.
   Colours and type come from the Figma variables in `web/src/styles/tokens.css`: do not hand-pick values.
 
@@ -27,7 +28,10 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 ## Gotchas
 
-- Tools come from `flake.nix`; the justfile runs everything through `nix develop -c`.
-  CI still uses `setup-node` with `.node-version`, so keep its major equal to `nodejs_22` in the flake until CI moves to Nix.
+- Tools come from `flake.nix`; the justfile runs everything through `nix develop -c`, and so does CI.
+- Two pipelines ([`docs/deploy.md`](docs/deploy.md)): `fullstack.yml` gates `main` with `just check` and `just test`; `frontend.yml` only takes screenshots and runs for front-end paths.
+  Do not add lint or tests to `frontend.yml`.
+- No native npm modules anywhere: Cloudflare runs `npm ci` for the whole repo. The server uses Node's built-in `node:sqlite`.
+- `contract/` imports with `.ts` extensions so Node can run it unbuilt.
 - `just up` runs Vite detached; `just down` stops it.
   Its output goes to `.just/up.log`.

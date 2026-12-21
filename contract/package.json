@@ -1,0 +1,12 @@
+{
+  "name": "@nook/contract",
+  "private": true,
+  "type": "module",
+  "description": "The API between the nook front end and server: types and runtime decoders, no dependencies.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

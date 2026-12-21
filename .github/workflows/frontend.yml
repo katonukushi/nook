@@ -1,0 +1,40 @@
+name: frontend
+
+# Only what the fullstack gate does not do: screenshots of every mock scenario,
+# so UI changes can be reviewed in the PR without running anything.
+# Cloudflare Workers Builds deploys the preview itself (docs/deploy.md).
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - web/**
+      - contract/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/frontend.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+      - run: nix develop -c npm ci
+      # System libraries for Chromium; `just screenshots` downloads the browser itself.
+      - run: nix develop -c npx playwright install-deps chromium
+      - run: nix develop -c just screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-screenshots
+          path: web/screenshots/
+          if-no-files-found: error

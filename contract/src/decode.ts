@@ -8,7 +8,7 @@ import {
   type ActivityStep, type CommandResult, type DiffLine, type Message, type MessageId,
   type ModelChoice, type RunState, type ServerEvent, type SessionDetail, type SessionId,
   type SessionSummary, type Workspace,
-} from "./contract";
+} from "./contract.ts";
 
 export class DecodeError extends Error {
   override readonly name = "DecodeError";

@@ -1,0 +1,29 @@
+name: fullstack
+
+# The gate for main: the same `just check` and `just test` as on your machine,
+# with the tools from flake.nix. Runs on every change, no path filter.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fullstack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+      - run: nix develop -c just check
+      - run: nix develop -c just test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: just-logs
+          path: .just/*.log

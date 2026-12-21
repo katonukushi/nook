@@ -3,8 +3,8 @@
  * it exists so the contract is exercised end to end and the switch is one line.
  * Every response is decoded before it reaches the app.
  */
-import type { Command, CommandResult, NookApi, ServerEvent, SessionDetail, SessionId, SessionSummary, Workspace } from "./contract";
-import { decodeCommandResult, decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace } from "./decode";
+import type { Command, CommandResult, NookApi, ServerEvent, SessionDetail, SessionId, SessionSummary, Workspace } from "@nook/contract";
+import { decodeCommandResult, decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace } from "@nook/contract";
 
 async function readJson(response: Response): Promise<unknown> {
   if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
