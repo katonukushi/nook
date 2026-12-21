@@ -13,13 +13,13 @@ next to it, running on your own Claude subscription through the official `claude
 | Milestone | State |
 |---|---|
 | **M1 · Interface**: design in Figma, front end, deploy pipeline | ✅ done |
-| **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | next |
-| **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` serves the UI (#4, #8) |
+| **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | session format done ([docs](docs/session-format.md)) |
+| **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` shows the folder's sessions (#4, #5, #8) |
 | M3 · Separate workspaces, M4 · Nice to have | later |
 
 The front end runs against a **mock back end** with sample data (every screen and state
-from the design), or against the **nook server**, which so far serves the interface for one
-folder but does not read sessions or run `claude` yet (#5, #6).
+from the design), or against the **nook server**, which already shows the sessions of one folder but does
+not run `claude` yet (#6).
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
 
@@ -69,7 +69,7 @@ web/        @nook/web, front end: TypeScript, Preact, Vite
   src/core/   dispatch() and helpers
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
-docs/       design.md, api.md, deploy.md, images
+docs/       design.md, api.md, deploy.md, session-format.md, images
 server/     @nook/server: `nook <folder>`, Node, no build step, no dependencies
 ```
 
