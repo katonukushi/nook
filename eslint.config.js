@@ -5,7 +5,7 @@ import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/dist/", "**/node_modules/", "**/.wrangler/", "**/scripts/", "**/screenshots/", "eslint.config.js"] },
+  { ignores: ["**/dist/", "**/dist-server/", "**/node_modules/", "**/.wrangler/", "**/scripts/", "**/screenshots/", "eslint.config.js"] },
   {
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
   },

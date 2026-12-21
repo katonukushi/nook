@@ -1,0 +1,19 @@
+{
+  "name": "@nook/server",
+  "private": true,
+  "type": "module",
+  "description": "The local nook server: serves the front end and runs the unmodified claude in one workspace folder.",
+  "bin": {
+    "nook": "./src/cli.ts"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nook/contract": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0"
+  }
+}
