@@ -2,15 +2,16 @@
  * The nook server for one workspace folder (#4): the front end, the API from
  * @nook/contract (docs/api.md) and the event stream, on 127.0.0.1 only.
  *
- * Sessions (#5) and running claude (#6) are not wired yet: the list is empty and
- * commands that need them answer with an error naming their issue.
+ * Running claude (#6) is not wired yet: commands that need it answer with an
+ * error naming their issue.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { decodeCommand, DecodeError, type Command, type CommandResult, type ModelChoice, type ServerEvent } from "@nook/contract";
+import { decodeCommand, DecodeError, isSessionId, type Command, type CommandResult, type ModelChoice, type ServerEvent } from "@nook/contract";
 import { createGate } from "./security.ts";
+import { createSessionStore } from "./sessions/store.ts";
 import { readStatic } from "./static.ts";
-import { DEFAULT_MODEL, describeWorkspace } from "./workspace.ts";
+import { DEFAULT_MODEL, describeWorkspace, displayPath } from "./workspace.ts";
 
 export interface NookOptions {
   /** Absolute, resolved path of the workspace folder. */
@@ -20,6 +21,8 @@ export interface NookOptions {
   readonly token: string;
   /** Folder with the front end built for the server. */
   readonly webRoot: string;
+  /** Claude Code's config folder, which holds the session files (`~/.claude`). */
+  readonly configFolder: string;
 }
 
 export interface Nook {
@@ -77,6 +80,7 @@ const NOT_YET: Readonly<Record<Exclude<Command["type"], "model.change">, string>
 export async function startNook(options: NookOptions): Promise<Nook> {
   let model: ModelChoice = DEFAULT_MODEL;
   const streams = new Set<ServerResponse>();
+  const sessions = createSessionStore({ folder: options.folder, displayPath: displayPath(options.folder), configFolder: options.configFolder });
 
   const broadcast = (event: ServerEvent): void => {
     const frame = `data: ${JSON.stringify(event)}\n\n`;
@@ -158,8 +162,14 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     }
 
     if (path === "/api/workspace") { sendJson(response, 200, describeWorkspace(options.folder, model)); return; }
-    if (path === "/api/sessions") { sendJson(response, 200, []); return; }
-    if (path.startsWith("/api/sessions/")) { sendJson(response, 404, { error: "session not found" }); return; }
+    if (path === "/api/sessions") { sendJson(response, 200, await sessions.list()); return; }
+    if (path.startsWith("/api/sessions/")) {
+      const id = path.slice("/api/sessions/".length);
+      const detail = isSessionId(id) ? await sessions.read(id) : null;
+      if (detail === null) sendJson(response, 404, { error: "no such session in this workspace" });
+      else sendJson(response, 200, detail);
+      return;
+    }
     if (path === "/api/events") {
       response.writeHead(200, { ...SECURITY_HEADERS, "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
       response.write(": nook\n\n");

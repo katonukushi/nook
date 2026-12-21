@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { startNook } from "./app.ts";
 import { newToken } from "./security.ts";
+import { claudeConfigFolder } from "./sessions/store.ts";
 import { describeWorkspace, DEFAULT_MODEL } from "./workspace.ts";
 
 const USAGE = "usage: nook <folder> [--port <n>]   (default port 4317, 0 picks a free one)";
@@ -48,7 +49,7 @@ async function main(): Promise<void> {
   const port = parsePort(parsed.values.port);
   let nook;
   try {
-    nook = await startNook({ folder, port, token: newToken(), webRoot: WEB_ROOT });
+    nook = await startNook({ folder, port, token: newToken(), webRoot: WEB_ROOT, configFolder: claudeConfigFolder() });
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EADDRINUSE") {
       fail(`port ${String(port)} is busy (another nook?): pass --port <n>, or --port 0 for a free one`);

@@ -43,7 +43,7 @@ beforeAll(async () => {
   await writeFile(join(dir, "secret.txt"), "outside the web root");
   const folder = join(dir, "traveling");
   await mkdir(folder);
-  nook = await startNook({ folder, port: 0, token: TOKEN, webRoot: web });
+  nook = await startNook({ folder, port: 0, token: TOKEN, webRoot: web, configFolder: join(dir, "claude") });
   origin = `http://127.0.0.1:${String(nook.port)}`;
   cookie = `nook_${String(nook.port)}=${TOKEN}`;
 });
@@ -106,7 +106,7 @@ describe("the API speaks the contract", () => {
     expect(workspace.name).toBe("traveling");
     expect(workspace.model.approval).toBe("ask");
   });
-  it("lists no sessions yet (#5)", async () => {
+  it("lists no sessions for a folder Claude Code has never seen", async () => {
     expect(decodeSessionList(JSON.parse((await call("/api/sessions", { headers: signedIn() })).body))).toEqual([]);
   });
   it("answers commands that need claude with their issue", async () => {
@@ -132,6 +132,10 @@ describe("the API speaks the contract", () => {
     const line = events.split("\n").find((l) => l.startsWith("data: ")) ?? "";
     const event = decodeServerEvent(JSON.parse(line.slice("data: ".length)));
     expect(event.type === "workspace.changed" && event.workspace.model.model).toBe("haiku-5.5");
+  });
+  it("answers 404 for unknown or malformed session ids", async () => {
+    expect((await call("/api/sessions/3b9e2f1a-7c4d-4e8b-9a6f-1d2c3e4f5a6b", { headers: signedIn() })).status).toBe(404);
+    expect((await call("/api/sessions/..%2F..%2Fsecret", { headers: signedIn() })).status).toBe(404);
   });
 });
 

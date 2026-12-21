@@ -22,7 +22,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 ## Where this is heading
 
 - `nook <folder>` ([`server/`](server/src/app.ts)) serves the front end built with `VITE_NOOK_BACKEND=server` on `127.0.0.1` (#4).
-  Next it reads sessions (#5) and runs the unmodified `claude` (#6); `reset` and `q` get real work with the session backup and SQLite index (#11).
+  It reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5); next it runs the unmodified `claude` (#6); `reset` and `q` get real work with the session backup and SQLite index (#11).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and (later) the server.
 
@@ -37,5 +37,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   Output goes to `.just/up.log` and `.just/server.log`; the server log holds the launch link with its token, so `just logs` masks it.
 - Every request to the server must pass the gate in [`server/src/security.ts`](server/src/security.ts) (#8): own Host, token cookie, own Origin for commands.
   Do not add a route before that check, and never log the token.
+- Claude Code's session files are internal and change between versions: the parser skips what it does not know, and every line with a `uuid` links the conversation tree.
+  Never check in a real session: the fixture is synthetic, because sessions hold private conversations.
 - The server runs as TypeScript through Node's type stripping: erasable syntax only, imports with `.ts` extensions, no build step.
 - `web/dist/` is the mock build for Cloudflare, `web/dist-server/` the build the server serves; `npm run build -w @nook/web` writes the latter.
