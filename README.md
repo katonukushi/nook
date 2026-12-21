@@ -13,7 +13,7 @@ next to it, running on your own Claude subscription through the official `claude
 | Milestone | State |
 |---|---|
 | **M1 · Interface**: design in Figma, front end, deploy pipeline | ✅ done |
-| **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | session format done ([docs](docs/session-format.md)) |
+| **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | session format and headless mode done ([sessions](docs/session-format.md), [headless](docs/headless.md)) |
 | **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` shows the folder's sessions (#4, #5, #8) |
 | M3 · Separate workspaces, M4 · Nice to have | later |
 
@@ -69,7 +69,7 @@ web/        @nook/web, front end: TypeScript, Preact, Vite
   src/core/   dispatch() and helpers
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
-docs/       design.md, api.md, deploy.md, session-format.md, images
+docs/       design.md, api.md, deploy.md, session-format.md, headless.md, images
 server/     @nook/server: `nook <folder>`, Node, no build step, no dependencies
 ```
 

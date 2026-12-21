@@ -51,6 +51,16 @@ describe("parseSession (docs/session-format.md)", () => {
     const parsed = parseSession(`${prompt("p1", "hi")}${line({ type: "ai-title", aiTitle: "Greeting" })}${line({ type: "custom-title", customTitle: "Mine" })}`, FOLDER);
     expect(parsed.title).toBe("Mine");
   });
+  it("leaves out the marker Claude Code writes when a reply is stopped", () => {
+    const marker = (uuid: string, parent: string, content: unknown): string =>
+      line({ type: "user", uuid, parentUuid: parent, timestamp: "2026-03-02T09:00:02.000Z", message: { role: "user", content } });
+    const parsed = parseSession(
+      `${prompt("p1", "Count to 300.")}${marker("m1", "p1", [{ type: "text", text: "[Request interrupted by user]" }])}` +
+        `${marker("m2", "m1", "[Request interrupted by user for tool use]")}${prompt("p2", "Never mind.", "m2")}`,
+      FOLDER,
+    );
+    expect(parsed.messages.map((m) => (m.kind === "user" ? m.text : m.kind))).toEqual(["Count to 300.", "Never mind."]);
+  });
   it("survives garbage", () => {
     expect(parseSession("not json\n[1,2]\nnull\n{}\n", FOLDER).messages).toEqual([]);
   });
