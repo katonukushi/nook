@@ -53,7 +53,7 @@ export function DevPanel(props: {
         </section>
       )}
       <button type="button" class="dev__toggle type-compact-label" aria-expanded={open} onClick={() => { setOpen(!open); }}>
-        Mock back end (pipeline test) · {records.length}
+        Mock back end · {records.length}
       </button>
     </div>
   );
