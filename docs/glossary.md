@@ -52,9 +52,9 @@ Every session is in exactly one state.
 
 | State | What it means | How nook knows | Shown as | To continue it |
 |---|---|---|---|---|
-| **Running** | A `claude` process has the session open right now, in a terminal or anywhere else. | Claude Code's live-session registry, `<config>/sessions/<PID>.json`, names the session, and that process still exists. *To verify (#38).* | Group "Running", green dot | Go to the terminal it runs in. Resuming it a second time would make two writers. |
-| **Ended** | The session stopped (`/exit`, terminal closed, crash) and its transcript is still there. This is where almost every session is. | The transcript exists, no process has it open. | Group "Earlier", grey ring | `claude --resume <ID>` in the workspace |
-| **Archived** | Claude Code deleted the transcript, but nook kept a copy. | The transcript is gone; nook's backup has it. | Group "Archived", dark grey square | `nook restore <ID>`, then `claude --resume <ID>` |
+| **Running** | A `claude` process has the session open right now, in a terminal or anywhere else. | Claude Code's live-session registry, `<config>/sessions/<PID>.json`, names the session, and that process still exists. *To verify (#38).* | Group "Running", green dot; tag `running` | Go to the terminal it runs in. Resuming it a second time would make two writers. |
+| **Ended** | The session stopped (`/exit`, terminal closed, crash) and its transcript is still there. This is where almost every session is. | The transcript exists, no process has it open. | Group "Earlier", grey ring; tag `ended` | `claude --resume <ID>` in the workspace |
+| **Archived** | Claude Code deleted the transcript, but nook kept a copy. | The transcript is gone; nook's backup has it. | Group "Archived from backup", dark grey square | `nook restore <ID>`, then `claude --resume <ID>` |
 
 Not a state: a session with neither transcript nor backup is **gone**, and nook cannot show it.
 nook can only back up what it has seen, so a session deleted before nook ever read it is lost.
@@ -77,7 +77,7 @@ A marker can apply on top of a state.
 
 **Ended with an error**
 : The last reply in the transcript is an API error (an `assistant` line with `isApiErrorMessage: true`).
-  Shown in terracotta, with a "failed" tag, instead of the grey ring. A session that was interrupted
+  Shown in terracotta, with a `failed` tag, instead of the grey ring. A session that was interrupted
   (Ctrl+C) or crashed without writing an error is simply **ended**.
 
 **Busy / waiting** *(planned, to verify in #38)*
@@ -107,7 +107,7 @@ A marker can apply on top of a state.
 Everything that changes something happens in the terminal. The browser only reads.
 
 **Resume command**
-: `cd <workspace> && claude --resume <ID>`. nook's main action: copy it and paste it in a terminal.
+: `cd <workspace> && claude --resume <ID>`. nook's main action: the **command bar** at the bottom of a session shows it with a Copy button.
 
 **`nook restore <ID>`** (#17)
 : A command line tool, not a button: copies an archived session from nook's backup back into Claude
