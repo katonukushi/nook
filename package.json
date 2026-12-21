@@ -1,6 +1,7 @@
 {
   "name": "nook",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "contract",
