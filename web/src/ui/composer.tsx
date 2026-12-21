@@ -9,8 +9,8 @@
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
-  APPROVAL_MODES, EFFORTS, MODELS,
-  type ApprovalMode, type Command, type Effort, type ModelChoice, type ModelId, type SessionDetail,
+  APPROVAL_MODES, EFFORTS, MODELS, parseSessionId,
+  type ApprovalMode, type Command, type Effort, type ModelChoice, type ModelId, type SessionDetail, type SessionId,
 } from "@nook/contract";
 import { useDispatch } from "../core/context";
 import { ArchiveIcon, ChevronDownIcon, CloseIcon, MicIcon, PlusIcon, SendIcon, StopIcon } from "./icons";
@@ -112,7 +112,12 @@ function ArchivedPanel({ session }: { readonly session: SessionDetail }): JSX.El
   );
 }
 
-export function Composer({ target, model }: { readonly target: ComposerTarget; readonly model: ModelChoice }): JSX.Element {
+export function Composer({ target, model, onCreate }: {
+  readonly target: ComposerTarget;
+  readonly model: ModelChoice;
+  /** Called with the id of a chat this composer asked the back end to start. */
+  readonly onCreate?: (id: SessionId) => void;
+}): JSX.Element {
   const dispatch = useDispatch();
   const [draft, setDraft] = useState("");
   const [dictating, setDictating] = useState(false);
@@ -141,7 +146,11 @@ export function Composer({ target, model }: { readonly target: ComposerTarget; r
   const send = (): void => {
     if (!hasText) return;
     const text = draft.trim();
-    if (target.kind === "new") void submit({ type: "session.create", text });
+    if (target.kind === "new") {
+      const sessionId = parseSessionId(crypto.randomUUID());
+      onCreate?.(sessionId);
+      void submit({ type: "session.create", sessionId, text });
+    }
     else if (busy) void submit({ type: "message.queue", sessionId: target.session.summary.id, text });
     else void submit({ type: "message.send", sessionId: target.session.summary.id, text });
   };

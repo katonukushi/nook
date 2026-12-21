@@ -22,7 +22,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 ## Where this is heading
 
 - `nook <folder>` ([`server/`](server/src/app.ts)) serves the front end built with `VITE_NOOK_BACKEND=server` on `127.0.0.1` (#4).
-  It reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5); next it runs the unmodified `claude` over stream-json ([`docs/headless.md`](docs/headless.md), #6); `reset` and `q` get real work with the session backup and SQLite index (#11).
+  It reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5) and runs the unmodified `claude` over stream-json ([`docs/headless.md`](docs/headless.md), #6); next the queue (#19), then `reset` and `q` get real work with the session backup and SQLite index (#11).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and (later) the server.
 
@@ -41,3 +41,6 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   Never check in a real session: the fixture is synthetic, because sessions hold private conversations.
 - The server runs as TypeScript through Node's type stripping: erasable syntax only, imports with `.ts` extensions, no build step.
 - `web/dist/` is the mock build for Cloudflare, `web/dist-server/` the build the server serves; `npm run build -w @nook/web` writes the latter.
+- Tests never run the real `claude`: [`server/src/runs/fake-claude.ts`](server/src/runs/fake-claude.ts) speaks its stream-json protocol and writes session lines (`NOOK_CLAUDE` points the server at it).
+  When the real `claude` changes its protocol, update the fake together with `turn.ts`.
+- The session file stays the source of truth while a chat runs: the runner only adds what is not on disk yet (the reply being streamed, the approval card, a failure) and re-reads the file after each step.

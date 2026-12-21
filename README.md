@@ -14,12 +14,11 @@ next to it, running on your own Claude subscription through the official `claude
 |---|---|
 | **M1 · Interface**: design in Figma, front end, deploy pipeline | ✅ done |
 | **M0 · Spikes**: how Claude Code stores sessions, isolation, headless mode | session format and headless mode done ([sessions](docs/session-format.md), [headless](docs/headless.md)) |
-| **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` shows the folder's sessions (#4, #5, #8) |
+| **M2 · Local server**: the back end that makes the interface live | started: `nook <folder>` shows the folder's sessions and runs `claude` in them, with approvals in the chat (#4, #5, #6, #8, #9) |
 | M3 · Separate workspaces, M4 · Nice to have | later |
 
 The front end runs against a **mock back end** with sample data (every screen and state
-from the design), or against the **nook server**, which already shows the sessions of one folder but does
-not run `claude` yet (#6).
+from the design), or against the **nook server**, which shows the sessions of one folder and runs the unmodified `claude` in them (#6).
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
 

@@ -68,6 +68,22 @@
   color: var(--status-failed);
 }
 
+.approval {
+  display: flex; align-items: center; gap: 16px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--border-input);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+.approval__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.approval__detail { color: var(--text-secondary); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.approval__actions { display: flex; gap: 8px; flex: none; }
+.approval__deny, .approval__allow { padding: 7px 14px; border-radius: var(--radius-8); }
+.approval__deny { border: 1px solid var(--border-input); background: var(--surface-base); }
+.approval__deny:hover:enabled { background: var(--surface-selected); }
+.approval__allow { background: var(--surface-primary-action); color: var(--surface-base); }
+.approval button:disabled { color: var(--text-disabled); background: var(--surface-disabled); border-color: transparent; cursor: default; }
+
 .activity { border: 1px solid var(--border-subtle); border-radius: 10px; overflow: hidden; }
 .activity__summary {
   display: flex; align-items: center; gap: 8px;

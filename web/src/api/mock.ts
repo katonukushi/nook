@@ -104,6 +104,7 @@ export const SCENARIOS = [
   { id: "conversation", label: "Conversation", open: ids.lisbon },
   { id: "running", label: "Claude running", open: ids.lisbon },
   { id: "queued", label: "Message queued", open: ids.lisbon },
+  { id: "approval", label: "Approval needed", open: ids.lisbon },
   { id: "new-chat", label: "New chat", open: null },
   { id: "archived", label: "Archived chat", open: ids.barcelona },
   { id: "failed", label: "Failed run", open: ids.rail },
@@ -119,7 +120,7 @@ export function findScenario(id: string): Scenario | undefined {
 function runFor(scenario: ScenarioId, id: SessionId): RunState {
   if (id !== ids.lisbon) return { kind: "idle" };
   switch (scenario) {
-    case "running": return { kind: "running" };
+    case "running": case "approval": return { kind: "running" };
     case "queued": return { kind: "queued", queued: { id: m("q1"), text: "Also check train times back on Sunday." } };
     case "conversation": case "new-chat": case "archived": case "failed": return { kind: "idle" };
   }
@@ -127,7 +128,15 @@ function runFor(scenario: ScenarioId, id: SessionId): RunState {
 
 function messagesFor(scenario: ScenarioId, id: SessionId): readonly Message[] {
   const base = messages.get(id) ?? [];
-  if (id !== ids.lisbon || (scenario !== "running" && scenario !== "queued")) return base;
+  if (id !== ids.lisbon) return base;
+  if (scenario === "approval") {
+    return [
+      ...base,
+      { kind: "user", id: m("u3"), text: "Add the train times from Rossio to the plan." },
+      { kind: "approval", id: m("p1"), title: "Edit a file", detail: "plans/lisbon.md" },
+    ];
+  }
+  if (scenario !== "running" && scenario !== "queued") return base;
   return [
     ...base.slice(0, -1),
     { kind: "assistant", id: m("r2"), streaming: true, text: "Sintra works well by train from Rossio. I'm updating day 5 in" },
@@ -162,7 +171,11 @@ export function createMockApi(initial: ScenarioId = "conversation", latencyMs = 
 
   return {
     scenario: () => scenario,
-    async getWorkspace() { await wait(); return workspace; },
+    // Claude only asks for approval in Ask mode, so that scenario shows it.
+    async getWorkspace() {
+      await wait();
+      return scenario === "approval" ? { ...workspace, model: { ...workspace.model, approval: "ask" } } : workspace;
+    },
     async listSessions() { await wait(); return list; },
     async getSession(id) { await wait(); return detail(id); },
     // Accepted, intentionally without effect: the front end is dead by design.

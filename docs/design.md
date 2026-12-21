@@ -30,6 +30,7 @@ feature, and its states are the behaviour the code has to implement.
 | Message | User · Assistant · Streaming · Error | One turn. Streaming shows a green cursor; Error ends a failed run. | #6, #16 |
 | Composer button | Plus · Mic · Send · Stop · Stop dictation · Queue | Icon buttons inside the composer. Plus holds more actions (not defined yet). Stop ends a run. Queue lines up a message while Claude works. | #18, #19 |
 | Composer | Empty · Typing · Dictating · Running · Running, typing · Queued · Archived | Where you write; the box grows with the text. While Claude runs you can write ahead and queue, send now or drop. Archived shows no box, only Restore. No technical hints. | #6, #17, #18, #19, #20 |
+| Approval card | Waiting · Answered | Claude wants to edit a file or run a command in Ask mode: what and where, with Deny and Allow. Answered disables both buttons until the run moves on. Not in Figma v1 yet. | #9, #35 |
 | Model picker | — | Under the composer: model, effort and approval mode for the next message. | #18, #9 |
 | Copy resume command | Default · Copied | Copies `cd <folder> && claude --resume <id>`. | #7 |
 | Sidebar controls | Workspace chip · New chat · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer). New chat starts a session in that folder; search filters this workspace only. | #4, #7 |
