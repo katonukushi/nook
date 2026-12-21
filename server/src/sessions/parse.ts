@@ -20,8 +20,11 @@ function records(value: unknown): readonly Json[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-/** User lines Claude Code writes for itself: slash commands, their output, reminders. */
-const INTERNAL_USER_TEXT = /^<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|bash-input|bash-stdout|bash-stderr|task-notification|system-reminder)>/;
+/**
+ * User lines Claude Code writes for itself: slash commands, their output, reminders, and the
+ * marker it adds when a reply is stopped ("[Request interrupted by user]", "… for tool use]").
+ */
+const INTERNAL_USER_TEXT = /^(<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|bash-input|bash-stdout|bash-stderr|task-notification|system-reminder)>|\[Request interrupted by user)/;
 
 /** One conversation entry: the lines that form the visible chat. */
 interface Entry {

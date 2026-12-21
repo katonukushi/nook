@@ -22,7 +22,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 ## Where this is heading
 
 - `nook <folder>` ([`server/`](server/src/app.ts)) serves the front end built with `VITE_NOOK_BACKEND=server` on `127.0.0.1` (#4).
-  It reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5); next it runs the unmodified `claude` (#6); `reset` and `q` get real work with the session backup and SQLite index (#11).
+  It reads the folder's Claude Code sessions ([`docs/session-format.md`](docs/session-format.md), #5); next it runs the unmodified `claude` over stream-json ([`docs/headless.md`](docs/headless.md), #6); `reset` and `q` get real work with the session backup and SQLite index (#11).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and (later) the server.
 
