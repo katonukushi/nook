@@ -22,8 +22,8 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 - nook becomes a local tool: `nook <folder>` starts a server on `127.0.0.1` that serves the front end and runs the unmodified `claude` (#4).
   Then `just up` starts that server, and `reset`, `q` and `logs` get real work (session backup and SQLite index, #11).
-- Cloudflare only hosts the mock preview until then and goes away once the server serves the front end (#24).
-  Until then `just check` keeps the `wrangler deploy --dry-run` step that CI runs.
+- Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
+  The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and (later) the server.
 
 ## Gotchas
 
