@@ -61,3 +61,4 @@ npm run deploy -w @nook/web    # preview build + deploy, after `npx wrangler log
 
 Branch previews sit behind Cloudflare Access: opening one asks you to sign in.
 The production `workers.dev` address is marked `noindex`; to make it private as well, add it to Cloudflare Access (*Zero Trust → Access → Applications*).
+
