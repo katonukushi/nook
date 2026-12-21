@@ -5,17 +5,18 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import { createHttpApi } from "./api/http";
 import { createMockApi, findScenario, type MockApi } from "./api/mock";
-import type { NookApi } from "./api/contract";
+import type { NookApi } from "@nook/contract";
 import { App } from "./app/app";
+import { readBackend } from "./app/backend";
 import { createDispatcher } from "./core/dispatch";
 
-// VITE_NOOK_API_URL set: talk to the local nook server. Unset: the mock back end
-// (always the case for the Cloudflare preview).
-const serverUrl = import.meta.env.VITE_NOOK_API_URL;
+// The back end is chosen at build time (web/package.json scripts), never by default.
+
+const backend = readBackend(import.meta.env.VITE_NOOK_BACKEND);
 const scenario = findScenario(new URLSearchParams(window.location.search).get("scenario") ?? "")?.id ?? "conversation";
 
-const mock: MockApi | undefined = serverUrl ? undefined : createMockApi(scenario);
-const api: NookApi = mock ?? createHttpApi(serverUrl ?? window.location.origin);
+const mock: MockApi | undefined = backend === "mock" ? createMockApi(scenario) : undefined;
+const api: NookApi = mock ?? createHttpApi(import.meta.env.VITE_NOOK_API_URL ?? window.location.origin);
 const dispatcher = createDispatcher(api);
 
 const root = document.getElementById("app");

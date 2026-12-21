@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CommandResult, NookApi } from "../api/contract";
+import type { CommandResult, NookApi } from "@nook/contract";
 import { createMockApi } from "../api/mock";
 import { createDispatcher } from "./dispatch";
 import { relativeTime } from "./time";

@@ -5,7 +5,7 @@
  */
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import type { SessionId, SessionState, SessionSummary, Workspace } from "../api/contract";
+import type { SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
 import { useDispatch } from "../core/context";
 import { relativeTime } from "../core/time";
 import { GearIcon } from "./icons";

@@ -12,7 +12,7 @@ up: _deps
     set -euo pipefail
     url="http://localhost:{{port}}"
     if curl -sf -o /dev/null "$url"; then echo "$url"; exit 0; fi
-    nohup {{nix}} npx vite --port {{port}} --strictPort > .just/up.log 2>&1 &
+    nohup {{nix}} npm run dev -w @nook/web -- --port {{port}} --strictPort > .just/up.log 2>&1 &
     echo $! > .just/up.pid
     for _ in $(seq 30); do curl -sf -o /dev/null "$url" && { echo "$url"; exit 0; }; sleep 1; done
     echo "Vite did not start: .just/up.log" >&2; exit 1
@@ -32,7 +32,7 @@ down:
 reset:
     echo "no data yet: the front end runs on in-memory sample data (server: #4, backup: #11)"
 
-# Run the Vitest suite, or only test files whose path contains FILTER.
+# Run the Vitest suite of every workspace, or only test files whose path contains FILTER.
 test filter="": _deps
     #!/usr/bin/env bash
     set -uo pipefail
@@ -53,17 +53,29 @@ logs:
 q query="":
     echo "no data store yet: the SQLite session index arrives with #11"
 
-# Lint, typecheck and production build (same steps as CI, without the tests).
+# Lint, typecheck, both builds of the front end and the Cloudflare dry run (CI: fullstack.yml).
 check: _deps
     #!/usr/bin/env bash
     set -uo pipefail
     : > .just/check.log
-    for step in "npm run lint" "npm run typecheck" "npm run build" "npx wrangler deploy --dry-run"; do
+    for step in "npm run lint" "npm run typecheck" "npm run build -w @nook/web" "npm run build:preview -w @nook/web" "npx wrangler deploy --dry-run"; do
       if ! {{nix}} $step >> .just/check.log 2>&1; then
         tail -n 30 .just/check.log; echo "check failed at '$step': .just/check.log" >&2; exit 1
       fi
     done
-    echo "ok: lint, typecheck, build"
+    echo "ok: lint, typecheck, builds (server, preview), wrangler dry run"
+
+# Screenshots of every mock scenario into web/screenshots/ (CI: frontend.yml).
+screenshots: _deps
+    #!/usr/bin/env bash
+    set -uo pipefail
+    : > .just/screenshots.log
+    for step in "npx playwright install chromium" "npm run build:preview -w @nook/web" "npm run screenshots -w @nook/web"; do
+      if ! {{nix}} $step >> .just/screenshots.log 2>&1; then
+        tail -n 30 .just/screenshots.log; echo "screenshots failed at '$step': .just/screenshots.log" >&2; exit 1
+      fi
+    done
+    echo "ok: web/screenshots/"
 
 # Install npm packages when node_modules is missing or older than the lockfile.
 _deps:

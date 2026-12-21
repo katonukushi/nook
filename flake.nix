@@ -11,7 +11,7 @@
     in
     {
       devShells = forAll (pkgs: {
-        # Node major must match .node-version, which CI still reads (see AGENTS.md).
+        # The same shell runs locally and in CI (fullstack.yml, frontend.yml).
         default = pkgs.mkShell { packages = [ pkgs.nodejs_22 pkgs.just ]; };
       });
     };

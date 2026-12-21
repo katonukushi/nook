@@ -2,8 +2,10 @@
 
 The front end (`web/`) is deliberately "dead": it draws what the back end says and
 forwards every action. The back end, the local nook server (#4–#6), does the work.
-Source of truth for the types: [`web/src/api/contract.ts`](../web/src/api/contract.ts).
-Every response is checked at runtime by [`decode.ts`](../web/src/api/decode.ts).
+Source of truth for the types: [`contract/src/contract.ts`](../contract/src/contract.ts), in the package `@nook/contract`.
+Every response is checked at runtime by [`decode.ts`](../contract/src/decode.ts).
+The package has no dependencies and no DOM or Node types, so the front end and the server share it.
+Change the contract first, then the mock, the HTTP adapter and the server.
 
 ```
 UI components ──command──▶ dispatch() ──▶ NookApi ──▶ adapter: mock (now) │ HTTP (later)
@@ -60,7 +62,10 @@ arrives as an event.
 
 ## Mock back end
 
-Without `VITE_NOOK_API_URL` the app uses [`mock.ts`](../web/src/api/mock.ts): queries return
+A build with `VITE_NOOK_BACKEND=mock` (`npm run dev` and `build:preview` in `web/`) uses [`mock.ts`](../web/src/api/mock.ts);
+`server` talks to the nook server that served the page, or to `VITE_NOOK_API_URL` if set.
+There is no default: a build without a valid value stops at startup.
+The mock: queries return
 the sample data from the Figma prototype, commands are accepted with no effect. The dev panel
 (bottom right) lists every command sent and switches scenarios, also via
 `?scenario=conversation|running|queued|new-chat|archived|failed`.

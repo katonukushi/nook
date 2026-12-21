@@ -3,7 +3,7 @@
  * commands directly; they call `dispatch(command)`. Every request is recorded,
  * so the dev panel can show what the front end asked the back end to do.
  */
-import type { Command, CommandResult, NookApi } from "../api/contract";
+import type { Command, CommandResult, NookApi } from "@nook/contract";
 
 export interface DispatchRecord {
   readonly seq: number;

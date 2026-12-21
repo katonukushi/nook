@@ -4,7 +4,7 @@
  */
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { Command } from "../api/contract";
+import type { Command } from "@nook/contract";
 import { SCENARIOS, findScenario, type ScenarioId } from "../api/mock";
 import type { DispatchRecord, Dispatcher } from "../core/dispatch";
 import "./devPanel.css";

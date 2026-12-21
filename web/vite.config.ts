@@ -1,13 +1,10 @@
 import { defineConfig } from "vitest/config";
 import preact from "@preact/preset-vite";
 
+// Which back end the build talks to comes from VITE_NOOK_BACKEND, set by the
+// npm scripts in package.json (`mock` for dev and the Cloudflare preview).
 export default defineConfig({
-  root: "web",
   plugins: [preact()],
-  build: {
-    outDir: "../dist",
-    emptyOutDir: true,
-  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],

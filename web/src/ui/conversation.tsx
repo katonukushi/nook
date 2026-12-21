@@ -5,7 +5,7 @@
  */
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { ActivityStep, Message, SessionState, Workspace } from "../api/contract";
+import type { ActivityStep, Message, SessionState, Workspace } from "@nook/contract";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "./icons";
 import { RichText } from "./richText";
 import { StatusMarker } from "./sidebar";

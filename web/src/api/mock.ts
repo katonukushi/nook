@@ -10,7 +10,7 @@ import {
   parseMessageId, parseSessionId,
   type CommandResult, type Message, type NookApi, type RunState,
   type ServerEvent, type SessionDetail, type SessionId, type SessionSummary, type Workspace,
-} from "./contract";
+} from "@nook/contract";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
