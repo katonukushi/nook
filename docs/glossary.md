@@ -23,6 +23,8 @@ talks to Claude. You work with Claude in the terminal; nook keeps the overview.
 **nook data folder**
 : Where nook keeps its own data: the backup of every session it has seen, and the search index (#11).
   nook writes only here, never into Claude Code's folders (one exception: `nook restore`, below).
+  `NOOK_DATA_DIR`, else `$XDG_DATA_HOME/nook`, else `~/Library/Application Support/nook` on macOS
+  or `~/.local/share/nook`. Details: [backup.md](backup.md).
 
 ## Sessions
 

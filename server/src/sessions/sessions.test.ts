@@ -86,7 +86,7 @@ describe("encodeProjectFolder", () => {
 describe("session store (#5)", () => {
   let config: string;
   const store = (): ReturnType<typeof createSessionStore> =>
-    createSessionStore({ folder: FOLDER, displayPath: "~/workspaces/my trip", configFolder: config });
+    createSessionStore({ folder: FOLDER, displayPath: "~/workspaces/my trip", configFolder: config, dataFolder: null });
 
   beforeAll(async () => {
     config = await mkdtemp(join(tmpdir(), "nook-sessions-"));

@@ -72,7 +72,7 @@ web/        @nook/web, front end: TypeScript, Preact, Vite
   src/core/   dispatch() and helpers
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
-docs/       glossary.md, design.md, api.md, deploy.md, session-format.md, headless.md, images
+docs/       glossary.md, design.md, api.md, backup.md, deploy.md, session-format.md, headless.md, images
 server/     @nook/server: `nook <folder>`, reads Claude Code's files, Node, no build step, no dependencies
 ```
 

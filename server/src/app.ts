@@ -27,6 +27,8 @@ export interface NookOptions {
   readonly webRoot: string;
   /** Claude Code's config folder, which holds the session files (`~/.claude`). */
   readonly configFolder: string;
+  /** nook's own data folder for the session backup and its index (#11), or null for none. */
+  readonly dataFolder: string | null;
   /** How to start Claude Code: `claude` itself, or a stand-in for tests. */
   readonly claude: ClaudeCommand;
 }
@@ -85,7 +87,7 @@ const NOT_YET: Readonly<Record<Exclude<Command["type"], Built>, string>> = {
 export async function startNook(options: NookOptions): Promise<Nook> {
   let model: ModelChoice = DEFAULT_MODEL;
   const streams = new Set<ServerResponse>();
-  const sessions = createSessionStore({ folder: options.folder, displayPath: displayPath(options.folder), configFolder: options.configFolder });
+  const sessions = createSessionStore({ folder: options.folder, displayPath: displayPath(options.folder), configFolder: options.configFolder, dataFolder: options.dataFolder });
 
   const broadcast = (event: ServerEvent): void => {
     const frame = `data: ${JSON.stringify(event)}\n\n`;
@@ -132,10 +134,17 @@ export async function startNook(options: NookOptions): Promise<Nook> {
   };
 
   const server = createServer();
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(options.port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(options.port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
+    });
+  } catch (error) {
+    sessions.close();
+    throw error;
+  }
+  // Back up every transcript once at start, even before a browser opens nook: nook can only keep what it has seen.
+  report(sessions.list().then(() => undefined));
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("nook: no TCP address");
   const port = (address satisfies AddressInfo).port;
@@ -241,7 +250,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
       clearInterval(ping);
       runner.stopAll();
       for (const stream of streams) stream.end();
-      server.close((error) => { if (error) reject(error); else resolve(); });
+      server.close((error) => { sessions.close(); if (error) reject(error); else resolve(); });
       server.closeAllConnections();
     }),
   };

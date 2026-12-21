@@ -53,7 +53,7 @@ beforeAll(async () => {
   await mkdir(folder);
   const configFolder = join(dir, "claude");
   nook = await startNook({
-    folder, port: 0, token: TOKEN, webRoot: web, configFolder,
+    folder, port: 0, token: TOKEN, webRoot: web, configFolder, dataFolder: join(dir, "nook-data"),
     claude: { command: process.execPath, args: [FAKE_CLAUDE], env: { ...process.env, CLAUDE_CONFIG_DIR: configFolder } },
   });
   origin = `http://127.0.0.1:${String(nook.port)}`;
