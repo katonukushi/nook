@@ -44,10 +44,13 @@ Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 
 ## Quick start
 
+Tools come from Nix (`flake.nix`), commands from the [`justfile`](justfile):
+
 ```
-npm install
-npm run dev       # front end with the mock back end: http://localhost:5173
-npm run check     # lint, typecheck, tests, build: the same as CI
+just up       # front end with the mock back end: http://localhost:5173
+just down     # stop it again
+just test     # Vitest, or `just test <filter>`
+just check    # lint, typecheck, build
 ```
 
 Try `?scenario=running`, `queued`, `archived`, `failed` or `new-chat`, and open the
