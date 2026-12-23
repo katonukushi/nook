@@ -87,7 +87,7 @@ const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, 
 const sampleSettings: NookSettings = {
   configFolder: "~/.claude", configured: false, projectFolder: "~/.claude/projects/-Users-demo-workspaces-traveling", transcripts: 4,
   registryFolder: "~/.claude/sessions",
-  backup: { folder: "~/Library/Application Support/nook", bytes: 42_991_616, workspaces: 3, sessions: 6 },
+  backup: { folder: "~/Library/Application Support/nook", bytes: 42_991_616, workspaces: 3, sessions: 6, waiting: 1, failed: 0 },
   cleanup: { days: 30, source: null },
   health: { claudeVersion: "2.1.357", lines: 17, sessions: 3, kinds: [{ kind: "session-note", count: 14 }, { kind: "not JSON", count: 3 }] },
 };

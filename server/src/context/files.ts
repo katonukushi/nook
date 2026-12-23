@@ -86,8 +86,8 @@ export function importsOf(content: string): readonly string[] {
   return [...prose.matchAll(/(?:^|\s)@((?:\\ |[^\s\\])+)/g)].map((match) => (match[1] ?? "").replace(/\\ /g, " "));
 }
 
-/** Memory belongs to the git repository: its subfolders and worktrees share one. */
-async function repositoryRoot(folder: string): Promise<string> {
+/** The git repository's main folder: its subfolders and worktrees share memory and local settings. */
+export async function repositoryRoot(folder: string): Promise<string> {
   for (let at = folder; ; at = dirname(at)) {
     try {
       const git = join(at, ".git");

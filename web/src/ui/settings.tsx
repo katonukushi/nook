@@ -56,6 +56,16 @@ function Switch(props: { readonly label: string; readonly count: string; readonl
   );
 }
 
+interface Note { readonly note: string; readonly tone?: "good" | "bad" }
+
+/** Says "everything" only when every copy is current. */
+export function backupNote(backup: NonNullable<NookSettings["backup"]>, sessions: number): Note {
+  if (backup.failed > 0) return { note: `${plural(backup.failed, "copy", "copies")} failed. The terminal nook runs in says why.`, tone: "bad" };
+  if (backup.waiting > 0) return { note: `${String(backup.waiting)} still running: copied every 30 seconds and when it ends` };
+  if (backup.sessions < sessions) return { note: `${String(sessions - backup.sessions)} not copied yet`, tone: "bad" };
+  return { note: "Everything is copied", tone: "good" };
+}
+
 /** Kinds and counts only, so it can go into a public issue. */
 export function healthReport({ health }: NookSettings): string {
   return [`Claude Code ${health.claudeVersion ?? "unknown"}`, ...health.kinds.map(({ kind, count }) => `${kind}: ${String(count)}`)].join("\n");
@@ -72,7 +82,6 @@ export function Settings(props: {
   const running = sessions.filter((s) => s.state === "running").length;
   const subfolders = sessions.filter((s) => s.folder !== null).length;
   const headless = sessions.filter((s) => s.headless).length;
-  const waiting = backup === null ? 0 : sessions.length - backup.sessions;
   return (
     <>
       <header class="header">
@@ -92,14 +101,14 @@ export function Settings(props: {
                 <Row label="Folder" value={backup.folder} note={`${bytes(backup.bytes)} for ${plural(backup.workspaces, "folder")} · backs up only while nook runs`} />
                 <Row
                   label="This workspace" value={`${String(backup.sessions)} of ${plural(sessions.length, "session")}`}
-                  note={waiting > 0 ? `${String(waiting)} not copied yet` : "Everything is copied"} tone={waiting > 0 ? "bad" : "good"}
+                  {...backupNote(backup, sessions.length)}
                 />
               </>
             )}
           </Card>
           <Card title="Claude Code's cleanup" note="Claude Code deletes transcripts older than this. nook never changes its settings.">
             <Row label="Retention" value={`cleanupPeriodDays: ${String(cleanup.days)}`} note={cleanup.source === null ? "Claude Code's default; no settings file sets it" : `Set in ${cleanup.source}`} />
-            {cleanup.days < YEAR && <Snippet note={`To keep transcripts for a year, add to ${cleanup.source ?? `${settings.configFolder}/settings.json`}`} text={`"cleanupPeriodDays": ${String(YEAR)}`} />}
+            {cleanup.days < YEAR && <Snippet note={`To keep transcripts for a year, ${cleanup.source === null ? `add to ${settings.configFolder}/settings.json` : `change it in ${cleanup.source}`}`} text={`"cleanupPeriodDays": ${String(YEAR)}`} />}
           </Card>
         </div>
         <div class="settings__column">
@@ -113,7 +122,7 @@ export function Settings(props: {
               <span class="type-code">{withFlags("cd {folder} && claude --resume {id}", preferences.resumeFlags)}</span>
             </div>
           </Card>
-          <Card title="What the list shows" note="Kept in this browser.">
+          <Card title="What the list shows" note="Kept in this browser, for this address.">
             <Switch label="Sessions started in a subfolder" count={String(subfolders)} note="Claude Code keeps them in a project folder of their own." on={preferences.showSubfolders} onChange={(showSubfolders) => { onPreference({ showSubfolders }); }} />
             <Switch label="Headless sessions" count={String(headless)} note="Runs of claude -p from scripts. Claude Code's own picker hides them." on={preferences.showHeadless} onChange={(showHeadless) => { onPreference({ showHeadless }); }} />
           </Card>
