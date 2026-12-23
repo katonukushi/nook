@@ -266,6 +266,33 @@ export interface WorkspaceContext {
   readonly hints: readonly Hint[];
 }
 
+// ---------- All workspaces ----------
+
+/** A skill or MCP server, across every folder with sessions on this computer. */
+export interface SharedCapability {
+  readonly kind: Extract<CapabilityKind, "skill" | "server">;
+  readonly name: string;
+  /** MCP servers: how many tools it brings. */
+  readonly tools: number | null;
+  /** Characters it adds to the context at start, in the newest session that had it. */
+  readonly chars: number;
+  /** Workspaces whose newest session had it in context. */
+  readonly inContext: number;
+  readonly uses: number;
+  /** The folders that used it, most first; also those that are gone. */
+  readonly usedIn: readonly string[];
+  readonly lastUsedAt: string | null;
+}
+
+/** Names and numbers only: nothing of a conversation in another folder. */
+export interface AllWorkspaces {
+  /** Folders with sessions that still exist, and their sessions. */
+  readonly workspaces: number;
+  readonly sessions: number;
+  readonly capabilities: readonly SharedCapability[];
+  readonly hints: readonly Hint[];
+}
+
 // ---------- Search ----------
 
 /** A session with every word of the query in one message (or file path, or command). */
@@ -331,6 +358,8 @@ export interface NookApi {
   listSessions(): Promise<readonly SessionSummary[]>;
   getSession(id: SessionId): Promise<SessionDetail>;
   getContext(): Promise<WorkspaceContext>;
+  /** The first look reads every transcript on this computer and can take some seconds. */
+  getAllWorkspaces(): Promise<AllWorkspaces>;
   getSettings(): Promise<NookSettings>;
   /** Searches the text of every conversation in the backup; the last word may be unfinished. */
   search(query: string): Promise<readonly SearchHit[]>;

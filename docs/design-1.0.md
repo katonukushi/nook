@@ -4,7 +4,7 @@ Frozen in Figma as version **nook 1.0 (frozen)**. The window does not change any
 
 | Page | What it is for |
 |---|---|
-| [Main window](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=102-47) | 18 finished screens: sessions, Context, Settings, palette, 720 px next to the terminal, dark. Press Play |
+| [Main window](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=102-47) | 19 finished screens: sessions, Context, Settings, palette, 720 px next to the terminal, dark. Press Play |
 | [Templates and rules](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=102-48) | Where a new feature goes, and five templates to copy |
 | [Elements](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=102-49) | Every element with its states, colours and type |
 

@@ -20,6 +20,7 @@ it("says so when a linked session does not exist, even if the list arrives later
     },
     getSession: () => Promise.reject(new Error("unknown session")),
     getContext: () => Promise.reject(new Error("unused")),
+    getAllWorkspaces: () => Promise.reject(new Error("unused")),
     getSettings: () => Promise.reject(new Error("unused")),
     search: () => Promise.resolve([]),
     subscribe: () => () => undefined,

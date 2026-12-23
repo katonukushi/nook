@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace, decodeWorkspaceContext, parseSessionId, type ServerEvent,
+  decodeAllWorkspaces, decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace, decodeWorkspaceContext, parseSessionId, type ServerEvent,
 } from "@nook/contract";
 import { startNook, type Nook } from "./app.ts";
 import { encodeProjectFolder } from "./sessions/store.ts";
@@ -108,6 +108,8 @@ describe("the API speaks the contract", () => {
   });
   it("describes what Claude reads, without the cookie nothing", async () => {
     expect((await call("/api/context")).status).toBe(401);
+    expect((await call("/api/workspaces")).status).toBe(401);
+    expect(decodeAllWorkspaces(JSON.parse((await call("/api/workspaces", { headers: signedIn() })).body)).hints).toEqual([]);
     const context = decodeWorkspaceContext(JSON.parse((await call("/api/context", { headers: signedIn() })).body));
     expect(context.sessions).toBe(0);
     expect(context.check).toBeNull();

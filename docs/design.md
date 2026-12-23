@@ -57,6 +57,7 @@ feature, and its states are the behaviour the code has to implement.
 | Context: Instructions (1.0) | X1, X2 (#47) | Files grouped by when Claude reads them, the open file on the right. Below the list the "Checked" line and the setting Project instructions, not in Figma |
 | Context: Skills and tools (1.0) | X6 (#53) | A notice for idle MCP servers and one for idle skills; the four largest parts of the context, the rest as one; tables without boxes, folded after eight rows |
 | Context: Permissions (1.0) | #64 | One table per cause. A click on what Claude wanted shows the setting for it under the table |
+| Context: All workspaces (1.0) | [Screen 19](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=118-3074) (#53) | One table for MCP servers and one for skills, used nowhere first. The matrix of X7 does not fit next to a terminal, so the folders are a column. While the first look runs, one line says so |
 | Details panel (1.0) | Closed · Open | Button in the toolbar, ⌘I, Esc closes. Facts, how long the transcript and the copy are kept (#10), files changed with Edit or Write, and the prompts to jump to. Under 960 px it lies over the page. | #49, #64 |
 | Settings (1.0) | X3 (#48) | One column of rows. Also the backup folder, the project folder, and a summary to copy when nook skipped lines |
 | Commands with output | X5 (#50) | Without the duration |

@@ -1,7 +1,8 @@
 # What Claude reads and uses
 
 The view behind the workspace name: `GET /api/context`, built by [`server/src/context/`](../server/src/context/report.ts).
-It answers three questions for one folder: which files does Claude read, what is in its context but never used, and what gets in its way.
+The tab "All workspaces" is a request of its own, described at the end.
+The rest answers three questions for one folder: which files does Claude read, what is in its context but never used, and what gets in its way.
 
 ## Instructions
 
@@ -46,3 +47,18 @@ One row per cause and subject (a host, a path, a command). [`outcome.ts`](../ser
 A suggested setting is narrow on purpose.
 There is none for programs that can run anything (`rm`, `curl`, shells, interpreters), for safety checks and for auto mode.
 nook does not know whether you have added the setting since: look at the time of the last case.
+
+## All workspaces
+
+`GET /api/workspaces`, built by [`everywhere.ts`](../server/src/context/everywhere.ts) and only read when its tab is open.
+It is the only place where nook looks beyond its own folder.
+What leaves it are names of skills, servers and folders, and numbers; nothing of a conversation is kept.
+
+- A *workspace* is every folder a session was started in, also a subfolder, as long as it still exists.
+- *In context*: the newest session of the workspace that recorded its context had it.
+- *Used*: every call in every transcript on this computer, subagents and deleted folders included.
+  So "Never" means never as far as the transcripts reach; what Claude Code deleted is not counted.
+- *Tokens at start*: from the newest session that had it.
+- A hint appears after three sessions, for what at least two workspaces load and none uses.
+
+All transcripts can be a gigabyte, so lines that cannot matter are skipped before they are parsed, and a file is read again only when it changed.

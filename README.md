@@ -21,6 +21,7 @@ Words used across the project (running, ended, archived, resume, restore): [`doc
 | **Instructions** (click the workspace name) | Every `CLAUDE.md`, `AGENTS.md`, rule and memory Claude reads here, in load order, and the ones it skips, with the reason. Checked against what Claude Code recorded in the newest session |
 | **Skills and tools** | What fills the context at the start, and which skills, MCP servers, tools and subagents are offered but never used |
 | **Permissions** | What the sandbox, rules, auto mode or you stopped, where Claude waited for you, which programs are missing, and the setting that would help |
+| **All workspaces** | The same across every folder: in how many workspaces a skill or MCP server is in context, and where you use it. Names and numbers only, no conversations |
 
 ## Status
 

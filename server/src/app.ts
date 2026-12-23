@@ -6,6 +6,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { isSessionId, type ServerEvent } from "@nook/contract";
+import { createEverywhere } from "./context/everywhere.ts";
 import { findFiles } from "./context/files.ts";
 import { describeContext } from "./context/report.ts";
 import { startLive } from "./live.ts";
@@ -66,6 +67,8 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     registry: createRegistry(options.configFolder, displayPath),
     cleanupDays: async () => (await cleanup({ folder: options.folder, configFolder: options.configFolder, display: displayPath })).days,
   });
+
+  const everywhere = createEverywhere({ configFolder: options.configFolder, display: displayPath });
 
   const broadcast = (event: ServerEvent): void => {
     const frame = `data: ${JSON.stringify(event)}\n\n`;
@@ -133,6 +136,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
       sendJson(response, 200, await describeContext({ folder, configFolder, records, found, display }));
       return;
     }
+    if (path === "/api/workspaces") { sendJson(response, 200, await everywhere.read()); return; }
     if (path === "/api/search") { sendJson(response, 200, await store.search((url.searchParams.get("q") ?? "").slice(0, 200))); return; }
     if (path === "/api/settings") {
       const { folder, configFolder, dataFolder } = options;

@@ -10,9 +10,10 @@ import { ContextView } from "./contextView";
 
 const texts = (root: HTMLElement, selector: string): string[] => [...root.querySelectorAll(selector)].map((el) => el.textContent);
 async function show(tab: ContextTab, change: (context: WorkspaceContext) => Partial<WorkspaceContext> = () => ({}), onSession: (id: string) => void = () => undefined): Promise<HTMLElement> {
-  const context = await createMockApi("running", 0).getContext();
+  const api = createMockApi("running", 0);
+  const [context, all] = [await api.getContext(), await api.getAllWorkspaces()];
   const root = testRoot();
-  void act(() => { render(<ContextView context={{ ...context, ...change(context) }} now={Date.now()} tab={tab} onTab={() => undefined} onSession={onSession} />, root); });
+  void act(() => { render(<ContextView context={{ ...context, ...change(context) }} all={all} error={null} now={Date.now()} tab={tab} onTab={() => undefined} onSession={onSession} />, root); });
   return root;
 }
 
@@ -51,4 +52,23 @@ it("folds long tables", async () => {
   expect(texts(root, "tbody tr")).toHaveLength(8);
   void act(() => { root.querySelector<HTMLButtonElement>(".table__more")?.click(); });
   expect(texts(root, "tbody tr")).toHaveLength(12);
+});
+
+it("says where each skill and server is used, across workspaces", async () => {
+  const root = await show("workspaces");
+  expect(texts(root, ".toolbar__note")).toEqual(["From 41 sessions in 6 workspaces"]);
+  expect(texts(root, ".notice__title")).toEqual(["github is in context in 5 workspaces, but used in none"]);
+  const rows = [...root.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
+  expect(rows[0]).toEqual(["github", "Nowhere", "930", "5 of 6", "Never"]);
+  expect(rows[2]).toEqual(["rail-api", "traveling, budget", "140", "2 of 6", "14 calls, 5 d ago"]);
+  expect(root.querySelectorAll("tbody tr")[2]?.querySelector(".col-wide span")?.getAttribute("title")).toBe("~/workspaces/traveling\n~/workspaces/budget");
+});
+it("says that reading every workspace takes a moment, and when it failed", async () => {
+  const context = await createMockApi("running", 0).getContext();
+  for (const [error, text] of [[null, "The first time takes a few seconds."], ["HTTP 500", "Could not load this: HTTP 500"]] as const) {
+    const root = testRoot();
+    void act(() => { render(<ContextView context={context} all={null} error={error} now={0} tab="workspaces" onTab={() => undefined} onSession={() => undefined} />, root); });
+    expect(root.querySelector(".empty-page")?.textContent).toContain(text);
+    expect(texts(root, '[aria-selected="true"], [aria-current], .tab--open')).toContain("All workspaces");
+  }
 });

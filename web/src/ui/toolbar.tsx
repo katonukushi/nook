@@ -1,6 +1,6 @@
 /** Figma: Toolbar. Always there, never scrolls. Left: where you are. Right: what else you can open about it. */
 import { createContext, type ComponentChildren, type JSX } from "preact";
-import { useContext } from "preact/hooks";
+import { useContext, useEffect, useRef } from "preact/hooks";
 import { SidebarIcon } from "./icons";
 import "./toolbar.css";
 
@@ -32,8 +32,17 @@ export function Toolbar({ title, facts = [], tabs, children }: ToolbarProps): JS
 
 export function Tabs<T extends string>(props: { readonly label: string; readonly tabs: readonly { readonly id: T; readonly label: string }[]; readonly open: T; readonly onOpen: (id: T) => void }): JSX.Element {
   const { label, tabs, open, onOpen } = props;
+  const list = useRef<HTMLElement>(null);
+  // In a narrow window the tabs scroll: the open one has to be in sight.
+  useEffect(() => {
+    const all = list.current?.getBoundingClientRect();
+    const tab = list.current?.querySelector(".tab--open")?.getBoundingClientRect();
+    if (list.current === null || all === undefined || tab === undefined) return;
+    if (tab.right > all.right) list.current.scrollLeft += tab.right - all.right;
+    else if (tab.left < all.left) list.current.scrollLeft -= all.left - tab.left;
+  }, [open]);
   return (
-    <nav class="tabs" aria-label={label}>
+    <nav ref={list} class="tabs" aria-label={label}>
       {tabs.map((tab) => (
         <button key={tab.id} type="button" class={`tab type-interface-strong${tab.id === open ? " tab--open" : ""}`} aria-current={tab.id === open ? "page" : undefined} onClick={() => { onOpen(tab.id); }}>{tab.label}</button>
       ))}

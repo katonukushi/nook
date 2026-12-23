@@ -1,5 +1,5 @@
 /** Sample data for "What Claude reads and uses", after the Figma explorations X1 and X6. */
-import type { Capability, FrictionGroup, InstructionFile, SessionId, WorkspaceContext } from "@nook/contract";
+import type { AllWorkspaces, Capability, FrictionGroup, InstructionFile, SessionId, SharedCapability, WorkspaceContext } from "@nook/contract";
 
 const DAY = 86_400_000;
 
@@ -76,5 +76,25 @@ export function sampleContext(now: number, ids: { readonly hotel: SessionId; rea
       { about: "tools", title: "github is in every session here, but never used", text: "22 tools, about 930 tokens at every start. Turn it off for this folder with /mcp in a claude session." },
       { about: "permissions", title: "14 interruptions could be avoided", text: "Permissions shows the setting for each of them." },
     ],
+  };
+}
+
+/** After Figma screen 19, "Context · All workspaces". */
+export function sampleAllWorkspaces(now: number): AllWorkspaces {
+  const shared = (kind: SharedCapability["kind"], name: string, chars: number, inContext: number, uses: number, usedIn: readonly string[], last: number | null, tools: number | null = null): SharedCapability => ({
+    kind, name, tools, chars, inContext, uses, usedIn: usedIn.map((folder) => `~/workspaces/${folder}`), lastUsedAt: last === null ? null : new Date(now - last * DAY).toISOString(),
+  });
+  return {
+    workspaces: 6,
+    sessions: 41,
+    capabilities: [
+      shared("server", "github", 3_710, 5, 0, [], null, 22),
+      shared("server", "maps", 420, 2, 31, ["traveling"], 2, 7),
+      shared("server", "rail-api", 560, 2, 14, ["traveling", "budget"], 5, 4),
+      shared("skill", "pack", 208, 6, 0, [], null),
+      shared("skill", "itinerary", 312, 6, 9, ["traveling"], 0),
+      shared("skill", "rail-prices", 190, 6, 6, ["traveling", "budget"], 5),
+    ],
+    hints: [{ about: "tools", title: "github is in context in 5 workspaces, but used in none", text: "22 tools, about 930 tokens at every start. Turn it off in each folder with /mcp in a claude session." }],
   };
 }
