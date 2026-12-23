@@ -72,11 +72,15 @@ const ANY_ARGUMENTS = /^(git (?:add|commit))(?: |$)/;
 /** The project's own checks, only exactly as you approved them. */
 const EXACTLY = /^(?:just|npm|pnpm|yarn|npm run|pnpm run|yarn run|cargo|go) (?:test|check|lint|typecheck|build|fmt|format|clippy|vet)$/;
 /** An MCP tool that says it only reads; `get_and_run` does not. */
-const READS = /^(?:get|list|search|read)(?:[_-]|[A-Z]|$)(?!.*(?:and|run|exec|eval))/;
+const READS = /^(?:get|list|search|read)(?:[_-]|[A-Z]|$)/;
+const DOES_MORE = /and|or[_-]|run|exec|eval|write|create|update|replace|set|delete|remove/i;
 
 function allowRule(call: ToolCall): string | null {
   const allow = (rule: string): string => JSON.stringify({ permissions: { allow: [rule] } });
-  if (call.name.startsWith("mcp__")) return READS.test(call.name.split("__").slice(2).join("__")) ? allow(call.name) : null;
+  if (call.name.startsWith("mcp__")) {
+    const tool = call.name.split("__").slice(2).join("__");
+    return READS.test(tool) && !DOES_MORE.test(tool) ? allow(call.name) : null;
+  }
   if (call.name !== "Bash") return null;
   const command = (text(call.input, "command") ?? "").trim().replace(LEADING_CD, "");
   if (/[;&|`$<>\n]/.test(command)) return null; // More than one command: a rule for the first would not help.
@@ -88,7 +92,7 @@ function allowRule(call: ToolCall): string | null {
 /** Whether a path is one ordinary file below home, /opt or /tmp: visible, and no program. A folder could hold every repo. */
 function isPlainFile(path: string): boolean {
   const root = [homedir(), "/opt", "/tmp", "/private/tmp"].find((r) => path.startsWith(`${r}/`));
-  if (root === undefined) return false;
+  if (root === undefined || /[*?[\]{}]/.test(path)) return false; // A setting would read those as a pattern.
   const parts = path.slice(root.length + 1).toLowerCase().split("/"); // macOS does not tell Library from library.
   return /\.(?!app$|git$)[a-z0-9]+$/.test(parts.at(-1) ?? "") && parts[0] !== "library" && !parts.some((p) => p.startsWith(".") || /^s?bin$/.test(p));
 }
