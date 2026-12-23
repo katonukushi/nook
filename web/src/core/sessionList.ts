@@ -1,8 +1,10 @@
 /** Which sessions the sidebar shows. Headless ones (`claude -p`) step back, so scripts do not bury your own work. */
-import type { SessionId, SessionSummary } from "@nook/contract";
+import type { SearchHit, SessionId, SessionSummary } from "@nook/contract";
 
 export interface Arranged {
   readonly visible: readonly SessionSummary[];
+  /** Those with the words only inside the conversation. */
+  readonly found: readonly { readonly session: SessionSummary; readonly snippet: SearchHit["snippet"] }[];
   /** Headless sessions that match the search but are not shown. */
   readonly hidden: number;
 }
@@ -12,16 +14,24 @@ export interface Arrangement {
   readonly showHeadless: boolean;
   readonly showSubfolders: boolean;
   readonly openId: SessionId | null;
+  /** What the search found inside conversations. */
+  readonly hits?: readonly SearchHit[];
 }
 
-export function arrange(sessions: readonly SessionSummary[], { query, showHeadless, showSubfolders, openId }: Arrangement): Arranged {
+export function arrange(sessions: readonly SessionSummary[], { query, showHeadless, showSubfolders, openId, hits = [] }: Arrangement): Arranged {
   const q = query.trim().toLowerCase();
   const matches = (s: SessionSummary): boolean =>
     q === "" || s.title.toLowerCase().includes(q) || (s.folder !== null && `${s.folder}/`.toLowerCase().includes(q));
-  const matching = sessions.filter((s) => (showSubfolders || s.folder === null || s.id === openId) && matches(s));
+  const snippets = new Map(hits.map((hit) => [hit.id, hit.snippet]));
+  const inScope = sessions.filter((s) => showSubfolders || s.folder === null || s.id === openId);
   // What runs right now is always worth seeing, and the open session must not vanish from the list.
-  const visible = matching.filter((s) => showHeadless || !s.headless || s.state === "running" || s.id === openId);
-  return { visible, hidden: matching.length - visible.length };
+  const shown = (s: SessionSummary): boolean => showHeadless || !s.headless || s.state === "running" || s.id === openId;
+  const visible = inScope.filter((s) => matches(s) && shown(s));
+  const found = inScope.flatMap((session) => {
+    const snippet = snippets.get(session.id);
+    return snippet === undefined || matches(session) || !shown(session) ? [] : [{ session, snippet }];
+  });
+  return { visible, found, hidden: inScope.filter((s) => !shown(s) && (matches(s) || snippets.has(s.id))).length };
 }
 
 /** The session to open when none is chosen: `sessions` are newest first. */

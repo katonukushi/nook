@@ -168,6 +168,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   return (
     <div class="app">
       <Sidebar
+        api={api}
         workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} settingsOpen={settingsOpen} now={now}
         preferences={preferences} onPreference={setPreference}
         onSettings={() => { open({ kind: "settings" }); }}

@@ -31,7 +31,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 - `server/src/context/`: which Markdown files Claude reads (`files.ts`) and the report behind the workspace chip (`report.ts`), explained in [`docs/context.md`](docs/context.md).
 - `server/src/live.ts` polls for changes; `restore.ts` is `nook restore`.
 - `server/src/settings.ts` reports what the settings screen shows; choices about the view (`web/src/core/preference.ts`) stay in the browser.
-- Not built yet: the cleanup warning (#10), full-text search (the index is there, the UI is not).
+- Not built yet: the cleanup warning (#10).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and the server.
 

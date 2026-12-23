@@ -6,7 +6,7 @@
 import {
   CAPABILITY_KINDS, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
   type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type InstructionFile,
-  type InstructionsCheck, type Message, type MessageId, type NookSettings, type ServerEvent, type SessionDetail, type SessionFacts,
+  type InstructionsCheck, type Message, type MessageId, type NookSettings, type SearchHit, type ServerEvent, type SessionDetail, type SessionFacts,
   type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type Workspace, type WorkspaceContext,
 } from "./contract.ts";
 
@@ -303,4 +303,17 @@ export function decodeNookSettings(value: unknown, at = "settings"): NookSetting
       }),
     },
   };
+}
+
+export function decodeSearchHits(value: unknown, at = "hits"): readonly SearchHit[] {
+  return list({ hits: value }, "hits", at, (entry, where) => {
+    const obj = record(entry, where);
+    return {
+      id: sessionId(obj, "id", where),
+      snippet: list(obj, "snippet", where, (part, partAt) => {
+        const p = record(part, partAt);
+        return { text: str(p, "text", partAt), hit: bool(p, "hit", partAt) };
+      }),
+    };
+  });
 }

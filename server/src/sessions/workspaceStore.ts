@@ -8,7 +8,7 @@
  */
 import { open, readdir, stat } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import type { SessionDetail, SessionId, SessionSummary } from "@nook/contract";
+import type { SearchHit, SessionDetail, SessionId, SessionSummary } from "@nook/contract";
 import { backedUpFolders } from "../backup/backup.ts";
 import { parseJson } from "../json.ts";
 import type { Registry } from "./registry.ts";
@@ -25,6 +25,7 @@ export interface WorkspaceStore {
   allRecords(): Promise<readonly SessionRecord[]>;
   /** How many sessions of this workspace have a copy, and how many copies were not up to date at the last look. */
   backedUp(): { readonly sessions: number; readonly waiting: number; readonly failed: number };
+  search(query: string): Promise<readonly SearchHit[]>;
   /** Changes whenever `read(id)` would answer something else. Knows the sessions of the last `list()`. */
   stamps(): ReadonlyMap<SessionId, string>;
   close(): Promise<void>;
@@ -165,6 +166,11 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
         failed += behind.failed;
       }
       return { sessions: ids.size, waiting, failed };
+    },
+    async search(query) {
+      // They all share one index.
+      const backups = (await all()).flatMap((store) => store.backup ?? []);
+      return backups[0]?.search(query, new Set(backups.map((backup) => backup.workspaceId))) ?? [];
     },
     stamps() {
       const stamps = new Map<SessionId, string>();

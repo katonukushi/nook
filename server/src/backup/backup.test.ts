@@ -118,7 +118,7 @@ describe("backup (#11)", () => {
     expect(backup.save(ID, bytes(text))).toBe("new");
     expect(await readFile(join(backup.folder, `${ID}.jsonl`), "utf8")).toBe(text);
     expect(backup.list()).toEqual([{ id: ID, title: "Plan a trip to Lisbon.", updatedAt: "2026-03-02T09:00:02.000Z", headless: false, bytes: text.length, sourceSeenAt: "2026-12-21T18:00:00.000Z" }]);
-    expect(backup.search("alfama")).toEqual([{ id: ID, snippet: "[Alfama] first." }]);
+    expect(backup.search("alfama")).toEqual([{ id: ID, snippet: [{ text: "Alfama", hit: true }, { text: " first.", hit: false }] }]);
   });
 
   it("appends only what is new, and leaves a half-written line for later", async () => {

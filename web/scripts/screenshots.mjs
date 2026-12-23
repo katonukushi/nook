@@ -27,6 +27,12 @@ try {
     await page.locator(".header, .conversation--empty").first().waitFor();
     await page.screenshot({ path: `${out}/${id}.png` });
     console.log(`${out}/${id}.png`);
+    if (id === "ended") {
+      await page.locator(".search").fill("notes");
+      await page.locator(".row__snippet").first().waitFor();
+      await page.screenshot({ path: `${out}/search.png` });
+      console.log(`${out}/search.png`);
+    }
     if (id === "running") {
       // The states behind a click: background activity with a diff and output, and the session details.
       await page.locator(".activity__summary").click();

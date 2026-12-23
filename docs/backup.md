@@ -3,6 +3,9 @@
 Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default). nook keeps a copy of
 every session it has seen, so the session stays readable as **archived**
 ([glossary](glossary.md)), and indexes it for search.
+Search reads only this index, so what a running session wrote in the last 30 seconds may still be missing.
+It finds words from their start: `budg` finds `budget`, `dget` does not.
+Text without spaces between words (Chinese, Japanese) counts as one long word, so only its start is found, and emoji cannot be searched.
 
 ## Three layers, one direction
 

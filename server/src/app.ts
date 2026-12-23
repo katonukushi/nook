@@ -132,6 +132,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
       sendJson(response, 200, await describeContext({ folder, configFolder, records, found, display }));
       return;
     }
+    if (path === "/api/search") { sendJson(response, 200, await store.search((url.searchParams.get("q") ?? "").slice(0, 200))); return; }
     if (path === "/api/settings") {
       const { folder, configFolder, dataFolder } = options;
       sendJson(response, 200, await describeSettings({ folder, configFolder, configured: (process.env["CLAUDE_CONFIG_DIR"] ?? "") !== "", dataFolder, store, display: displayPath }));

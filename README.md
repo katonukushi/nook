@@ -28,7 +28,7 @@ Words used across the project (running, ended, archived, resume, restore): [`doc
 |---|---|
 | **M0 · Spikes** and **M1 · Interface** | done |
 | **M2 · Read-only viewer**: design v2, no composer, live view, error marker, backup, `nook restore`, instructions, skills & tools, permissions & sandbox | built, in review |
-| M3 · Later: one launcher for all folders, search across sessions, `npx nook` | later |
+| M3 · Later: one launcher for all folders, search across workspaces, `npx nook` | later |
 
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).

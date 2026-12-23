@@ -3,10 +3,11 @@
  * The chip opens what Claude reads and uses in this workspace.
  */
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
-import type { SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
+import { useMemo, useState } from "preact/hooks";
+import type { NookApi, SearchHit, SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
 import { plural } from "../core/numbers";
 import type { Preferences } from "../core/preference";
+import { useSearch } from "../core/search";
 import { arrange } from "../core/sessionList";
 import { relativeTime } from "../core/time";
 import { useCopy } from "./copyButton";
@@ -31,13 +32,15 @@ function SessionRow(props: {
   readonly open: boolean;
   readonly now: number;
   readonly onOpen: (id: SessionId) => void;
+  /** Where the search found it, when that is not the title. */
+  readonly snippet?: SearchHit["snippet"];
 }): JSX.Element {
-  const { session, open, now, onOpen } = props;
+  const { session, open, now, onOpen, snippet } = props;
   const marker = markerOf(session);
   return (
     <button
       type="button"
-      class={`row row--${marker}${open ? " row--open" : ""}`}
+      class={`row row--${marker}${open ? " row--open" : ""}${snippet === undefined ? "" : " row--found"}`}
       aria-current={open ? "page" : undefined}
       title={session.folder === null ? session.title : `${session.title} (started in ${session.folder}/)`}
       onClick={() => { onOpen(session.id); }}
@@ -48,6 +51,7 @@ function SessionRow(props: {
         {session.title}
       </span>
       <span class="row__time type-metadata">{relativeTime(session.updatedAt, now)}</span>
+      {snippet !== undefined && <span class="row__snippet type-metadata">{snippet.map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}</span>}
     </button>
   );
 }
@@ -68,6 +72,7 @@ const GROUPS: readonly { readonly label: string; readonly state: SessionState }[
 ];
 
 export function Sidebar(props: {
+  readonly api: NookApi;
   readonly workspace: Workspace;
   readonly sessions: readonly SessionSummary[];
   readonly openId: SessionId | null;
@@ -80,10 +85,13 @@ export function Sidebar(props: {
   readonly onContext: () => void;
   readonly onSettings: () => void;
 }): JSX.Element {
-  const { workspace, sessions, openId, contextOpen, now, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
+  const { api, workspace, sessions, openId, contextOpen, now, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
   const [query, setQuery] = useState("");
   const { showHeadless, showSubfolders } = preferences;
-  const { visible, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId });
+  // The clock is part of it: a running session is copied, and so searchable, every 30 seconds.
+  const changed = useMemo(() => [sessions, now], [sessions, now]);
+  const { hits, state: searchState } = useSearch(api, query, changed);
+  const { visible, found, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId, hits });
   const headless = sessions.some((s) => s.headless);
 
   return (
@@ -117,7 +125,14 @@ export function Sidebar(props: {
             </section>
           );
         })}
-        {visible.length === 0 && hidden === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
+        {found.length > 0 && (
+          <section>
+            <h2 class="group-label">In conversations</h2>
+            {found.map(({ session, snippet }) => <SessionRow key={session.id} session={session} snippet={snippet} open={session.id === openId} now={now} onOpen={onOpen} />)}
+          </section>
+        )}
+        {searchState === "failed" && <p class="empty-search type-ui-body" role="status">Could not search the conversations. Only titles are filtered.</p>}
+        {visible.length === 0 && hidden === 0 && searchState === "done" && found.length === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
         {headless && (hidden > 0 || showHeadless) && (
           <button type="button" class="headless type-metadata" title="Sessions of claude -p, started by scripts" onClick={() => { onPreference({ showHeadless: !showHeadless }); }}>
             {showHeadless ? "Hide headless sessions" : `Show ${plural(hidden, "headless session")}`}

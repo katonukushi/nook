@@ -2,7 +2,7 @@ import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decodeSessionList, parseSessionId, type SessionId } from "@nook/contract";
+import { decodeSearchHits, decodeSessionList, parseSessionId, type SessionId } from "@nook/contract";
 import { encodeProjectFolder } from "./store.ts";
 import { createWorkspaceStore, type WorkspaceStore } from "./workspaceStore.ts";
 
@@ -140,6 +140,56 @@ describe("sessions started in a subfolder (#46)", () => {
     const again = open(data);
     expect((await again.list()).map((s) => [s.title, s.state, s.folder])).toEqual([["Plans", "archived", "plans"]]);
     expect((await again.read(id(1)))?.restoreCommand).toBe(`nook restore ${id(1)}`);
+  });
+});
+
+describe("search (#11)", () => {
+  const found = async (store: WorkspaceStore, query: string): Promise<readonly (readonly [string, string])[]> => {
+    const hits = decodeSearchHits(JSON.parse(JSON.stringify(await store.search(query))));
+    return hits.map((h) => [h.id.slice(-1), h.snippet.map((p) => (p.hit ? `<${p.text}>` : p.text)).join("")]);
+  };
+  it("finds words in conversations, also in subfolders and in deleted sessions", async () => {
+    const gone = await session(1, folder, "Ferry times [to] Cacilhas");
+    await session(2, join(folder, "plans"), "The ferry is cheaper");
+    const store = open(data);
+    await store.list();
+    await rm(gone);
+    expect([...await found(store, "ferry")].sort()).toEqual([["1", "<Ferry> times [to] Cacilhas"], ["2", "The <ferry> is cheaper"]]);
+    expect(await found(store, "cacil")).toEqual([["1", "Ferry times [to] <Cacilhas>"]]); // While you type.
+    expect(await found(store, "ferry cheaper")).toHaveLength(1);
+  });
+  it("does not let one long session push the others out", async () => {
+    await session(1, folder, "ferry ferry ferry", Array.from({ length: 300 }, () => "cli"));
+    await session(2, folder, `One ferry in a much longer message ${"about something else ".repeat(20)}`);
+    const store = open(data);
+    await store.list();
+    expect(await found(store, "ferry")).toHaveLength(2);
+  });
+  it("never finds sessions of another workspace", async () => {
+    const other = join(root, "elsewhere");
+    await mkdir(other);
+    await session(1, folder, "Our ferry");
+    await session(2, other, "Their ferry");
+    const theirs = createWorkspaceStore({ folder: other, display: (p) => p, configFolder: config, dataFolder: data, registry: { read: () => Promise.resolve(new Map()) } });
+    await theirs.list();
+    const ours = open(data);
+    await ours.list();
+    expect((await found(ours, "ferry")).map(([id]) => id)).toEqual(["1"]);
+    expect((await found(theirs, "ferry")).map(([id]) => id)).toEqual(["2"]);
+    await theirs.close();
+  });
+  it("keeps the match in sight after a very long word", async () => {
+    await session(1, folder, `${"x".repeat(300)} ferry`);
+    const store = open(data);
+    await store.list();
+    expect(await found(store, "ferry")).toEqual([["1", `…${"x".repeat(39)} <ferry>`]]);
+  });
+  it("takes any text as words, not as a query language", async () => {
+    await session(1, folder, "Plain words");
+    const store = open(data);
+    await store.list();
+    for (const query of ["", "  ", '"', "*", "AND", "plain OR", "NEAR(", "text:plain", "'; DROP TABLE session; --"]) expect(await found(store, query), query).toEqual([]);
+    expect(await found(open(null), "plain")).toEqual([]);
   });
 });
 
