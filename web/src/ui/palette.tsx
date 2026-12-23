@@ -10,7 +10,6 @@ import type { Preferences } from "../core/preference";
 import { useSearch } from "../core/search";
 import { arrange } from "../core/sessionList";
 import { relativeTime } from "../core/time";
-import { useCopy } from "./copyButton";
 import { ConversationIcon, SearchIcon } from "./icons";
 import "./palette.css";
 
@@ -85,6 +84,8 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
   const active = rows.find((r) => r.key === chosen) ?? rows[0];
 
   const dialog = useRef<HTMLDialogElement>(null);
+  /** Selecting text in the field can end outside: that is not a click outside. */
+  const pressedOutside = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = dialog.current;
@@ -93,17 +94,19 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
   }, []);
   useLayoutEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [active?.key]);
 
-  const [copying, setCopying] = useState("");
-  const [copyState, copy] = useCopy(copying);
-  const started = useRef(false);
+  /** What came of the last copy; it says so for a moment, then a copy that worked closes the palette. */
+  const [copied, setCopied] = useState<{ readonly key: string; readonly ok: boolean } | null>(null);
   useEffect(() => {
-    if (copying !== "" && !started.current) { started.current = true; copy(); }
-    if (copyState === "copied") return () => { onClose(); };
-    return undefined;
-  }, [copying, copyState]);
+    if (copied === null) return undefined;
+    const timer = setTimeout(() => { if (copied.ok) onClose(); else setCopied(null); }, 1500);
+    return () => { clearTimeout(timer); };
+  }, [copied]);
+  const copy = async (key: string, text: string): Promise<void> => {
+    try { await navigator.clipboard.writeText(text); setCopied({ key, ok: true }); } catch { setCopied({ key, ok: false }); }
+  };
 
   const run = (row: Row): void => {
-    if ("copy" in row.action) { started.current = false; setCopying(row.action.copy); return; }
+    if ("copy" in row.action) { void copy(row.key, row.action.copy); return; }
     if (row.keepOpen !== true) onClose();
     row.action.run();
   };
@@ -114,7 +117,10 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (rows.length > 0) move(e.key === "ArrowDown" ? 1 : -1); }
-    if (e.key === "Enter") { e.preventDefault(); if (active !== undefined) run(active); }
+    // Holding Enter on the button that opened the palette must not choose the first row.
+    if (e.key === "Enter") { e.preventDefault(); if (active !== undefined && !e.repeat) run(active); }
+    // The field is the only control here.
+    if (e.key === "Tab") e.preventDefault();
   };
 
   const nothing = q !== "" && visible.length === 0 && found.length === 0 && hidden === 0;
@@ -122,7 +128,11 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
     <dialog
       ref={dialog} class="palette" aria-label="Search and commands"
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onMouseDown={(e) => {
+        pressedOutside.current = e.target === e.currentTarget;
+        if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); // The focus stays in the field.
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) onClose(); }}
     >
       <div class="palette__body">
         <label class="palette__search">
@@ -144,7 +154,7 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
               >
                 {row.icon}
                 <span class="option__text">
-                  <span class="option__label type-interface">{"copy" in row.action && row.action.copy === copying && copyState !== "idle" ? (copyState === "copied" ? "Copied" : "Not copied") : row.label}</span>
+                  <span class="option__label type-interface">{copied?.key === row.key ? (copied.ok ? "Copied" : "Not copied") : row.label}</span>
                   {row.note !== undefined && <Note note={row.note} />}
                 </span>
                 {row.time !== undefined && <span class="option__time type-caption">{row.time}</span>}

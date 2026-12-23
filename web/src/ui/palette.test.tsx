@@ -92,3 +92,23 @@ it("offers the headless sessions that match, and stays open", async () => {
   expect(onPreference).toHaveBeenCalledWith({ showHeadless: true });
   expect(onClose).not.toHaveBeenCalled();
 });
+it("tries again after a refused copy", async () => {
+  const writeText = vi.fn<() => Promise<void>>(() => Promise.reject(new Error("denied")));
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  const { type, press, texts } = await show();
+  type("path"); press("Enter");
+  await vi.waitFor(() => { expect(texts(".option__label")).toEqual(["Not copied"]); });
+  writeText.mockImplementation(() => Promise.resolve());
+  press("Enter");
+  await vi.waitFor(() => { expect(texts(".option__label")).toEqual(["Copied"]); });
+});
+it("closes only for a click that began outside, and ignores a held Enter", async () => {
+  const { root } = await show();
+  const dialog = root.querySelector("dialog");
+  const mouse = (target: Element | null, type: string): void => { void act(() => { target?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true })); }); };
+  mouse(root.querySelector("input"), "mousedown"); mouse(dialog, "click");
+  void act(() => { root.querySelector("input")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true })); });
+  expect(onClose).not.toHaveBeenCalled();
+  mouse(dialog, "mousedown"); mouse(dialog, "click");
+  expect(onClose).toHaveBeenCalledOnce();
+});
