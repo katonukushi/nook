@@ -42,6 +42,9 @@ try {
       for (const row of await page.locator(".step--button").all()) await row.click();
       await page.locator(".conversation").evaluate((el) => { el.scrollTop = 0; });
       await page.screenshot({ path: `${out}/activity.png` });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.screenshot({ path: `${out}/activity-dark.png` });
+      await page.emulateMedia({ colorScheme: "light" });
       await page.locator(".tag").click();
       await page.screenshot({ path: `${out}/details.png` });
       console.log(`${out}/activity.png, ${out}/details.png`);

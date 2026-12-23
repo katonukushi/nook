@@ -1,29 +1,34 @@
 /**
- * Figma: Message (user, assistant, streaming, error) and Background activity
- * (collapsed, expanded, diff, command output). Opening steps is visual, so it stays here.
+ * Figma: Conversation. A session reads like a log: the time in the margin, your prompt as the
+ * heading, the reply under it, and Claude's steps as one line. Opening steps is visual, so it stays here.
  */
-import type { JSX } from "preact";
+import { Fragment, type JSX } from "preact";
 import { memo } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ActivityStep, Message, SessionDetail } from "@nook/contract";
+import { useNewSince } from "../core/lastSeen";
 import { plural } from "../core/numbers";
+import { clock, timeOfDay } from "../core/time";
+import { startOfPage, turnsOf, type Prompt } from "../core/turns";
 import { ChevronDownIcon, ChevronRightIcon } from "./icons";
+import { Notice } from "./notice";
 import { RichText } from "./richText";
+import { StateDot } from "./sidebar";
 import "./conversation.css";
 
+/** "Read 1 file, edited 1, ran 2 commands". */
 export function summarize(steps: readonly ActivityStep[]): string {
   const files = (kind: "read" | "edit"): number => new Set(steps.flatMap((s) => (s.kind === kind ? [s.path] : []))).size;
   const reads = files("read"), edits = files("edit");
   const commands = steps.filter((s) => s.kind === "command").length;
   const tools = steps.filter((s) => s.kind === "tool").length;
-  const blocked = steps.filter((s) => s.blocked !== null).length;
-  return [
-    reads > 0 ? `Read ${plural(reads, "file")}` : "",
-    edits > 0 ? `Edited ${plural(edits, "file")}` : "",
-    commands > 0 ? `Ran ${plural(commands, "command")}` : "",
-    tools > 0 ? `Used ${plural(tools, "tool")}` : "",
-    blocked > 0 ? `${String(blocked)} stopped` : "",
-  ].filter((part) => part !== "").join(" · ");
+  const sentence = [
+    reads > 0 ? `read ${plural(reads, "file")}` : "",
+    edits > 0 ? `edited ${reads > 0 ? String(edits) : plural(edits, "file")}` : "",
+    commands > 0 ? `ran ${plural(commands, "command")}` : "",
+    tools > 0 ? `used ${plural(tools, "tool")}` : "",
+  ].filter((part) => part !== "").join(", ");
+  return sentence.slice(0, 1).toUpperCase() + sentence.slice(1);
 }
 
 const PREVIEW_LINES = 3;
@@ -33,24 +38,28 @@ function Output({ step }: { readonly step: Extract<ActivityStep, { kind: "comman
   const lines = step.output.split("\n");
   const rest = lines.length - PREVIEW_LINES;
   return (
-    <div class="output type-code">
+    <div class="block type-code">
       <pre>{(all ? lines : lines.slice(0, PREVIEW_LINES)).join("\n")}</pre>
       {!all && rest > 0 && (
-        <button type="button" class="output__more" onClick={() => { setAll(true); }}>… {plural(rest + step.hiddenLines, "more line")}, click to show {step.hiddenLines > 0 ? "more" : "all"}</button>
+        <button type="button" class="output__more" onClick={() => { setAll(true); }}>Show {plural(rest, "more line")}</button>
       )}
       {(all || rest <= 0) && step.hiddenLines > 0 && <span class="output__cut">… {plural(step.hiddenLines, "more line")} in the transcript</span>}
     </div>
   );
 }
 
-function StepRow(props: { readonly verb: string; readonly target: string; readonly blocked: string | null; readonly open?: boolean; readonly onToggle?: () => void; readonly children?: JSX.Element | string }): JSX.Element {
+function StepRow(props: { readonly verb: string; readonly target: string; readonly blocked: string | null; readonly open?: boolean; readonly onToggle?: () => void; readonly children?: string }): JSX.Element {
   const { verb, target, blocked, open, onToggle, children } = props;
   const content = (
     <>
       <span class="step__verb type-caption">{verb}</span>
-      <span class="step__target type-code">{target}</span>
-      {blocked !== null && <span class="step__blocked type-caption">stopped</span>}
-      {children !== undefined && <span class="step__extra type-caption">{children}</span>}
+      <span class="step__what">
+        <span class="step__target type-code">{target}</span>
+        {blocked !== null && <span class="step__reason type-caption">{blocked}</span>}
+      </span>
+      {blocked !== null
+        ? <span class="step__result step__result--stopped type-caption">stopped</span>
+        : children !== undefined && <span class="step__result type-caption">{children}</span>}
     </>
   );
   return onToggle === undefined
@@ -61,22 +70,20 @@ function StepRow(props: { readonly verb: string; readonly target: string; readon
 function Step({ step }: { readonly step: ActivityStep }): JSX.Element {
   const [open, setOpen] = useState(false);
   const toggle = (): void => { setOpen(!open); };
-  const reason = step.blocked === null ? null : <p class="step__reason type-caption">{step.blocked}</p>;
   switch (step.kind) {
-    case "read": return <li><StepRow verb="Read" target={step.path} blocked={step.blocked} />{reason}</li>;
-    case "tool": return <li><StepRow verb="Used" target={step.detail === "" ? step.name : `${step.name}: ${step.detail}`} blocked={step.blocked} />{reason}</li>;
+    case "read": return <li><StepRow verb="Read" target={step.path} blocked={step.blocked} /></li>;
+    case "tool": return <li><StepRow verb="Used" target={step.detail === "" ? step.name : `${step.name}: ${step.detail}`} blocked={step.blocked} /></li>;
     case "edit": {
       const added = step.diff.filter((l) => l.kind === "add").length;
       const removed = step.diff.filter((l) => l.kind === "remove").length;
-      if (step.diff.length === 0) return <li><StepRow verb="Edited" target={step.path} blocked={step.blocked} />{reason}</li>;
+      if (step.diff.length === 0) return <li><StepRow verb="Edited" target={step.path} blocked={step.blocked} /></li>;
       return (
         <li>
           <StepRow verb="Edited" target={step.path} blocked={step.blocked} open={open} onToggle={toggle}>
-            <><span class="add">+{added}</span> <span class="remove">−{removed}</span></>
+            {`+${String(added)} −${String(removed)}`}
           </StepRow>
-          {reason}
           {open && (
-            <pre class="diff type-code">
+            <pre class="block block--diff type-code">
               {step.diff.map((line, i) => (
                 <span key={i} class={`diff__line diff__line--${line.kind}`}>
                   {line.kind === "add" ? "+ " : line.kind === "remove" ? "- " : "  "}{line.text}
@@ -96,8 +103,7 @@ function Step({ step }: { readonly step: ActivityStep }): JSX.Element {
           {more
             ? <StepRow verb="Ran" target={step.command} blocked={step.blocked} open={open} onToggle={toggle}>{exit}</StepRow>
             : <StepRow verb="Ran" target={step.command} blocked={step.blocked}>{exit}</StepRow>}
-          {reason}
-          {open && long && <pre class="step__command type-code">{step.command}</pre>}
+          {open && long && <pre class="block type-code">{step.command}</pre>}
           {open && step.output !== "" && <Output step={step} />}
         </li>
       );
@@ -105,38 +111,79 @@ function Step({ step }: { readonly step: ActivityStep }): JSX.Element {
   }
 }
 
-export function BackgroundActivity({ steps }: { readonly steps: readonly ActivityStep[] }): JSX.Element {
+function Activity({ steps }: { readonly steps: readonly ActivityStep[] }): JSX.Element {
   const [open, setOpen] = useState(false);
+  const stopped = steps.filter((s) => s.blocked !== null).length;
   return (
     <div class="activity">
-      <button type="button" class="activity__summary type-interface-strong" aria-expanded={open} onClick={() => { setOpen(!open); }}>
-        {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
-        {summarize(steps)}
+      <button type="button" class="activity__summary type-interface" aria-expanded={open} onClick={() => { setOpen(!open); }}>
+        <span class="activity__chevron">{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
+        <span>{summarize(steps)}</span>
+        {stopped > 0 && <span class="activity__stopped">{stopped} stopped</span>}
       </button>
       {open && <ul class="activity__steps">{steps.map((step, i) => <Step key={i} step={step} />)}</ul>}
     </div>
   );
 }
 
-function MessageView({ message, live }: { readonly message: Message; readonly live: boolean }): JSX.Element {
+/** Longer prompts are cut to six lines, so the heading that stays on top never fills the window. */
+function PromptView({ prompt, now }: { readonly prompt: Prompt; readonly now: number }): JSX.Element {
+  const [all, setAll] = useState(false);
+  const text = useRef<HTMLHeadingElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  // Not a state: the button has to be there (or not) before the conversation scrolls to its end.
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      if (text.current !== null && more.current !== null) more.current.hidden = !all && text.current.scrollHeight <= text.current.clientHeight + 1;
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => { window.removeEventListener("resize", measure); };
+  }, [prompt.text, all]);
+  return (
+    <div class={`prompt${all ? " prompt--all" : ""}`}>
+      {prompt.at !== null && <time class="prompt__time type-caption" dateTime={prompt.at} title={clock(prompt.at, now)}>{timeOfDay(prompt.at)}</time>}
+      <h2 ref={text} class="prompt__text type-reading-strong">{prompt.text}</h2>
+      <button ref={more} type="button" class="prompt__more type-interface" onClick={() => { setAll(!all); }}>{all ? "Show less" : "Show all"}</button>
+    </div>
+  );
+}
+
+function Rest({ message }: { readonly message: Exclude<Message, Prompt> }): JSX.Element {
   switch (message.kind) {
-    case "user": return <div class="msg-user type-reading">{message.text}</div>;
-    case "assistant": return <div class={`md type-reading${live ? " md--live" : ""}`}><RichText text={message.text} /></div>;
+    case "assistant": return <div class="reply md type-reading"><RichText text={message.text} /></div>;
+    case "activity": return <Activity steps={message.steps} />;
     case "error":
       return (
-        <div class="msg-error" role="note">
-          <strong class="type-interface-strong">{message.title}</strong>
-          {message.detail !== "" && <span class="msg-error__detail type-interface">{message.detail}</span>}
-          <span class="type-interface">Resume the session in your terminal to try again.</span>
+        <div class="problem">
+          <Notice kind="problem" title={message.title}>
+            {message.detail !== "" && <span class="problem__detail type-interface">{message.detail}</span>}
+            <span class="type-interface">Resume the session in your terminal to try again.</span>
+          </Notice>
         </div>
       );
-    case "activity": return <BackgroundActivity steps={message.steps} />;
   }
 }
 
 /** A session is read again when it grows: messages that did not change keep their rendering. */
-const MemoMessage = memo(MessageView, (a, b) => a.live === b.live && JSON.stringify(a.message) === JSON.stringify(b.message));
+const MemoRest = memo(Rest, (a, b) => JSON.stringify(a.message) === JSON.stringify(b.message));
 
+/** Figma: New since you last looked. */
+function NewSince(): JSX.Element {
+  return <p class="new-since type-caption">New since you last looked</p>;
+}
+
+/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top. */
+function uncover(scroller: HTMLElement, focused: EventTarget | null): void {
+  if (!(focused instanceof HTMLElement) || !focused.matches(":focus-visible")) return;
+  const prompt = focused.closest(".turn")?.querySelector(".prompt");
+  if (prompt == null || prompt.contains(focused)) return;
+  const covered = prompt.getBoundingClientRect().bottom - focused.getBoundingClientRect().top;
+  if (covered > 0) scroller.scrollTop -= covered + FOCUS_GAP;
+}
+
+/** Room for the focus ring. */
+const FOCUS_GAP = 8;
 /** How close to the bottom (px) still counts as "reading the newest message". */
 const STICK = 48;
 /** Long sessions open with their newest messages; older ones follow on demand. */
@@ -146,12 +193,17 @@ const PAGE = 100;
  * Opens at the newest message and follows new ones as they arrive, unless the user
  * has scrolled up to read (#33). Remounted per session, so each one opens at its end.
  */
-export function Conversation({ session }: { readonly session: SessionDetail }): JSX.Element {
-  const { messages, process } = session;
+export function Conversation({ session, now }: { readonly session: SessionDetail; readonly now: number }): JSX.Element {
+  const { messages, process, summary } = session;
+  const newSince = useNewSince(summary.id, messages);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-  /** Index of the first message shown; fixed from the start, so new messages never push old ones out. */
-  const [first, setFirst] = useState(() => Math.max(0, messages.length - PAGE));
+  /** Index of the first message shown, early enough for everything that is new; fixed from the start, so new messages never push old ones out. */
+  const [first, setFirst] = useState(() => {
+    const page = startOfPage(messages, messages.length, PAGE);
+    const unseen = messages.findIndex((m) => m.id === newSince);
+    return unseen === -1 ? page : Math.min(page, startOfPage(messages, unseen + PAGE, PAGE));
+  });
   /** Distance to the end before older messages were added on top. */
   const keep = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -162,30 +214,41 @@ export function Conversation({ session }: { readonly session: SessionDetail }): 
   }, [messages, first]);
 
   const busy = process?.status === "busy";
-  const last = messages.at(-1);
   return (
     <div
       class="conversation"
       ref={scroller}
+      onFocusCapture={(e) => { const [el, target] = [e.currentTarget, e.target]; requestAnimationFrame(() => { uncover(el, target); }); }}
       onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK; }}
     >
       <div class="conversation__column">
         {first > 0 && (
           <button
             type="button"
-            class="earlier type-interface-strong"
+            class="earlier type-interface"
             onClick={() => {
               const el = scroller.current;
               if (el !== null) keep.current = el.scrollHeight - el.scrollTop;
               atBottom.current = false;
-              setFirst(Math.max(0, first - PAGE));
+              setFirst(startOfPage(messages, first, PAGE));
             }}
           >
             Show earlier messages ({first})
           </button>
         )}
-        {messages.slice(first).map((message) => <MemoMessage key={message.id} message={message} live={busy && message === last && message.kind === "assistant"} />)}
-        {busy && last?.kind !== "assistant" && <div class="cursor" role="status" aria-label="Claude is working" />}
+        {turnsOf(messages.slice(first)).map(({ key, prompt, rest }) => (
+          <section key={key} class="turn">
+            {key === newSince && prompt !== null && <NewSince />}
+            {prompt !== null && <PromptView prompt={prompt} now={now} />}
+            {rest.map((message) => (
+              <Fragment key={message.id}>
+                {message.id === newSince && <NewSince />}
+                <MemoRest message={message} />
+              </Fragment>
+            ))}
+          </section>
+        ))}
+        {busy && <p class="now type-interface" role="status"><StateDot marker="running" />{summary.doing ?? "Working"}</p>}
       </div>
     </div>
   );

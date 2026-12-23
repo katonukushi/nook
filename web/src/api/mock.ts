@@ -25,6 +25,7 @@ const ids = {
 } as const;
 
 const m = parseMessageId;
+const user = (id: string, text: string, ago: number): Message => ({ kind: "user", id: m(id), text, at: new Date(Date.now() - ago).toISOString() });
 
 const workspace: Workspace = { name: "traveling", path: "~/workspaces/traveling" };
 
@@ -53,38 +54,38 @@ const activity: Message = {
 
 const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, readonly Message[]>([
   [ids.lisbon, [
-    { kind: "user", id: m("u1"), text: "Plan 5 days in Lisbon in late March. I like walking and food markets, no guided tours." },
+    user("u1", "Plan 5 days in Lisbon in late March. I like walking and food markets, no guided tours.", 31 * MINUTE),
     activity,
     {
       kind: "assistant", id: m("r1"),
       text: "Here's a walking-first plan built around your notes:\n\n- **Day 1**: Baixa and Chiado, sunset at a viewpoint\n- **Day 2**: Alfama on foot, lunch at a market hall\n- **Day 3**: Belém along the river\n- **Day 4**: Príncipe Real and LX Factory\n- **Day 5**: Free day, buffer for rain\n\nI saved it to `plans/lisbon.md`.",
     },
-    { kind: "user", id: m("u2"), text: "Swap day 5 for a day trip." },
-    { kind: "assistant", id: m("r2"), text: "Sintra works well by train from Rossio. I'm updating day 5 in" },
+    user("u2", "Swap day 5 for a day trip.", 2 * MINUTE),
+    { kind: "assistant", id: m("r2"), text: "Sintra works well by train from Rossio: every 20 minutes, 40 minutes each way. I'm moving the free day into a rain fallback, so nothing gets lost." },
   ]],
   [ids.ferry, [
-    { kind: "user", id: m("u1"), text: "Find the ferry times from Cais do Sodré to Cacilhas for Tuesday." },
+    user("u1", "Find the ferry times from Cais do Sodré to Cacilhas for Tuesday.", 5 * MINUTE),
     { kind: "assistant", id: m("r1"), text: "There are two timetables, one for working days and one for public holidays, and that Tuesday is a holiday in Lisbon only.\n\nWhich one should I use for the plan?" },
   ]],
   [ids.rail, [
-    { kind: "user", id: m("u1"), text: "Compare a rail pass against single tickets from Mannheim to Lisbon." },
+    user("u1", "Compare a rail pass against single tickets from Mannheim to Lisbon.", 2 * HOUR + 8 * MINUTE),
     { kind: "activity", id: m("a1"), steps: [{ kind: "read", path: "notes/rail.md", blocked: null }, { kind: "command", command: "ls plans", blocked: null, exitCode: 0, output: "lisbon.md", hiddenLines: 0 }] },
     { kind: "error", id: m("e1"), title: "Claude Code reported an error", detail: "API Error: 529 overloaded" },
   ]],
   [ids.packing, [
-    { kind: "user", id: m("u1"), text: "Make a carry-on packing list for 6 days, mild weather." },
+    user("u1", "Make a carry-on packing list for 6 days, mild weather.", 26 * HOUR + 38 * MINUTE),
     { kind: "assistant", id: m("r1"), text: "## Carry-on, 6 days\n\nLayers for 12 to 18 °C. Everything fits a 40-litre bag:\n\n| What | How many | Weight |\n|---|---:|---:|\n| Shirts | 4 | 0.8 kg |\n| Light jacket | 1 | 0.4 kg |\n| Shoes, *already broken in* | 1 | 0.7 kg |\n\n1. Roll the shirts\n2. Put chargers on top\n   - one for the phone\n   - one adapter\n\n```sh\ncat lists/carry-on.md | grep \"[ ]\"\n```\n\n> Liquids: 100 ml each, see [the EU rules](https://europa.eu/youreurope/).\n\nThe list is in `lists/carry-on.md`." },
   ]],
   [ids.budget, [
-    { kind: "user", id: m("u1"), text: "Rough daily budget for Lisbon vs Porto, mid-range." },
+    user("u1", "Rough daily budget for Lisbon vs Porto, mid-range.", 3 * DAY + 20 * MINUTE),
     { kind: "assistant", id: m("r1"), text: "I kept the estimate in `notes/budget.md` with your own numbers as inputs." },
   ]],
   [ids.hotel, [
-    { kind: "user", id: m("u1"), text: "Shortlist quiet places to stay in Alfama." },
+    user("u1", "Shortlist quiet places to stay in Alfama.", 9 * DAY + 20 * MINUTE),
     { kind: "assistant", id: m("r1"), text: "Three options are in `notes/stays.md`, each with walking time to the river." },
   ]],
   [ids.barcelona, [
-    { kind: "user", id: m("u1"), text: "Summarise what worked on the Barcelona trip." },
+    user("u1", "Summarise what worked on the Barcelona trip.", 57 * DAY + 20 * MINUTE),
     { kind: "assistant", id: m("r1"), text: "Walking days and market lunches worked best; the museum day felt rushed. I noted this for future plans in `CLAUDE.md`." },
   ]],
 ]);
@@ -162,7 +163,7 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
     const startedAt = new Date(Date.parse(summary.updatedAt) - 38 * MINUTE).toISOString();
     return {
       summary,
-      messages: messages.get(id) ?? [{ kind: "user", id: m("u1"), text: summary.title }],
+      messages: messages.get(id) ?? [{ kind: "user", id: m("u1"), text: summary.title, at: startedAt }],
       process: summary.status !== null ? { pid: id === ids.lisbon ? 48213 : 47902, status: summary.status, startedAt, folder: workspace.path } : null,
       facts: {
         startedAt, bytes: 86_016, models: ["claude-opus-5-6"], tokens: { input: 3_000, output: 3_200, cacheRead: 380_000, cacheWrite: 38_000 },

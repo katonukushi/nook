@@ -20,7 +20,7 @@ describe("parseSession (docs/session-format.md)", () => {
   it("turns the visible branch into contract messages", async () => {
     const parsed = parseSession(await fixture(), FOLDER);
     expect(parsed.messages).toEqual([
-      { kind: "user", id: "e01", text: "Plan a 3-day trip to Lisbon in March." },
+      { kind: "user", id: "e01", text: "Plan a 3-day trip to Lisbon in March.", at: "2026-03-01T10:01:00.000Z" },
       { kind: "assistant", id: "e04", text: "Let me check your notes first." },
       {
         kind: "activity", id: "e05-steps", steps: [
@@ -34,7 +34,7 @@ describe("parseSession (docs/session-format.md)", () => {
         ],
       },
       { kind: "assistant", id: "e11", text: "Day 1 is planned: Alfama and the castle." },
-      { kind: "user", id: "e14", text: "Add a day trip to Sintra." },
+      { kind: "user", id: "e14", text: "Add a day trip to Sintra.", at: "2026-03-01T10:15:00.000Z" },
       { kind: "error", id: "e19", title: "Claude Code reported an error", detail: "API Error: 529 overloaded" },
       { kind: "assistant", id: "e20", text: "Sintra fits on day 3." },
     ]);
@@ -140,7 +140,7 @@ describe("session store (#5)", () => {
     await writeFile(file, prompt("p1", "one") + second.slice(0, 60));
     expect((await s.read(id))?.messages).toHaveLength(1);
     await appendFile(file, second.slice(60));
-    expect((await s.read(id))?.messages.at(-1)).toEqual({ kind: "user", id: "p2", text: "Zweite Zeile mit Umlaut: ü" });
+    expect((await s.read(id))?.messages.at(-1)).toEqual({ kind: "user", id: "p2", text: "Zweite Zeile mit Umlaut: ü", at: "2026-03-02T09:00:00.000Z" });
     await rm(file);
   });
   it("shows a session as running while its process is in the registry and alive (#38)", async () => {

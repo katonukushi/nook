@@ -17,11 +17,16 @@ export function timeAgo(iso: string, now: number): string {
   return label === "now" ? "just now" : `${label} ago`;
 }
 
+/** "14:02" */
+export function timeOfDay(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
 /** "14:02" today, else "20 Dec, 14:02", with the year when it is another one. */
 export function clock(iso: string, now: number): string {
   const at = new Date(iso);
   const today = new Date(now);
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = timeOfDay(iso);
   if (at.toDateString() === today.toDateString()) return time;
   const day = at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }) });
   return `${day}, ${time}`;

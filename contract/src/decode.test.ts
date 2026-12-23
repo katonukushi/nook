@@ -24,6 +24,12 @@ describe("decoders reject bad data", () => {
     expect(() => decodeWorkspace({ path: "b" })).toThrow(DecodeError);
     expect(() => decodeSessionList([{ ...summary, updatedAt: "yesterday" }])).toThrow(DecodeError);
   });
+  it("reads the time of a prompt, when there is one", () => {
+    const prompt = { kind: "user", id: "a", text: "hi", at: null };
+    expect(decodeMessage(prompt)).toEqual(prompt);
+    expect(decodeMessage({ ...prompt, at: "2026-12-20T00:00:00Z" })).toMatchObject({ at: "2026-12-20T00:00:00Z" });
+    expect(() => decodeMessage({ ...prompt, at: "noon" })).toThrow(DecodeError);
+  });
   it("tells a missing field from null", () => {
     expect(decodeMessage({ kind: "activity", id: "a", steps: [{ kind: "read", path: "p", blocked: null }] }))
       .toEqual({ kind: "activity", id: "a", steps: [{ kind: "read", path: "p", blocked: null }] });

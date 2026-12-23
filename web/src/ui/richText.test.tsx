@@ -51,7 +51,15 @@ describe("summarize", () => {
       { kind: "read", path: "a", blocked: null }, { kind: "read", path: "a", blocked: null },
       { kind: "command", command: "x", blocked: "No", exitCode: 1, output: "", hiddenLines: 0 },
       { kind: "tool", name: "WebSearch", detail: "", blocked: null },
-    ])).toBe("Read 1 file · Ran 1 command · Used 1 tool · 1 stopped");
+    ])).toBe("Read 1 file, ran 1 command, used 1 tool");
+  });
+});
+
+describe("summarize as one sentence", () => {
+  it("says file only once", () => {
+    const [read, edit] = [{ kind: "read", path: "a", blocked: null }, { kind: "edit", path: "b", diff: [], blocked: null }] as const;
+    expect(summarize([read, edit])).toBe("Read 1 file, edited 1");
+    expect(summarize([edit])).toBe("Edited 1 file");
   });
 });
 

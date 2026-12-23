@@ -8,20 +8,20 @@
 .md-heading { font-weight: 600; }
 .md-heading--1 { font-size: 18px; line-height: 26px; letter-spacing: -0.01em; }
 .md > * + .md-heading { margin-top: 20px; }
-.md a { color: var(--state-running); text-underline-offset: 2px; }
+.md a { color: inherit; text-decoration-color: var(--text-tertiary); text-underline-offset: 2px; }
 .md hr { width: 100%; border: 0; border-top: 1px solid var(--line-subtle); }
 .md blockquote { padding-left: 14px; border-left: 3px solid var(--line-subtle); color: var(--text-secondary); }
 .md blockquote > :last-child { margin-bottom: 0; }
 .md-code {
-  padding: 10px 14px;
-  border: 1px solid var(--line-subtle); border-radius: var(--radius-control);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-block);
   background: var(--surface-inset);
   overflow-x: auto;
 }
 .md-table { overflow-x: auto; }
 .md table { border-collapse: collapse; font-size: 13px; line-height: 18px; }
-.md th, .md td { padding: 6px 12px; border: 1px solid var(--line-subtle); vertical-align: top; min-width: 80px; }
-.md th { background: var(--surface-inset); font-weight: 500; }
+.md th, .md td { padding: 7px var(--space-12) 7px 0; border-bottom: 1px solid var(--line-subtle); vertical-align: top; min-width: 80px; }
+.md th { font-weight: 400; color: var(--text-secondary); }
 .code { font-family: var(--font-mono); font-size: 13px; }
 
 /* Too long or too deeply nested to draw as Markdown. */

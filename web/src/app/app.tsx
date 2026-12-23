@@ -166,7 +166,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
           <h1 class="header__title type-title" title={detail.summary.title}>{detail.summary.title}</h1>
           <StatusTag key={detail.summary.id} session={detail} now={now} />
         </header>
-        <Conversation key={detail.summary.id} session={detail} />
+        <Conversation key={detail.summary.id} session={detail} now={now} />
         <CommandBar session={detail} resumeFlags={preferences.resumeFlags} />
       </>
     );

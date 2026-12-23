@@ -116,9 +116,9 @@ export interface SessionDetail {
 
 // ---------- Messages ----------
 
-/** Figma: Message (User, Assistant, Error) and Background activity. */
+/** Figma: Prompt, Reply, Notice and Activity. `at`: when the prompt was sent (ISO 8601), if the transcript says so. */
 export type Message =
-  | { readonly kind: "user"; readonly id: MessageId; readonly text: string }
+  | { readonly kind: "user"; readonly id: MessageId; readonly text: string; readonly at: string | null }
   | { readonly kind: "assistant"; readonly id: MessageId; readonly text: string }
   | { readonly kind: "error"; readonly id: MessageId; readonly title: string; readonly detail: string }
   | { readonly kind: "activity"; readonly id: MessageId; readonly steps: readonly ActivityStep[] };

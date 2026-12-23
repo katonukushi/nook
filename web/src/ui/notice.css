@@ -1,0 +1,3 @@
+.notice { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-16); border-radius: var(--radius-block); background: var(--surface-inset); overflow-wrap: anywhere; }
+.notice--problem { background: var(--state-problem-tint); }
+.notice--problem .notice__title { color: var(--state-problem); }
