@@ -3,16 +3,16 @@
  * subfolder (#46), which Claude Code keeps in a project folder of their own.
  *
  * The encoded folder names are lossy (`a-b` and `a/b` look the same), so a name only hints at a
- * subfolder; the `cwd` inside a transcript proves it. A subfolder that is a git repository of its
+ * subfolder; the `cwd` inside a transcript proves it, for every transcript (store.ts, `isOurs`). A subfolder that is a git repository of its
  * own is another project and stays out.
  */
 import { open, readdir, stat } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import type { SessionDetail, SessionId, SessionSummary } from "@nook/contract";
 import { backedUpFolders } from "../backup/backup.ts";
 import { parseJson } from "../json.ts";
 import type { Registry } from "./registry.ts";
-import { createSessionStore, encodeProjectFolder, newestFirst, type SessionRecord, type SessionStore } from "./store.ts";
+import { ARCHIVED, createSessionStore, encodeProjectFolder, newestFirst, type SessionRecord, type SessionStore } from "./store.ts";
 
 export interface WorkspaceStore {
   /** Newest first. */
@@ -70,11 +70,29 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
   });
   const own = storeFor(folder);
   const stores = new Map<string, SessionStore>([[folder, own]]);
-  /** Project folders already looked at, with their time then: a new session changes it. */
-  const looked = new Map<string, number>();
+  /** Project folders already listed, with their time then: a new file changes it. */
+  const listed = new Map<string, number>();
+  /** Transcripts whose start folder is not known yet, with their size at the last look. */
+  const undecided = new Map<string, number>();
+  const decided = new Set<string>();
 
   const add = async (path: string): Promise<void> => {
     if (path.startsWith(inside) && !stores.has(path) && !await isOwnRepository(path, folder)) stores.set(path, storeFor(path));
+  };
+
+  /** Reads the start folder of one transcript, once it says so. */
+  const decide = async (name: string, file: string): Promise<void> => {
+    try {
+      const { size } = await stat(file);
+      if (undecided.get(file) === size) return;
+      undecided.set(file, size);
+      const start = await startFolder(file);
+      if (start === null) return;
+      // A folder that does not encode to this name says nothing about where the session was started.
+      if (encodeProjectFolder(start) === name) await add(start);
+      decided.add(file);
+      undecided.delete(file);
+    } catch { /* Gone or not readable: the others still count. */ }
   };
 
   const discover = async (): Promise<void> => {
@@ -84,42 +102,57 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
       const dir = join(projects, name);
       try {
         const { mtimeMs } = await stat(dir);
-        if (looked.get(name) === mtimeMs) continue;
-        looked.set(name, mtimeMs);
-        for (const file of (await readdir(dir)).filter((f) => f.endsWith(".jsonl"))) {
-          const start = await startFolder(join(dir, file));
-          // A session that moved folders later says nothing about this one.
-          if (start !== null && encodeProjectFolder(start) === name) await add(start);
-        }
+        if (listed.get(name) === mtimeMs) continue;
+        const files = (await readdir(dir)).filter((f) => f.endsWith(".jsonl")).map((f) => join(dir, f));
+        for (const file of files) if (!decided.has(file)) await decide(name, file);
+        listed.set(name, mtimeMs);
       } catch { /* The folder went away while nook looked. */ }
     }
+    for (const file of [...undecided.keys()]) await decide(basename(dirname(file)), file);
   };
 
   let known: Promise<void> | null = null;
+  let discovering: Promise<void> | null = null;
   const all = async (): Promise<readonly SessionStore[]> => {
     known ??= (async (): Promise<void> => {
       for (const path of dataFolder === null ? [] : backedUpFolders(dataFolder)) await add(path);
     })();
     await known;
-    await discover();
+    // Whoever asks during a look waits for that look, or would see half of it.
+    discovering ??= discover().finally(() => { discovering = null; });
+    await discovering;
     return [...stores.values()];
   };
 
   return {
     async list() {
-      const lists: SessionSummary[] = [];
-      for (const store of await all()) lists.push(...await store.list());
-      return lists.sort(newestFirst);
+      // A transcript can move to another project folder; the one Claude Code still has counts, not the copy.
+      const sessions = new Map<SessionId, SessionSummary>();
+      for (const store of await all()) {
+        for (const session of await store.list()) {
+          const known = sessions.get(session.id);
+          if (known === undefined || known.state === "archived") sessions.set(session.id, session);
+        }
+      }
+      return [...sessions.values()].sort(newestFirst);
     },
     async read(id) {
+      let archived: SessionDetail | null = null;
       for (const store of await all()) {
         const session = await store.read(id);
-        if (session !== null) return session;
+        if (session !== null && session.summary.state !== "archived") return session;
+        archived ??= session;
       }
-      return null;
+      return archived;
     },
     records: () => own.records(),
-    stamps: () => new Map([...stores.values()].flatMap((store) => [...store.stamps()])),
+    stamps() {
+      const stamps = new Map<SessionId, string>();
+      for (const store of stores.values()) {
+        for (const [id, stamp] of store.stamps()) if (stamp !== ARCHIVED || !stamps.has(id)) stamps.set(id, stamp);
+      }
+      return stamps;
+    },
     async close() { for (const store of stores.values()) await store.close(); },
   };
 }

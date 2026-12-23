@@ -65,6 +65,9 @@ export function shellPath(path: string): string {
   return `${head}'${rest.replace(/'/g, "'\\''")}'`;
 }
 
+/** The stamp of a session that only the backup still has. */
+export const ARCHIVED = "archived";
+
 /** Order of every list of sessions. */
 export function newestFirst(a: SessionSummary, b: SessionSummary): number {
   return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
@@ -184,10 +187,25 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     }
   };
 
+  /** Transcripts nook could not read: reported once, not at every look. */
+  const unreadable = new Set<string>();
+
+  /** Folders like `a-b` and `a/b` share one project folder: a session started in the other one is not ours. */
+  const isOurs = (loaded: Cached): boolean => {
+    const start = loaded.parsed.facts.cwd;
+    return start === null || start === options.folder || encodeProjectFolder(start) !== encodeProjectFolder(options.folder);
+  };
+
   const load = async (id: SessionId, growing: boolean): Promise<Cached | null> => {
     const file = join(dir, `${id}.jsonl`);
-    const loaded = await readTranscript(file);
-    if (loaded !== null) await backUp(id, file, loaded, growing);
+    let loaded: Cached | null;
+    try { loaded = await readTranscript(file); } catch (error) {
+      if (!unreadable.has(file)) console.error(`nook: could not read ${id}:`, error);
+      unreadable.add(file);
+      return null;
+    }
+    if (loaded === null || !isOurs(loaded)) return null;
+    await backUp(id, file, loaded, growing);
     return loaded;
   };
 
@@ -258,7 +276,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         const still = await load(kept.id, false);
         if (still !== null && still.size > 0) continue;
         sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless });
-        next.set(kept.id, "archived");
+        next.set(kept.id, ARCHIVED);
       }
       stamps = next;
       return sessions.sort(newestFirst);
