@@ -199,6 +199,8 @@ function uncover(scroller: HTMLElement, focused: EventTarget | null): void {
   else if (below > 0) scroller.scrollTop += below + FOCUS_GAP;
 }
 
+const sizeOf = (el: HTMLElement): string => `${String(el.clientWidth)}x${String(el.clientHeight)}`;
+
 /** Room for the focus ring. */
 const FOCUS_GAP = 8;
 /** How close to the bottom (px) still counts as "reading the newest message". */
@@ -231,6 +233,8 @@ export function Conversation({ session, now, jump = null, onCurrent, children }:
   const newSince = useNewSince(summary.id, messages);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  /** The size the text was last laid out for, as far as the observer below knows. */
+  const size = useRef<string | null>(null);
   /** Index of the first message shown, early enough for everything that is new; fixed from the start, so new messages never push old ones out. */
   const [first, setFirst] = useState(() => {
     const page = startOfPage(messages, messages.length, PAGE);
@@ -254,14 +258,21 @@ export function Conversation({ session, now, jump = null, onCurrent, children }:
     let frame = 0;
     // The window, or the details panel next to it: the text gets longer or shorter, and whoever was at the end stays there.
     const observer = new ResizeObserver(() => {
+      size.current = sizeOf(el);
       stick();
       cancelAnimationFrame(frame);
       // Not at once: a button that comes or goes can change the width again, which the browser reports as a loop.
-      frame = requestAnimationFrame(() => { measurePrompts(el.querySelectorAll(".prompt")); stick(); });
+      frame = requestAnimationFrame(() => {
+        measurePrompts(el.querySelectorAll(".prompt"));
+        stick();
+        // `onScroll` ignored what the new size did to the position.
+        atBottom.current = isAtBottom(el);
+        if (!jumped.current) onCurrent?.(current());
+      });
     });
     observer.observe(el);
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, []);
+  }, [onCurrent]);
 
   const prompts = useRef(new Map<MessageId, HTMLElement>());
   const isAtBottom = (el: HTMLElement): boolean => el.scrollHeight - el.scrollTop - el.clientHeight < STICK;
@@ -299,6 +310,8 @@ export function Conversation({ session, now, jump = null, onCurrent, children }:
       ref={scroller}
       onFocusCapture={(e) => { const [el, target] = [e.currentTarget, e.target]; requestAnimationFrame(() => { uncover(el, target); }); }}
       onScroll={(e) => {
+        // Not the user: the window changed its size and moved the text. The observer comes next and needs to know where it was.
+        if (size.current !== null && size.current !== sizeOf(e.currentTarget)) return;
         atBottom.current = isAtBottom(e.currentTarget);
         if (jumped.current) jumped.current = false;
         else onCurrent?.(current());
