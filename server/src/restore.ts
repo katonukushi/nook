@@ -1,17 +1,36 @@
 /**
- * `nook restore <ID>` (#17): puts an archived transcript back where `claude --resume` looks for it.
+ * `nook restore <ID>` (#17): puts an archived transcript and those of its subagents back where `claude --resume` looks for it.
  * The only thing in nook that writes into Claude Code's folder, and only ever a file that is not there or empty.
  */
 import { constants } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { SessionId } from "@nook/contract";
+import { isSubagentFile } from "./backup/backup.ts";
 import { isRecord, parseJson, text } from "./json.ts";
 import { encodeProjectFolder } from "./sessions/store.ts";
 
 export type Restored =
   | { readonly ok: true; readonly workspace: string }
   | { readonly ok: false; readonly error: string };
+
+/** False when the target is there already. */
+async function copyNew(from: string, to: string, overEmpty = false): Promise<boolean> {
+  try {
+    await copyFile(from, to, overEmpty ? 0 : constants.COPYFILE_EXCL);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+    throw error;
+  }
+}
+
+async function restoreSubagents(from: string, to: string): Promise<void> {
+  let names: string[];
+  try { names = await readdir(from); } catch { return; }
+  await mkdir(to, { recursive: true, mode: 0o700 });
+  for (const name of names.filter(isSubagentFile)) await copyNew(join(from, name), join(to, name));
+}
 
 export async function restoreSession(id: SessionId, dataFolder: string, configFolder: string): Promise<Restored> {
   const root = join(dataFolder, "backup");
@@ -26,16 +45,12 @@ export async function restoreSession(id: SessionId, dataFolder: string, configFo
     const target = join(configFolder, "projects", encodeProjectFolder(workspace));
     await mkdir(target, { recursive: true, mode: 0o700 });
     const file = join(target, `${id}.jsonl`);
-    try {
-      const empty = await stat(file).then((s) => s.size === 0, () => false);
-      await copyFile(copy, file, empty ? 0 : constants.COPYFILE_EXCL);
-    } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "EEXIST") {
-        return { ok: false, error: `Claude Code still has session ${id}: nothing to restore` };
-      }
-      throw error;
-    }
-    return { ok: true, workspace };
+    const size = await stat(file).then((s) => s.size, () => null);
+    const nothingToDo = { ok: false, error: `Claude Code still has session ${id}: nothing to restore` } as const;
+    if (size !== null && size > 0) return nothingToDo;
+    // The transcript comes last: when something fails before it, the command can simply run again.
+    await restoreSubagents(join(root, folder, id, "subagents"), join(target, id, "subagents"));
+    return await copyNew(copy, file, size === 0) ? { ok: true, workspace } : nothingToDo;
   }
   return { ok: false, error: `session ${id} is not in nook's backup` };
 }

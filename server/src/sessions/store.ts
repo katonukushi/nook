@@ -12,7 +12,7 @@ import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isSessionId, type Message, type SessionDetail, type SessionId, type SessionProcess, type SessionSummary } from "@nook/contract";
-import { openBackup, type Backup, type Described } from "../backup/backup.ts";
+import { isSubagentFile, openBackup, type Backup, type Described } from "../backup/backup.ts";
 import type { Facts } from "./facts.ts";
 import { createSessionReader, parseSession, type ParsedSession, type SessionReader } from "./parse.ts";
 import type { Registry } from "./registry.ts";
@@ -167,6 +167,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const readSubagent = createFileReader(options.folder);
   /** The version of each transcript that is in the backup, and when it was copied. A failed copy has no version. */
   const copied = new Map<SessionId, { readonly version: string | null; readonly at: number }>();
+  /** The version of each subagent file that is in the backup, by path. */
+  const copiedFiles = new Map<string, string>();
+  /** When a session's subagents were last looked at, for which transcript, and why to look again. */
+  const subagentsAt = new Map<SessionId, { readonly version: string; readonly at: number; readonly growing: boolean; readonly failed: boolean }>();
   let behind = { waiting: 0, failed: 0 };
   let stamps: ReadonlyMap<SessionId, string> = new Map();
   const backup = options.dataFolder === null ? null : openBackup({
@@ -175,7 +179,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     describe: (bytes) => describeTranscript(parseSession(bytes.toString("utf8"), options.folder), new Date(0).toISOString()),
   });
 
-  const versionOf = (loaded: Cached): string => `${String(loaded.ino)}:${String(loaded.size)}:${String(loaded.mtimeMs)}`;
+  const versionOf = (file: Pick<Cached, "ino" | "size" | "mtimeMs">): string => `${String(file.ino)}:${String(file.size)}:${String(file.mtimeMs)}`;
 
   /** Copies now, or later while the session is still growing. A failing backup must never hide a session: report it and go on. */
   const backUp = async (id: SessionId, file: string, loaded: Cached, growing: boolean): Promise<void> => {
@@ -188,6 +192,34 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       copied.set(id, { version: null, at: Date.now() }); // Tried again later, not at every look.
       console.error(`nook: could not back up ${id}:`, error);
     }
+  };
+
+  /** Subagents can work while the session itself writes nothing, so a running session is looked at again and again. */
+  const backUpSubagents = async (id: SessionId, loaded: Cached, growing: boolean): Promise<void> => {
+    if (backup === null || loaded.parsed.messages.length === 0) return;
+    const last = subagentsAt.get(id);
+    const version = versionOf(loaded);
+    if (last !== undefined) {
+      const again = growing || last.failed ? Date.now() - last.at >= backupEveryMs : last.version !== version;
+      if (!again && !(last.growing && !growing)) return;
+    }
+    const folder = join(dir, id, "subagents");
+    let names: string[];
+    try { names = await readdir(folder); } catch { names = []; }
+    let failed = false;
+    for (const name of names.filter(isSubagentFile)) {
+      const file = join(folder, name);
+      try {
+        const now = versionOf(await stat(file));
+        if (copiedFiles.get(file) === now) continue;
+        backup.saveSubagentFile(id, name, await readFile(file));
+        copiedFiles.set(file, now);
+      } catch (error) {
+        failed = true;
+        if (last?.failed !== true) console.error(`nook: could not back up a subagent of ${id}:`, error);
+      }
+    }
+    subagentsAt.set(id, { version, at: Date.now(), growing, failed });
   };
 
   /** Transcripts nook could not read: reported once, not at every look. */
@@ -209,6 +241,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     }
     if (loaded === null || !isOurs(loaded)) return null;
     await backUp(id, file, loaded, growing);
+    await backUpSubagents(id, loaded, growing);
     return loaded;
   };
 
@@ -253,8 +286,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (loaded !== null && loaded.parsed.messages.length > 0) all.push({ id, loaded });
     }
     if (backup !== null) {
-      const old = all.map(({ id, loaded }) => ({ version: copied.get(id)?.version, now: versionOf(loaded) })).filter(({ version, now }) => version !== now);
-      behind = { waiting: old.filter(({ version }) => version !== null).length, failed: old.filter(({ version }) => version === null).length };
+      behind = { waiting: 0, failed: 0 };
+      for (const { id, loaded } of all) {
+        const version = copied.get(id)?.version;
+        if (version === null || subagentsAt.get(id)?.failed === true) behind.failed++;
+        else if (version !== versionOf(loaded)) behind.waiting++;
+      }
     }
     return all;
   };
@@ -267,6 +304,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     async close() {
       if (backup === null) return;
       for (const [id, { version }] of copied) if (version === null) copied.delete(id); // One last try.
+      for (const [id, { failed }] of subagentsAt) if (failed) subagentsAt.delete(id);
       await loadAll(() => false); // What a running session wrote since its last copy.
       backup.close();
     },
