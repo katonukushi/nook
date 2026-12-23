@@ -1,6 +1,6 @@
 .toolbar { flex: none; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--space-12) 0 var(--space-24); }
 .toolbar__title, .toolbar__note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The facts give way first, then the title. */
+/* The facts give way first, down to the most important one, then the title. */
 .toolbar__note { flex-shrink: 1000; min-width: 160px; color: var(--text-tertiary); }
 .toolbar__title--page { flex: none; }
 .toolbar__end { flex: 0 1 auto; min-width: 28px; margin-left: auto; display: flex; }
@@ -15,8 +15,6 @@
 .icon-button--open, .icon-button--open:hover { background: var(--surface-selected); color: var(--text-primary); }
 
 .toolbar__sidebar { display: none; flex: none; }
-/* A long title and the facts give way together, so neither disappears. */
-.toolbar__title:not(.toolbar__title--page) { flex-shrink: 1000; }
 @media (max-width: 959px) {
   .toolbar { padding-left: var(--space-12); }
   .toolbar__sidebar { display: grid; }

@@ -156,17 +156,18 @@ export function App({ api, mock }: AppProps): JSX.Element {
     return () => { document.removeEventListener("keydown", key, { capture: true }); wide.removeEventListener("change", widened); };
   }, [sidebarOpen]);
 
-  // What had the focus is hidden again, or about to be: `activeElement` may still name it. Closed without a choice,
-  // the button that opened the sidebar gets the focus. After a choice nothing does, so Enter copies the command in the dock.
+  // After the sidebar, what had the focus is hidden again, or about to be: `activeElement` may still name it. Closed without
+  // a choice, the button that opened it gets the focus. After a choice nothing does, so Enter copies the command in the dock.
+  // The palette alone needs none of this: the browser gives the focus back when a dialog closes.
   const covered = sidebarOpen || paletteOpen;
-  const wasCovered = useRef(false);
+  const viaSidebar = useRef(false);
   useEffect(() => {
+    if (covered) { viaSidebar.current = sidebarOpen; picked.current = false; return; }
     const active = document.activeElement;
-    if (covered && !wasCovered.current) picked.current = false;
-    if (!covered && wasCovered.current && active instanceof HTMLElement && (active === document.body || active.getClientRects().length === 0)) {
+    if (viaSidebar.current && active instanceof HTMLElement && (active === document.body || active.getClientRects().length === 0)) {
       if (picked.current) active.blur(); else document.querySelector<HTMLElement>(".toolbar__sidebar")?.focus();
     }
-    wasCovered.current = covered;
+    viaSidebar.current = false;
   }, [covered]);
 
   // A backup copy can fail or recover without any session changing.

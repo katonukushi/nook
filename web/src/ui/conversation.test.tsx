@@ -61,6 +61,23 @@ describe("the log", () => {
     void act(() => { more()?.click(); });
     expect(more()?.hidden).toBe(true);
   });
+  it("stays at the end when the text gets longer because the window got narrower", async () => {
+    let resized = (): void => undefined;
+    const before = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class extends before { constructor(callback: ResizeObserverCallback) { super(callback); resized = () => { callback([], this); }; } };
+    let height = 1000;
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => height });
+    onTestFinished(() => { globalThis.ResizeObserver = before; Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight"); });
+    const el = (await sample("running")).querySelector(".conversation");
+    height = 1400;
+    resized();
+    expect(el?.scrollTop).toBe(1400);
+    if (el !== null) el.scrollTop = 200;
+    el?.dispatchEvent(new Event("scroll"));
+    height = 1800;
+    resized();
+    expect(el?.scrollTop).toBe(200);
+  });
   it("shows an error as a notice", async () => {
     expect(texts(await sample("failed"), ".notice--problem")).toEqual(["Claude Code reported an errorAPI Error: 529 overloadedResume the session in your terminal to try again."]);
   });
