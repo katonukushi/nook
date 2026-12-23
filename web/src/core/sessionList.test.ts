@@ -4,7 +4,7 @@ import { arrange, firstToOpen } from "./sessionList";
 
 const s = (n: number, title: string, rest: Partial<SessionSummary> = {}): SessionSummary => ({
   id: parseSessionId(`3b9e2f1a-7c4d-4e8b-9a6f-${String(n).padStart(12, "0")}`),
-  title, state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false, status: null, ...rest,
+  title, state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false, status: null, doing: null, ...rest,
 });
 const mine = s(1, "Mine");
 const script = s(2, "Nightly script", { headless: true });

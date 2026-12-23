@@ -87,6 +87,8 @@ export function App({ api, mock }: AppProps): JSX.Element {
         setWorkspace(w);
         setSessions(s);
         setError(null);
+        // For the number of hints next to Context. Not worth an error: opening Context shows what is wrong.
+        api.getContext().then(setContext, () => undefined);
       } catch (e) { setError(messageOf(e)); }
     };
     void load();
@@ -174,7 +176,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     <div class="app">
       <Sidebar
         api={api}
-        workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} settingsOpen={settingsOpen} now={now}
+        workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} settingsOpen={settingsOpen} now={now} hints={context === null ? null : context.hints.length}
         preferences={preferences} onPreference={setPreference}
         onSettings={() => { open({ kind: "settings" }); }}
         onOpen={(id) => { open({ kind: "session", id }); }}

@@ -11,10 +11,10 @@ it("says so when a linked session does not exist, even if the list arrives later
   let arrive = (): void => undefined;
   const listed = new Promise<void>((resolve) => { arrive = resolve; });
   const api: NookApi = {
-    getWorkspace: () => Promise.resolve({ name: "traveling", path: "~/traveling", color: "#3f8a5f" }),
+    getWorkspace: () => Promise.resolve({ name: "traveling", path: "~/traveling" }),
     listSessions: async () => {
       await listed;
-      return [{ id: parseSessionId("9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"), title: "Other", state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false, status: null }];
+      return [{ id: parseSessionId("9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"), title: "Other", state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false, status: null, doing: null }];
     },
     getSession: () => Promise.reject(new Error("unknown session")),
     getContext: () => Promise.reject(new Error("unused")),

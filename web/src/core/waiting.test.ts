@@ -7,7 +7,7 @@ import { useTabTitle } from "./waiting";
 
 const s = (n: number, status: ProcessStatus | null, headless = false): SessionSummary => ({
   id: parseSessionId(`3b9e2f1a-7c4d-4e8b-9a6f-${String(n).padStart(12, "0")}`),
-  title: "Trip", state: status === null ? "ended" : "running", status, endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless,
+  title: "Trip", state: status === null ? "ended" : "running", status, endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, doing: null, headless,
 });
 let hidden = false;
 const look = (away: boolean): void => { hidden = away; document.dispatchEvent(new Event("visibilitychange")); };

@@ -2,22 +2,19 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** Sidebar time labels, as in Figma: "now", "12 min", "2 h", "Yesterday", "3 d", "Last week", "47 d". */
+/** Sidebar time labels, as in Figma: "now", "12 min", "2 h", "1 d", "47 d". */
 export function relativeTime(iso: string, now: number): string {
   const ago = Math.max(0, now - Date.parse(iso));
   if (ago < MINUTE) return "now";
   if (ago < HOUR) return `${String(Math.floor(ago / MINUTE))} min`;
   if (ago < DAY) return `${String(Math.floor(ago / HOUR))} h`;
-  if (ago < 2 * DAY) return "Yesterday";
-  if (ago < 7 * DAY) return `${String(Math.floor(ago / DAY))} d`;
-  if (ago < 14 * DAY) return "Last week";
   return `${String(Math.floor(ago / DAY))} d`;
 }
 
-/** The same label inside a sentence: "2 h ago", "yesterday". */
+/** The same label inside a sentence: "2 h ago", "just now". */
 export function timeAgo(iso: string, now: number): string {
   const label = relativeTime(iso, now);
-  return /\d/.test(label) ? `${label} ago` : label === "now" ? "just now" : label.toLowerCase();
+  return label === "now" ? "just now" : `${label} ago`;
 }
 
 /** "14:02" today, else "20 Dec, 14:02", with the year when it is another one. */

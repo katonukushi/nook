@@ -34,15 +34,15 @@ feature, and its states are the behaviour the code has to implement.
 
 | Element | States | Meaning | Issue |
 |---|---|---|---|
-| Status marker | Running · Ended · Archived · Ended with error | Green dot: a `claude` process has the session open. Grey ring: the transcript is on disk; `claude --resume` continues it. Dark grey square: only in nook's backup. Terracotta: the last reply was an API error. Warm, calm colours: nothing should feel alarming. | #38, #16 |
-| Session row | State × Open | One session in the sidebar, in the groups Running, Earlier (ended, with or without an error) and Archived from backup. Click to read it. | #5, #7 |
+| State dot (1.0) | Running · Waiting · Problem | Green: Claude works. Amber: Claude waits for you, because it asks something or is done. Red: the last reply was an API error. Any other session has no dot. The word is always next to it. | #38, #16, #64 |
+| Session row (1.0) | State × Open | One session in the sidebar, title first, the state or the subfolder on a second line, in the groups Running, Earlier (ended, with or without an error) and Archived from backup. Click to read it. | #5, #7 |
 | Status tag | Running · Ended · Archived · Ended with error | The open session's state next to its title: `running`, `ended`, `archived`, `failed`. | #7, #16 |
 | Background activity | Collapsed (default) · Expanded · Diff | What Claude Code did behind the scenes. Hidden unless you open it. | #15 |
 | Message | User · Assistant · Streaming · Error | One message. Streaming: a running session's reply still arriving (live view). Error: "Resume the session in your terminal to try again." The pane opens at the newest message and follows new ones unless you scroll up. | #41, #16, #33 |
 | Command bar | Ended · Copied · Running · Archived | Replaces the composer, at the bottom of the pane. Ended: the resume command with Copy. Running: no command, "Running in a terminal. Continue it there." Archived: `nook restore <ID>` and the resume command, copied together. Commands wrap; the session ID never breaks across lines. | #7, #17, #40 |
 | Copy button | Default · Copied | Inside the command bar; Copied returns to Default after 1.5 s. | #7 |
-| Sidebar controls | Workspace chip · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer); search filters this workspace by title and folder, then lists matches inside conversations under "In conversations" (#11, needs a frame in Figma). No New chat: sessions start in the terminal. | #4, #7 |
-| Sidebar footer | — | Pinned to the bottom of the sidebar: nook, the workspace's folder path (a click copies it) and the gear, which opens the settings. | #7, #51 |
+| Sidebar top (1.0) | Workspace · Search (Empty, Typing) · Context | The workspace with its letter mark and path (a click copies it); Context with the number of hints; search filters this workspace by title and folder, then lists matches inside conversations under "In conversations" (#11, needs a frame in Figma). No New chat: sessions start in the terminal. | #4, #7 |
+| Settings (1.0) | Default · Hover · Selected | A row pinned to the bottom of the sidebar. | #48, #51 |
 | Empty and loading | No sessions yet · No match · Loading · Back end unreachable | "No sessions yet. Run claude in this folder and its sessions appear here." / "No sessions match." / "Loading…" / the server error in terracotta. | #7 |
 
 ### Built from the explorations, not in the frozen spec yet
@@ -56,8 +56,7 @@ feature, and its states are the behaviour the code has to implement.
 | Settings | X3 (#48) | Resume command as flags with a preview. Without "Keep backups", "Next to go" (#10) and "Claude Code's notes"; the health summary is copied, there is no `nook report` |
 | Commands with output | X5 (#50) | Without the duration |
 
-The sidebar's grey and its edge are plain colours in the v2 frames: they should become variables in Figma.
-Times under an hour show minutes ("12 min"), where v2 shows "now".
+The rows marked 1.0 follow [design-1.0.md](design-1.0.md) already, the others follow with #64.
 
 Retired in v2: composer, composer buttons, model picker, approval card, New chat button, the copy button in the header.
 

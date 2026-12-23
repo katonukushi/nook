@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { SessionDetail, SessionProcess } from "@nook/contract";
 import { bytes, plural, short } from "../core/numbers";
 import { clock } from "../core/time";
-import { StatusMarker, STATE_TAG, markerOf } from "./sidebar";
+import { StateDot, markerOf, type Marker } from "./sidebar";
 import "./details.css";
+
+const STATE_TAG: Readonly<Record<Marker, string>> = { running: "running", waiting: "waits for you", ended: "ended", archived: "archived", failed: "failed" };
 
 const STATUS: Readonly<Record<SessionProcess["status"], string>> = {
   busy: "Claude is working",
@@ -78,7 +80,7 @@ export function StatusTag({ session, now }: { readonly session: SessionDetail; r
   return (
     <div class="tag-anchor" ref={root}>
       <button type="button" class={`tag tag--${marker} type-interface-strong${open ? " tag--open" : ""}`} aria-expanded={open} title="Session details" onClick={() => { setOpen(!open); }}>
-        <StatusMarker state={marker} />
+        <StateDot marker={marker} />
         {STATE_TAG[marker]}
       </button>
       {open && <Details session={session} now={now} />}

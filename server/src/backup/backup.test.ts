@@ -238,7 +238,7 @@ describe("session store with a backup (#11)", () => {
 
     await rm(transcript(ID));
     const list = decodeSessionList(JSON.parse(JSON.stringify(await store.list())));
-    expect(list.find((s) => s.id === ID)).toEqual({ id: ID, title: "Plan a trip to Lisbon.", state: "archived", endedWithError: false, updatedAt: "2026-03-02T09:00:02.000Z", folder: null, headless: false, status: null });
+    expect(list.find((s) => s.id === ID)).toEqual({ id: ID, title: "Plan a trip to Lisbon.", state: "archived", endedWithError: false, updatedAt: "2026-03-02T09:00:02.000Z", folder: null, headless: false, status: null, doing: null });
     const detail = decodeSessionDetail(JSON.parse(JSON.stringify(await store.read(ID))));
     expect(detail.summary.state).toBe("archived");
     expect(detail.messages.map((m) => (m.kind === "user" || m.kind === "assistant" ? m.text : m.kind))).toEqual(["Plan a trip to Lisbon.", "Alfama first."]);

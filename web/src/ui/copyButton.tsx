@@ -28,7 +28,7 @@ export function CopyButton({ text, label = "Copy" }: { readonly text: string; re
   const [state, copy] = useCopy(text);
   return (
     <button type="button" class={`copy type-interface-strong${state === "copied" ? " copy--done" : ""}`} onClick={copy}>
-      {state === "copied" ? <><CheckIcon size={14} /> Copied</> : state === "failed" ? "Not copied" : label}
+      {state === "copied" ? <><CheckIcon /> Copied</> : state === "failed" ? "Not copied" : label}
     </button>
   );
 }

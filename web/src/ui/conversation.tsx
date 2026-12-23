@@ -110,7 +110,7 @@ export function BackgroundActivity({ steps }: { readonly steps: readonly Activit
   return (
     <div class="activity">
       <button type="button" class="activity__summary type-interface-strong" aria-expanded={open} onClick={() => { setOpen(!open); }}>
-        {open ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+        {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
         {summarize(steps)}
       </button>
       {open && <ul class="activity__steps">{steps.map((step, i) => <Step key={i} step={step} />)}</ul>}
