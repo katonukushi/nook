@@ -3,6 +3,7 @@
 Claude Code deletes transcripts after `cleanupPeriodDays` (30 by default). nook keeps a copy of
 every session it has seen, so the session stays readable as **archived**
 ([glossary](glossary.md)), and indexes it for search.
+Search reads only this index, so what a running session wrote in the last 30 seconds may still be missing.
 
 ## Three layers, one direction
 

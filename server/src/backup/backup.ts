@@ -22,7 +22,7 @@ import {
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
-import { isSessionId, type SessionId } from "@nook/contract";
+import { isSessionId, type SearchHit, type SessionId } from "@nook/contract";
 import { isRecord, parseJson, text } from "../json.ts";
 
 /** What the index keeps about one transcript, read from its bytes by the session parser. */
@@ -54,12 +54,6 @@ export interface BackedUp {
  * - `replaced`: the transcript no longer starts with the backed-up bytes; the old copy was kept aside.
  */
 export type SaveOutcome = "new" | "appended" | "unchanged" | "behind" | "replaced";
-
-export interface SearchHit {
-  readonly id: SessionId;
-  /** The matching text with the hit in [brackets]. */
-  readonly snippet: string;
-}
 
 export interface Backup {
   /** This workspace's backup folder. */
@@ -200,6 +194,14 @@ function appendDurably(file: string, bytes: Uint8Array): void {
   } finally { closeSync(fd); }
 }
 
+/** SQLite marks each match with \u0002 and \u0003, which no conversation contains. */
+function snippetParts(marked: string): SearchHit["snippet"] {
+  return marked.split("\u0002").flatMap((piece, i) => {
+    const [match = "", ...after] = i === 0 ? ["", piece] : piece.split("\u0003");
+    return [{ text: match, hit: true }, { text: after.join(""), hit: false }].filter((part) => part.text !== "");
+  });
+}
+
 function openIndex(file: string): DatabaseSync {
   // SQLite gives its -wal and -shm files the mode of the main file.
   closeSync(openSync(file, "a", 0o600));
@@ -274,6 +276,9 @@ export function openBackup(options: BackupOptions): Backup {
   const touch = db.prepare("UPDATE session SET source_seen_at = ? WHERE workspace_id = ? AND session_id = ?");
   const dropText = db.prepare("DELETE FROM message_text WHERE workspace_id = ? AND session_id = ?");
   const addText = db.prepare("INSERT INTO message_text (workspace_id, session_id, text) VALUES (?, ?, ?)");
+  const findText = db.prepare("SELECT rowid, session_id FROM message_text WHERE message_text MATCH ? AND workspace_id = ? ORDER BY rank");
+  // The cast matters: Node binds numbers as REAL, and FTS5 silently ignores a rowid that is not an INTEGER.
+  const snippetOf = db.prepare("SELECT snippet(message_text, 2, char(2), char(3), '…', 12) AS snippet FROM message_text WHERE message_text MATCH ? AND rowid = CAST(? AS INTEGER)");
   const dropSession = db.prepare("DELETE FROM session WHERE workspace_id = ? AND session_id = ?");
 
   /** Writes the row and the search text for a backup file that now holds `bytes`. */
@@ -388,18 +393,17 @@ export function openBackup(options: BackupOptions): Backup {
       return existsSync(file) ? readFileSync(file) : null;
     },
     search(query) {
-      // Every word must match; quoting keeps FTS5 syntax (AND, *, "...") from leaking in from the user.
-      const words = query.split(/\s+/).filter((w) => w !== "").map((w) => `"${w.replace(/"/g, '""')}"`);
+      // Every word must match, the last one may be unfinished. Only letters and digits, quoted: no FTS5 syntax gets in.
+      const words = (query.normalize("NFC").match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).slice(0, 20).map((w, i, all) => `"${w}"${i === all.length - 1 ? "*" : ""}`);
       if (words.length === 0) return [];
-      const rows = db.prepare(`
-        SELECT session_id, snippet(message_text, 2, '[', ']', '…', 12) AS snippet FROM message_text
-        WHERE message_text MATCH ? AND workspace_id = ? ORDER BY rank LIMIT 200`).all(words.join(" "), workspaceId);
-      const hits = new Map<SessionId, string>();
-      for (const row of rows) {
+      const match = words.join(" ");
+      // The best message of each session first; then the words around the match, only for those.
+      const best = new Map<SessionId, number>();
+      for (const row of findText.iterate(match, workspaceId)) {
         const id = idOf(row, "session_id");
-        if (!hits.has(id)) hits.set(id, textOf(row, "snippet"));
+        if (!best.has(id)) best.set(id, intOf(row, "rowid"));
       }
-      return [...hits].map(([id, snippet]) => ({ id, snippet }));
+      return [...best].map(([id, rowid]) => ({ id, snippet: snippetParts(textOf(snippetOf.get(match, rowid) ?? {}, "snippet")) }));
     },
     close() {
       if (db.isOpen) db.close();

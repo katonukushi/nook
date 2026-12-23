@@ -19,6 +19,7 @@ UI components ◀──state── app ◀── queries + events ── NookApi
 | `listSessions()` | `GET /api/sessions` | `SessionSummary[]`: id, title, state, ended with an error, updatedAt, start folder, headless; newest first |
 | `getSession(id)` | `GET /api/sessions/:id` | `SessionDetail`: messages, the running process, facts (tokens, model, tool calls), resume and restore command |
 | `getContext()` | `GET /api/context` | `WorkspaceContext`: instruction files, skills and tools, friction ([context.md](context.md)) |
+| `search(query)` | `GET /api/search?q=` | `SearchHit[]`: sessions with every word in one message, with the words around the match |
 | `getSettings()` | `GET /api/settings` | `NookSettings`: where nook reads, backup, Claude Code's cleanup, lines nook did not understand |
 
 ## Events

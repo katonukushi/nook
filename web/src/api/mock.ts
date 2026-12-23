@@ -173,6 +173,21 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
     async getSession(id) { await wait(); return detail(id); },
     async getContext() { await wait(); return sampleContext(now, { hotel: ids.hotel, lisbon: ids.lisbon, rail: ids.rail }); },
     async getSettings() { await wait(); return sampleSettings; },
+    async search(query) {
+      await wait();
+      const word = query.trim().toLowerCase();
+      if (word === "") return [];
+      return summaries(scenario, now).flatMap(({ id }) => {
+        for (const message of messages.get(id) ?? []) {
+          const text = message.kind === "user" || message.kind === "assistant" ? message.text : "";
+          const at = text.toLowerCase().indexOf(word);
+          if (at === -1) continue;
+          const [before, after] = [text.slice(Math.max(0, at - 24), at), text.slice(at + word.length, at + word.length + 60)];
+          return [{ id, snippet: [{ text: `${at > 24 ? "…" : ""}${before}`, hit: false }, { text: text.slice(at, at + word.length), hit: true }, { text: after, hit: false }] }];
+        }
+        return [];
+      });
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

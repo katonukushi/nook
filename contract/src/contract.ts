@@ -243,6 +243,15 @@ export interface WorkspaceContext {
   readonly hints: readonly string[];
 }
 
+// ---------- Search ----------
+
+/** A session with every word of the query in one message (or file path, or command). */
+export interface SearchHit {
+  readonly id: SessionId;
+  /** The words around the first match; `hit` marks what matched. */
+  readonly snippet: readonly { readonly text: string; readonly hit: boolean }[];
+}
+
 // ---------- Settings: what nook reads and keeps ----------
 
 /** How long Claude Code keeps transcripts; `source` is the settings file that says so, null for its default. */
@@ -296,6 +305,8 @@ export interface NookApi {
   getSession(id: SessionId): Promise<SessionDetail>;
   getContext(): Promise<WorkspaceContext>;
   getSettings(): Promise<NookSettings>;
+  /** Searches the text of every conversation in the backup; the last word may be unfinished. */
+  search(query: string): Promise<readonly SearchHit[]>;
   /** Returns a function that stops listening. `onReconnect` runs when a lost connection is back. */
   subscribe(listener: (event: ServerEvent) => void, onReconnect?: () => void): () => void;
 }
