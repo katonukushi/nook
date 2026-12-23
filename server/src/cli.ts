@@ -7,11 +7,13 @@ import { realpath, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { startNook } from "./app.ts";
+import { nookDataFolder } from "./backup/backup.ts";
 import { newToken } from "./security.ts";
 import { claudeConfigFolder } from "./sessions/store.ts";
 import { describeWorkspace, DEFAULT_MODEL } from "./workspace.ts";
 
-const USAGE = "usage: nook <folder> [--port <n>]   (default port 4317, 0 picks a free one)";
+const USAGE = `usage: nook <folder> [--port <n>]   (default port 4317, 0 picks a free one)
+  NOOK_DATA_DIR   where nook keeps its session backup and index (default: ${nookDataFolder()})`;
 const DEFAULT_PORT = 4317;
 const WEB_ROOT = fileURLToPath(new URL("../../web/dist-server/", import.meta.url));
 
@@ -49,7 +51,7 @@ async function main(): Promise<void> {
   const port = parsePort(parsed.values.port);
   let nook;
   try {
-    nook = await startNook({ folder, port, token: newToken(), webRoot: WEB_ROOT, configFolder: claudeConfigFolder(), claude: { command: process.env["NOOK_CLAUDE"] ?? "claude", args: [] } });
+    nook = await startNook({ folder, port, token: newToken(), webRoot: WEB_ROOT, configFolder: claudeConfigFolder(), dataFolder: nookDataFolder(), claude: { command: process.env["NOOK_CLAUDE"] ?? "claude", args: [] } });
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "EADDRINUSE") {
       fail(`port ${String(port)} is busy (another nook?): pass --port <n>, or --port 0 for a free one`);
@@ -60,6 +62,7 @@ async function main(): Promise<void> {
   const workspace = describeWorkspace(folder, DEFAULT_MODEL);
   console.log(`nook · ${workspace.name} (${workspace.path})`);
   console.log(`  ${nook.url}`);
+  console.log(`  backup: ${nookDataFolder()}`);
 
   const stop = (): void => { nook.close().then(() => process.exit(0), () => process.exit(1)); };
   process.once("SIGINT", stop);
