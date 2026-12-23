@@ -23,8 +23,8 @@ export function CommandBar({ session, resumeFlags }: { readonly session: Session
     return (
       <section class="bar bar--running" aria-label="Continue this session">
         <div class="bar__text">
-          <strong class="bar__title type-ui-emphasis"><StatusMarker state="running" />Running in a terminal</strong>
-          <span class="bar__note type-ui-body">Continue it there. Resuming it a second time would make two writers on one session.</span>
+          <strong class="bar__title type-interface-strong"><StatusMarker state="running" />Running in a terminal</strong>
+          <span class="bar__note type-interface">Continue it there. Resuming it a second time would make two writers on one session.</span>
         </div>
       </section>
     );
@@ -32,7 +32,7 @@ export function CommandBar({ session, resumeFlags }: { readonly session: Session
   return (
     <section class="bar" aria-label="Continue this session">
       <div class="bar__text">
-        <span class="bar__note type-compact-label">
+        <span class="bar__note type-interface-strong">
           {restoreCommand === null ? "Continue in your terminal" : "Only in nook's backup. Restore it, then resume:"}
         </span>
         {restoreCommand !== null && <Command text={restoreCommand} id={summary.id} />}

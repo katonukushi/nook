@@ -5,7 +5,7 @@ import "./devPanel.css";
 
 export function DevPanel({ scenario, onScenario }: { readonly scenario: ScenarioId; readonly onScenario: (id: ScenarioId) => void }): JSX.Element {
   return (
-    <label class="dev type-metadata">
+    <label class="dev type-caption">
       Sample data
       <select value={scenario} onChange={(e) => { const s = findScenario(e.currentTarget.value); if (s !== undefined) onScenario(s.id); }}>
         {SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}

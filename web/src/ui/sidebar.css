@@ -4,7 +4,7 @@
   gap: 10px;
   padding: 14px 10px;
   background: var(--surface-sidebar);
-  border-right: 1px solid var(--border-sidebar);
+  border-right: 1px solid var(--line-subtle);
   min-height: 0;
 }
 
@@ -12,29 +12,29 @@
   display: flex; align-items: center; gap: 8px; flex: none;
   width: 100%; min-height: 38px;
   padding: 8px 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-8);
-  background: var(--surface-subtle);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
   text-align: left;
 }
 .chip:hover { background: var(--surface-selected); }
 .chip--open { border-color: var(--text-secondary); }
 .chip__dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.chip__name { min-width: 0; font-weight: 600; font-size: 14px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .search {
   height: 38px; flex: none; width: 100%;
   padding: 0 12px;
-  border: 1px solid var(--border-input);
-  border-radius: var(--radius-8);
-  background: var(--surface-base);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-window);
   color: var(--text-primary);
 }
 .search::placeholder { color: var(--text-secondary); }
-.search:focus { outline: none; border-color: var(--status-running); box-shadow: 0 0 0 1px var(--status-running); }
+.search:focus { outline: none; border-color: var(--state-running); box-shadow: 0 0 0 1px var(--state-running); }
 
 .session-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
-.group-label { margin: 0; padding: 8px 10px 4px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); }
+.group-label { margin: 0; padding: 8px 10px 4px; color: var(--text-tertiary); }
 .empty-search { margin: 12px 10px; color: var(--text-secondary); }
 
 .row {
@@ -44,14 +44,14 @@
   width: 100%;
   min-height: 38px;
   padding: 8px 12px;
-  border-radius: var(--radius-8);
+  border-radius: var(--radius-control);
   text-align: left;
 }
-.row:hover { background: var(--surface-selected); }
-.row--open { background: var(--surface-selected); }
+.row:hover { background: var(--surface-hover); }
+.row--open, .row--open:hover { background: var(--surface-selected); }
 .row--open .row__title { font-weight: 500; }
 .row__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row--failed .row__title { color: var(--status-failed); }
+.row--failed .row__title { color: var(--state-problem); }
 .row__time { color: var(--text-secondary); flex: none; }
 
 .row--found { flex-wrap: wrap; row-gap: 0; }
@@ -62,10 +62,10 @@
 .headless:hover { color: var(--text-primary); }
 
 .marker { width: 10px; height: 10px; flex: none; border-radius: 50%; display: inline-block; }
-.marker--running { background: var(--status-running); }
-.marker--ended { border: 1.5px solid var(--status-saved-outline); }
-.marker--archived { background: var(--status-archived); border-radius: var(--radius-2); }
-.marker--failed { background: var(--status-failed); }
+.marker--running { background: var(--state-running); }
+.marker--ended { border: 1.5px solid var(--text-tertiary); }
+.marker--archived { background: var(--text-tertiary); border-radius: 2px; }
+.marker--failed { background: var(--state-problem); }
 
 .footer {
   display: flex;
@@ -77,13 +77,13 @@
   width: 36px; height: 36px; flex: none;
   border-radius: 50%;
   display: grid; place-items: center;
-  color: var(--surface-base);
-  font-weight: 600; font-size: 16px;
+  color: var(--surface-window);
 }
 .footer__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .footer__path { text-align: left; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .footer__path:hover { color: var(--text-primary); }
-.footer__path--copied, .footer__path--copied:hover { color: var(--feedback-copied); }
+.footer__path--copied, .footer__path--copied:hover { color: var(--state-running); }
 .gear { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--text-secondary); }
-.gear:hover, .gear--open { background: var(--surface-selected); }
+.gear:hover { background: var(--surface-hover); }
+.gear--open, .gear--open:hover { background: var(--surface-selected); }
 .search::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }

@@ -6,24 +6,23 @@
 .md li > p { margin: 0 0 8px; }
 .md .task { list-style: none; margin-left: -20px; }
 .md-heading { font-weight: 600; }
-.md-heading--1 { font-size: 20px; line-height: 28px; }
-.md-heading--2 { font-size: 18px; line-height: 24px; }
+.md-heading--1 { font-size: 18px; line-height: 26px; letter-spacing: -0.01em; }
 .md > * + .md-heading { margin-top: 20px; }
-.md a { color: var(--status-running); text-underline-offset: 2px; }
-.md hr { width: 100%; border: 0; border-top: 1px solid var(--border-subtle); }
-.md blockquote { padding-left: 14px; border-left: 3px solid var(--border-subtle); color: var(--text-secondary); }
+.md a { color: var(--state-running); text-underline-offset: 2px; }
+.md hr { width: 100%; border: 0; border-top: 1px solid var(--line-subtle); }
+.md blockquote { padding-left: 14px; border-left: 3px solid var(--line-subtle); color: var(--text-secondary); }
 .md blockquote > :last-child { margin-bottom: 0; }
 .md-code {
   padding: 10px 14px;
-  border: 1px solid var(--border-subtle); border-radius: var(--radius-8);
-  background: var(--surface-subtle);
+  border: 1px solid var(--line-subtle); border-radius: var(--radius-control);
+  background: var(--surface-inset);
   overflow-x: auto;
 }
 .md-table { overflow-x: auto; }
-.md table { border-collapse: collapse; font-size: 14px; line-height: 20px; }
-.md th, .md td { padding: 6px 12px; border: 1px solid var(--border-subtle); vertical-align: top; min-width: 80px; }
-.md th { background: var(--surface-subtle); font-weight: 500; }
-.code { font-family: var(--font-mono); font-size: 14px; color: var(--status-running); }
+.md table { border-collapse: collapse; font-size: 13px; line-height: 18px; }
+.md th, .md td { padding: 6px 12px; border: 1px solid var(--line-subtle); vertical-align: top; min-width: 80px; }
+.md th { background: var(--surface-inset); font-weight: 500; }
+.code { font-family: var(--font-mono); font-size: 13px; }
 
 /* Too long or too deeply nested to draw as Markdown. */
 .md-plain { white-space: pre-wrap; overflow-wrap: anywhere; }

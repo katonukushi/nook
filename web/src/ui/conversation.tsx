@@ -47,10 +47,10 @@ function StepRow(props: { readonly verb: string; readonly target: string; readon
   const { verb, target, blocked, open, onToggle, children } = props;
   const content = (
     <>
-      <span class="step__verb type-metadata">{verb}</span>
+      <span class="step__verb type-caption">{verb}</span>
       <span class="step__target type-code">{target}</span>
-      {blocked !== null && <span class="step__blocked type-metadata">stopped</span>}
-      {children !== undefined && <span class="step__extra type-metadata">{children}</span>}
+      {blocked !== null && <span class="step__blocked type-caption">stopped</span>}
+      {children !== undefined && <span class="step__extra type-caption">{children}</span>}
     </>
   );
   return onToggle === undefined
@@ -61,7 +61,7 @@ function StepRow(props: { readonly verb: string; readonly target: string; readon
 function Step({ step }: { readonly step: ActivityStep }): JSX.Element {
   const [open, setOpen] = useState(false);
   const toggle = (): void => { setOpen(!open); };
-  const reason = step.blocked === null ? null : <p class="step__reason type-metadata">{step.blocked}</p>;
+  const reason = step.blocked === null ? null : <p class="step__reason type-caption">{step.blocked}</p>;
   switch (step.kind) {
     case "read": return <li><StepRow verb="Read" target={step.path} blocked={step.blocked} />{reason}</li>;
     case "tool": return <li><StepRow verb="Used" target={step.detail === "" ? step.name : `${step.name}: ${step.detail}`} blocked={step.blocked} />{reason}</li>;
@@ -109,7 +109,7 @@ export function BackgroundActivity({ steps }: { readonly steps: readonly Activit
   const [open, setOpen] = useState(false);
   return (
     <div class="activity">
-      <button type="button" class="activity__summary type-ui-emphasis" aria-expanded={open} onClick={() => { setOpen(!open); }}>
+      <button type="button" class="activity__summary type-interface-strong" aria-expanded={open} onClick={() => { setOpen(!open); }}>
         {open ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
         {summarize(steps)}
       </button>
@@ -120,14 +120,14 @@ export function BackgroundActivity({ steps }: { readonly steps: readonly Activit
 
 function MessageView({ message, live }: { readonly message: Message; readonly live: boolean }): JSX.Element {
   switch (message.kind) {
-    case "user": return <div class="msg-user type-chat-body">{message.text}</div>;
-    case "assistant": return <div class={`md type-chat-body${live ? " md--live" : ""}`}><RichText text={message.text} /></div>;
+    case "user": return <div class="msg-user type-reading">{message.text}</div>;
+    case "assistant": return <div class={`md type-reading${live ? " md--live" : ""}`}><RichText text={message.text} /></div>;
     case "error":
       return (
         <div class="msg-error" role="note">
-          <strong class="type-ui-emphasis">{message.title}</strong>
-          {message.detail !== "" && <span class="msg-error__detail type-ui-body">{message.detail}</span>}
-          <span class="type-ui-body">Resume the session in your terminal to try again.</span>
+          <strong class="type-interface-strong">{message.title}</strong>
+          {message.detail !== "" && <span class="msg-error__detail type-interface">{message.detail}</span>}
+          <span class="type-interface">Resume the session in your terminal to try again.</span>
         </div>
       );
     case "activity": return <BackgroundActivity steps={message.steps} />;
@@ -173,7 +173,7 @@ export function Conversation({ session }: { readonly session: SessionDetail }): 
         {first > 0 && (
           <button
             type="button"
-            class="earlier type-ui-emphasis"
+            class="earlier type-interface-strong"
             onClick={() => {
               const el = scroller.current;
               if (el !== null) keep.current = el.scrollHeight - el.scrollTop;

@@ -15,13 +15,13 @@ function FileRow(props: { readonly file: InstructionFile; readonly number: numbe
   const note = file.scope === "memory" ? null : file.note;
   return (
     <button type="button" class={`file file--${file.status}${open ? " file--open" : ""}`} aria-current={open ? "true" : undefined} title={file.path} onClick={onOpen}>
-      <span class="file__number type-metadata">{number}</span>
+      <span class="file__number type-caption">{number}</span>
       <span class="file__text">
         <span class="file__path type-code">{isMemory(file) ? fileName(file.path) : file.path}</span>
-        {note !== null && <span class="file__note type-metadata">{note}</span>}
+        {note !== null && <span class="file__note type-caption">{note}</span>}
       </span>
-      {file.memoryType !== null && <span class="file__type type-metadata">{file.memoryType}</span>}
-      <span class="file__side type-metadata">
+      {file.memoryType !== null && <span class="file__type type-caption">{file.memoryType}</span>}
+      <span class="file__side type-caption">
         {file.status === "missing" ? "none"
           : file.status === "skipped" ? "not read"
           : file.scope === "memory" ? (file.changedAt === null ? "" : relativeTime(file.changedAt, now))
@@ -34,7 +34,7 @@ function FileRow(props: { readonly file: InstructionFile; readonly number: numbe
 function Fix({ label, text }: { readonly label: string; readonly text: string }): JSX.Element {
   return (
     <div class="not-read__fix">
-      <span class="not-read__what"><span class="type-metadata">{label}</span><code class="type-code">{text}</code></span>
+      <span class="not-read__what"><span class="type-caption">{label}</span><code class="type-code">{text}</code></span>
       <CopyButton text={text} />
     </div>
   );
@@ -47,8 +47,8 @@ function NotRead({ file, context, workspace }: { readonly file: InstructionFile;
   const byDefault = context.projectInstructions === "claude-md-or-agents-md";
   return (
     <div class="not-read">
-      <strong class="type-ui-emphasis">Claude doesn't read this file in {workspace}</strong>
-      <p class="type-ui-body">
+      <strong class="type-interface-strong">Claude doesn't read this file in {workspace}</strong>
+      <p class="type-interface">
         {byDefault
           ? "With the default setting, Claude Code reads AGENTS.md only when there is no CLAUDE.md or CLAUDE.local.md in this folder or above it. What is written below is not in Claude's context. Either change is yours to make:"
           : `${file.note}. What is written below is not in Claude's context.`}
@@ -78,7 +78,7 @@ export function splitComments(content: string): readonly (readonly { readonly te
 
 function OpenFile({ file, context, workspace, now, onSession }: { readonly file: InstructionFile } & ContextProps): JSX.Element {
   if (file.status === "missing") {
-    return <div class="open-file"><code class="type-code">{file.path}</code><p class="quiet type-ui-body">This file does not exist. Your organisation could use it to give every project the same instructions.</p></div>;
+    return <div class="open-file"><code class="type-code">{file.path}</code><p class="quiet type-interface">This file does not exist. Your organisation could use it to give every project the same instructions.</p></div>;
   }
   const lines = splitComments(file.content);
   const more = file.lines - lines.length;
@@ -86,7 +86,7 @@ function OpenFile({ file, context, workspace, now, onSession }: { readonly file:
     <div class="open-file">
       <div>
         <code class="type-code open-file__path">{file.path}</code>
-        <p class="quiet type-metadata">
+        <p class="quiet type-caption">
           {plural(file.lines, "line")}
           {file.changedAt !== null && ` · last changed ${timeAgo(file.changedAt, now)}`}
           {file.changedBy !== null && <ChangedBy session={file.changedBy} onSession={onSession} />}
@@ -94,18 +94,18 @@ function OpenFile({ file, context, workspace, now, onSession }: { readonly file:
         </p>
       </div>
       {file.status === "skipped" && <NotRead file={file} context={context} workspace={workspace.name} />}
-      {file.content === "" ? <p class="quiet type-ui-body">This file is empty.</p> : (
+      {file.content === "" ? <p class="quiet type-interface">This file is empty.</p> : (
         <div class="source type-code">
           {lines.map((parts, i) => (
             <div key={i} class="source__line">
               <span class="source__number">{i + 1}</span>
               <span class="source__text">{parts.map((part, j) => <span key={j} class={part.hidden ? "source__hidden" : undefined}>{part.text}</span>)}</span>
-              {parts.length > 0 && parts.every((p) => p.hidden) && <span class="source__stripped type-metadata">stripped before Claude sees it</span>}
+              {parts.length > 0 && parts.every((p) => p.hidden) && <span class="source__stripped type-caption">stripped before Claude sees it</span>}
             </div>
           ))}
         </div>
       )}
-      {more > 0 && <p class="quiet type-metadata">… {plural(more, "more line")}</p>}
+      {more > 0 && <p class="quiet type-caption">… {plural(more, "more line")}</p>}
     </div>
   );
 }
@@ -116,11 +116,11 @@ function ChangedBy({ session, onSession }: { readonly session: { readonly id: Se
 
 /** Says whether the list was right in the newest session, from what Claude Code recorded. */
 function Check({ check, now, onSession }: { readonly check: InstructionsCheck | null; readonly now: number; readonly onSession: (id: SessionId) => void }): JSX.Element {
-  if (check === null) return <p class="check type-metadata">Not checked yet: no session started in this folder has recorded what it loaded.</p>;
+  if (check === null) return <p class="check type-caption">Not checked yet: no session started in this folder has recorded what it loaded.</p>;
   const right = check.notLoaded.length === 0 && check.unexpected.length === 0;
   const session = <button type="button" class="link" onClick={() => { onSession(check.session.id); }}>{check.session.title}</button>;
   return (
-    <div class={`check type-metadata${right ? "" : " check--wrong"}`}>
+    <div class={`check type-caption${right ? "" : " check--wrong"}`}>
       <p>{right ? <span class="good">✓ Checked: </span> : "Differs: "}{right ? "the files read at the start are what Claude Code loaded in " : "Claude Code loaded something else in "}{session} ({timeAgo(check.at, now)}).</p>
       {check.notLoaded.length > 0 && <p>Expected, not loaded: {check.notLoaded.join(", ")}</p>}
       {check.unexpected.length > 0 && <p>Loaded, not expected: {check.unexpected.join(", ")}</p>}
@@ -148,15 +148,15 @@ export function Instructions(props: ContextProps): JSX.Element {
   return (
     <div class="instructions">
       <div class="files">
-        <h2 class="files__head type-compact-label">AT EVERY SESSION START</h2>
+        <h2 class="files__head type-interface-strong">AT EVERY SESSION START</h2>
         {start.map((f) => row(f, true))}
-        {later.length > 0 && <h2 class="files__head type-compact-label">WHEN CLAUDE WORKS IN A SUBFOLDER<span class="files__hint type-metadata">Loaded once Claude reads or edits a file there.</span></h2>}
+        {later.length > 0 && <h2 class="files__head type-interface-strong">WHEN CLAUDE WORKS IN A SUBFOLDER<span class="files__hint type-caption">Loaded once Claude reads or edits a file there.</span></h2>}
         {later.map((f) => row(f, false))}
-        {memories.length > 0 && <h2 class="files__head type-compact-label">MEMORIES CLAUDE OPENS WHEN IT NEEDS THEM</h2>}
+        {memories.length > 0 && <h2 class="files__head type-interface-strong">MEMORIES CLAUDE OPENS WHEN IT NEEDS THEM</h2>}
         {memories.map((f) => row(f, false))}
         <div class="files__foot">
           <Check check={context.check} now={now} onSession={onSession} />
-          <p class="type-metadata">Project instructions: <code>{context.projectInstructions}</code>{context.projectInstructions === "claude-md-or-agents-md" && " (Claude Code's default)"}. Change it with /config.</p>
+          <p class="type-caption">Project instructions: <code>{context.projectInstructions}</code>{context.projectInstructions === "claude-md-or-agents-md" && " (Claude Code's default)"}. Change it with /config.</p>
         </div>
       </div>
       {open !== undefined && <OpenFile key={open.path} file={open} {...props} />}

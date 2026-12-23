@@ -27,7 +27,7 @@ export function useCopy(text: string): readonly [CopyState, () => void] {
 export function CopyButton({ text, label = "Copy" }: { readonly text: string; readonly label?: string }): JSX.Element {
   const [state, copy] = useCopy(text);
   return (
-    <button type="button" class={`copy type-compact-label${state === "copied" ? " copy--done" : ""}`} onClick={copy}>
+    <button type="button" class={`copy type-interface-strong${state === "copied" ? " copy--done" : ""}`} onClick={copy}>
       {state === "copied" ? <><CheckIcon size={14} /> Copied</> : state === "failed" ? "Not copied" : label}
     </button>
   );
