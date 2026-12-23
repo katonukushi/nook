@@ -18,9 +18,9 @@ function draw(sessions: readonly SessionSummary[], hints: number | null = null):
   void act(() => {
     render(
       <Sidebar
-        workspace={{ name: "traveling", path: "~/workspaces/traveling" }} sessions={sessions} openId={null} now={NOW} hints={hints}
+        shown={false} workspace={{ name: "traveling", path: "~/workspaces/traveling" }} sessions={sessions} openId={null} now={NOW} hints={hints}
         contextOpen={false} settingsOpen={false} preferences={{ showHeadless: false, showSubfolders: true, resumeFlags: "" }}
-        onOpen={none} onPreference={none} onSearch={none} onContext={none} onSettings={none}
+        onOpen={none} onPreference={none} onWalk={none} onSearch={none} onContext={none} onSettings={none}
       />, root);
   });
   return root;

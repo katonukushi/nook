@@ -4,7 +4,7 @@ import { act } from "preact/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseMessageId, type SessionDetail } from "@nook/contract";
 import { createMockApi, SCENARIOS, type ScenarioId } from "../api/mock";
-import { changedFiles, factsLine, whenEnded } from "../core/sessionFacts";
+import { changedFiles, factsOf, whenEnded } from "../core/sessionFacts";
 import { SessionView } from "./sessionView";
 
 const root = document.createElement("div");
@@ -24,7 +24,7 @@ afterEach(() => { void act(() => { render(null, root); }); document.body.replace
 
 describe("the line of facts", () => {
   it("says what matters in each state", async () => {
-    const line = async (id: ScenarioId): Promise<string> => factsLine(await sample(id), Date.now());
+    const line = async (id: ScenarioId): Promise<string> => factsOf(await sample(id), Date.now()).join(" · ");
     expect(await line("running")).toMatch(/^Running since .*\d\d:\d\d · 2 prompts · 1 file changed$/);
     expect(await line("waiting")).toBe("Waits for you for 4 min · 1 prompt");
     expect(await line("ended")).toMatch(/^Ended .+ at \d\d:\d\d · 38 min · 1 prompt$/);

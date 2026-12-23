@@ -1,12 +1,29 @@
 /** Figma: Toolbar. Always there, never scrolls. Left: where you are. Right: what else you can open about it. */
-import type { ComponentChildren, JSX } from "preact";
+import { createContext, type ComponentChildren, type JSX } from "preact";
+import { useContext } from "preact/hooks";
+import { SidebarIcon } from "./icons";
 import "./toolbar.css";
 
-export function Toolbar({ title, note, tabs, children }: { readonly title: string; readonly note?: string; readonly tabs?: JSX.Element; readonly children?: ComponentChildren }): JSX.Element {
+/** Opens the sidebar in a narrow window. The app provides it, so that every page has the button. */
+export const OpenSidebar = createContext<(() => void) | null>(null);
+
+export interface ToolbarProps {
+  /** Without one only the button for the sidebar shows: while a page loads, or when there is none. */
+  readonly title?: string;
+  /** In a narrow window only the first one shows. */
+  readonly facts?: readonly string[];
+  readonly tabs?: JSX.Element;
+  readonly children?: ComponentChildren;
+}
+
+export function Toolbar({ title, facts = [], tabs, children }: ToolbarProps): JSX.Element {
+  const openSidebar = useContext(OpenSidebar);
+  const [first, ...more] = facts;
   return (
     <header class="toolbar">
-      <h1 class={`toolbar__title type-title${tabs === undefined ? "" : " toolbar__title--page"}`} title={title}>{title}</h1>
-      {note !== undefined && <span class="toolbar__note type-interface" title={note}>{note}</span>}
+      {openSidebar !== null && <button type="button" class="icon-button toolbar__sidebar" aria-label="Show the sidebar" title="Show the sidebar" onClick={openSidebar}><SidebarIcon /></button>}
+      {title !== undefined && <h1 class={`toolbar__title type-title${tabs === undefined ? "" : " toolbar__title--page"}`} title={title}>{title}</h1>}
+      {first !== undefined && <span class="toolbar__note type-interface" title={facts.join(" · ")}>{first}{more.length > 0 && <span class="toolbar__more"> · {more.join(" · ")}</span>}</span>}
       {tabs}
       {children !== undefined && <div class="toolbar__end">{children}</div>}
     </header>

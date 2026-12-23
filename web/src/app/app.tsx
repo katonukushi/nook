@@ -16,6 +16,7 @@ import { useTabTitle } from "../core/waiting";
 import { SessionView } from "../ui/sessionView";
 import { Settings } from "../ui/settings";
 import { Sidebar } from "../ui/sidebar";
+import { OpenSidebar, Toolbar } from "../ui/toolbar";
 import { Palette, type Command } from "../ui/palette";
 import { ContextIcon, DetailsIcon, SettingsIcon, TerminalIcon } from "../ui/icons";
 import { commandOf } from "../core/sessionFacts";
@@ -54,7 +55,10 @@ function useView(): readonly [View | null, (view: View) => void] {
 export function App({ api, mock }: AppProps): JSX.Element {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [sessions, setSessions] = useState<readonly SessionSummary[] | null>(null);
-  const [chosen, open] = useView();
+  const [chosen, go] = useView();
+  /** Something was chosen while the sidebar or the palette lay over the page. */
+  const picked = useRef(false);
+  const open = (next: View): void => { picked.current = true; go(next); };
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [settings, setSettings] = useState<NookSettings | null>(null);
   const [preferences, setPreference] = usePreferences();
@@ -64,7 +68,10 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [viewError, setViewError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
   const [detailsOpen, setDetailsOpen] = useState(false);
+  /** Only matters in a narrow window, where the sidebar lies over the page. */
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const showSidebar = useCallback(() => { setSidebarOpen(true); }, []);
   const now = useNow();
   useTabTitle(workspace?.name ?? null, sessions);
 
@@ -131,11 +138,36 @@ export function App({ api, mock }: AppProps): JSX.Element {
     const key = (e: KeyboardEvent): void => {
       if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       e.preventDefault();
+      setSidebarOpen(false);
       setPaletteOpen((open) => !open);
     };
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("keydown", key); };
   }, []);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const key = (e: KeyboardEvent): void => { if (e.key === "Escape" && document.querySelector("dialog[open]") === null) { e.preventDefault(); setSidebarOpen(false); } };
+    const wide = window.matchMedia("(min-width: 960px)");
+    const widened = (): void => { setSidebarOpen(false); };
+    // Before the details panel sees the key.
+    document.addEventListener("keydown", key, { capture: true });
+    wide.addEventListener("change", widened);
+    return () => { document.removeEventListener("keydown", key, { capture: true }); wide.removeEventListener("change", widened); };
+  }, [sidebarOpen]);
+
+  // What had the focus is hidden again, or about to be: `activeElement` may still name it. Closed without a choice,
+  // the button that opened the sidebar gets the focus. After a choice nothing does, so Enter copies the command in the dock.
+  const covered = sidebarOpen || paletteOpen;
+  const wasCovered = useRef(false);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (covered && !wasCovered.current) picked.current = false;
+    if (!covered && wasCovered.current && active instanceof HTMLElement && (active === document.body || active.getClientRects().length === 0)) {
+      if (picked.current) active.blur(); else document.querySelector<HTMLElement>(".toolbar__sidebar")?.focus();
+    }
+    wasCovered.current = covered;
+  }, [covered]);
 
   // A backup copy can fail or recover without any session changing.
   useEffect(() => { if (settingsOpen) refresher.current?.run(); }, [now, settingsOpen]);
@@ -169,9 +201,17 @@ export function App({ api, mock }: AppProps): JSX.Element {
 
   const main = (): JSX.Element => {
     if (view === null) {
-      return <div class="conversation conversation--empty"><p class="type-interface">No sessions yet. Run <code class="type-code">claude</code> in this folder and its sessions appear here.</p></div>;
+      return (
+        <>
+          <Toolbar />
+          <div class="empty-state">
+            <p class="type-title">No sessions yet</p>
+            <p class="empty-state__text type-interface">Run <code class="type-code">claude</code> in this folder. Its sessions appear here by themselves.</p>
+          </div>
+        </>
+      );
     }
-    const waiting = viewError === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not load this: {viewError}</p>;
+    const waiting = <><Toolbar />{viewError === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not load this: {viewError}</p>}</>;
     if (view.kind === "context") {
       return context === null ? waiting : (
         <ContextView
@@ -193,17 +233,22 @@ export function App({ api, mock }: AppProps): JSX.Element {
     );
   };
 
+  /** Whatever you choose in the sidebar is what you want to see next. */
+  const fromSidebar = (act: () => void) => (): void => { setSidebarOpen(false); act(); };
   return (
     <div class="app">
       <Sidebar
+        shown={sidebarOpen}
         workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} settingsOpen={settingsOpen} now={now} hints={context === null ? null : context.hints.length}
         preferences={preferences} onPreference={setPreference}
-        onSearch={() => { setPaletteOpen(true); }}
-        onSettings={() => { open({ kind: "settings" }); }}
-        onOpen={(id) => { open({ kind: "session", id }); }}
-        onContext={() => { open({ kind: "context", tab: "instructions" }); }}
+        onSearch={fromSidebar(() => { setPaletteOpen(true); })}
+        onSettings={fromSidebar(() => { open({ kind: "settings" }); })}
+        onOpen={(id) => { fromSidebar(() => { open({ kind: "session", id }); })(); }}
+        onWalk={(id) => { go({ kind: "session", id }); }}
+        onContext={fromSidebar(() => { open({ kind: "context", tab: "instructions" }); })}
       />
-      <main class="main">{main()}</main>
+      {sidebarOpen && <div class="scrim" onClick={() => { setSidebarOpen(false); }} />}
+      <OpenSidebar.Provider value={showSidebar}><main class="main" inert={sidebarOpen}>{main()}</main></OpenSidebar.Provider>
       {paletteOpen && (
         <Palette
           api={api} sessions={sessions} commands={commands} preferences={preferences} now={now}

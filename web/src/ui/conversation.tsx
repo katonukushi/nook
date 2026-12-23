@@ -4,7 +4,7 @@
  */
 import { Fragment, type ComponentChildren, type JSX } from "preact";
 import { memo } from "preact/compat";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ActivityStep, Message, MessageId, SessionDetail } from "@nook/contract";
 import { useNewSince } from "../core/lastSeen";
 import { plural } from "../core/numbers";
@@ -126,25 +126,34 @@ function Activity({ steps }: { readonly steps: readonly ActivityStep[] }): JSX.E
   );
 }
 
+/**
+ * Shows "Show all" only where a prompt is cut. Not a state: the button has to be there (or not) before the
+ * conversation scrolls to its end. Reads everything before it writes, or hundreds of prompts would each need a layout.
+ */
+function measurePrompts(prompts: Iterable<Element>): void {
+  const found = [...prompts].map((prompt) => {
+    const text = prompt.querySelector(".prompt__text");
+    const needed = prompt.classList.contains("prompt--all") || (text !== null && text.scrollHeight > text.clientHeight + 1);
+    return { more: prompt.querySelector<HTMLElement>(".prompt__more"), needed };
+  });
+  for (const { more, needed } of found) if (more !== null) more.hidden = !needed;
+}
+
 /** Longer prompts are cut to six lines, so the heading that stays on top never fills the window. */
 function PromptView({ prompt, now }: { readonly prompt: Prompt; readonly now: number }): JSX.Element {
   const [all, setAll] = useState(false);
-  const text = useRef<HTMLHeadingElement>(null);
-  const more = useRef<HTMLButtonElement>(null);
-  // Not a state: the button has to be there (or not) before the conversation scrolls to its end.
+  const box = useRef<HTMLDivElement>(null);
+  /** At first the conversation measures all prompts together. */
+  const shown = useRef(false);
   useLayoutEffect(() => {
-    const measure = (): void => {
-      if (text.current !== null && more.current !== null) more.current.hidden = !all && text.current.scrollHeight <= text.current.clientHeight + 1;
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => { window.removeEventListener("resize", measure); };
-  }, [prompt.text, all]);
+    if (shown.current && box.current !== null) measurePrompts([box.current]);
+    shown.current = true;
+  }, [all]);
   return (
-    <div class={`prompt${all ? " prompt--all" : ""}`}>
+    <div ref={box} class={`prompt${all ? " prompt--all" : ""}`}>
       {prompt.at !== null && <time class="prompt__time type-caption" dateTime={prompt.at} title={clock(prompt.at, now)}>{timeOfDay(prompt.at)}</time>}
-      <h2 ref={text} class="prompt__text type-reading-strong">{prompt.text}</h2>
-      <button ref={more} type="button" class="prompt__more type-interface" onClick={() => { setAll(!all); }}>{all ? "Show less" : "Show all"}</button>
+      <h2 class="prompt__text type-reading-strong">{prompt.text}</h2>
+      <button type="button" class="prompt__more type-interface" onClick={() => { setAll(!all); }}>{all ? "Show less" : "Show all"}</button>
     </div>
   );
 }
@@ -173,14 +182,18 @@ function NewSince(): JSX.Element {
   return <p class="new-since type-caption">New since you last looked</p>;
 }
 
-/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top and the dock the bottom. */
+/**
+ * The browser scrolls to what gets the focus, but does not know that the prompt covers the top and the dock the bottom.
+ * Counts with the prompt at the very top: the end of its turn can push it up, but it slides down again when this scrolls.
+ */
 function uncover(scroller: HTMLElement, focused: EventTarget | null): void {
   if (!(focused instanceof HTMLElement) || !focused.matches(":focus-visible")) return;
   const turn = focused.closest(".turn");
   const prompt = turn?.querySelector(".prompt");
-  if (turn === null || prompt?.contains(focused) === true) return;
+  if (turn === null) return;
   const at = focused.getBoundingClientRect();
-  const above = (prompt?.getBoundingClientRect().bottom ?? at.top) - at.top;
+  const above = prompt === null || prompt === undefined || prompt.contains(focused) ? 0
+    : scroller.getBoundingClientRect().top + prompt.getBoundingClientRect().height - at.top;
   const below = at.bottom - (scroller.querySelector(".dock")?.getBoundingClientRect().top ?? at.bottom);
   if (above > 0) scroller.scrollTop -= above + FOCUS_GAP;
   else if (below > 0) scroller.scrollTop += below + FOCUS_GAP;
@@ -229,9 +242,18 @@ export function Conversation({ session, now, jump = null, onCurrent, children }:
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el === null) return;
+    measurePrompts(el.querySelectorAll(".prompt"));
     if (keep.current !== null) { el.scrollTop = el.scrollHeight - keep.current; keep.current = null; }
     else if (atBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages, first]);
+
+  useEffect(() => {
+    const measure = (): void => { measurePrompts(scroller.current?.querySelectorAll(".prompt") ?? []); };
+    // The window, or the details panel next to it.
+    const observer = new ResizeObserver(measure);
+    if (scroller.current !== null) observer.observe(scroller.current);
+    return () => { observer.disconnect(); };
+  }, []);
 
   const prompts = useRef(new Map<MessageId, HTMLElement>());
   const isAtBottom = (el: HTMLElement): boolean => el.scrollHeight - el.scrollTop - el.clientHeight < STICK;

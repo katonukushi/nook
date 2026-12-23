@@ -60,8 +60,8 @@ export function waitingFor(iso: string, now: number): string {
   return label === "now" ? "" : `for ${label}`;
 }
 
-/** The one line of facts next to the title. */
-export function factsLine({ summary, process, facts, messages }: SessionDetail, now: number): string {
+/** The facts next to the title, the most important one first. */
+export function factsOf({ summary, process, facts, messages }: SessionDetail, now: number): readonly string[] {
   const prompts = promptsOf(messages).length;
   const files = changedFiles(messages).length;
   const parts = [prompts > 0 ? plural(prompts, "prompt") : ""];
@@ -74,5 +74,5 @@ export function factsLine({ summary, process, facts, messages }: SessionDetail, 
     parts.unshift(waits ? `Waits for you ${waitingFor(summary.updatedAt, now)}`.trim() : `Running ${process === null ? "" : since(process.startedAt, now)}`.trim());
     parts.push(files > 0 ? `${plural(files, "file")} changed` : "");
   }
-  return parts.filter((part) => part !== "").join(" · ");
+  return parts.filter((part) => part !== "");
 }

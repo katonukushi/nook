@@ -24,12 +24,21 @@ try {
   for (const { id } of SCENARIOS) {
     await page.goto(`${base}?scenario=${id}`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
-    await page.locator(".toolbar, .conversation--empty").first().waitFor();
+    await page.locator(".toolbar__title, .empty-state").first().waitFor();
     await page.screenshot({ path: `${out}/${id}.png` });
     console.log(`${out}/${id}.png`);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.screenshot({ path: `${out}/${id}-dark.png` });
     await page.emulateMedia({ colorScheme: "light" });
+    // Next to a terminal.
+    await page.setViewportSize({ width: 720, height: 900 });
+    await page.screenshot({ path: `${out}/${id}-720.png` });
+    if (id === "running") {
+      await page.locator(".toolbar__sidebar").click();
+      await page.screenshot({ path: `${out}/sidebar-720.png` });
+      await page.keyboard.press("Escape");
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     if (id === "ended") {
       await page.keyboard.press("Meta+i");
       await page.locator(".details").waitFor();

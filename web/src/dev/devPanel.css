@@ -7,3 +7,7 @@
   background: var(--surface-window); color: var(--text-secondary);
 }
 .dev select { flex: 1; min-width: 0; font: inherit; border: 0; background: none; }
+@media (max-width: 959px) {
+  .dev { display: none; }
+  .sidebar--shown ~ .dev { display: flex; }
+}

@@ -1,6 +1,6 @@
 /** Figma: Context, Instructions. The Markdown files Claude reads here, in load order, and the open file. */
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { InstructionFile, InstructionsCheck, SessionId, WorkspaceContext } from "@nook/contract";
 import { plural } from "../core/numbers";
 import { relativeTime, timeAgo } from "../core/time";
@@ -77,7 +77,7 @@ function OpenFile({ file, context, now, onSession }: { readonly file: Instructio
   const lines = splitComments(file.content);
   const more = file.lines - lines.length;
   return (
-    <div class="open-file">
+    <>
       <div>
         <h2 class="open-file__path type-title">{isMemory(file) ? fileName(file.path) : file.path}</h2>
         <p class="open-file__note type-interface">
@@ -100,7 +100,7 @@ function OpenFile({ file, context, now, onSession }: { readonly file: Instructio
         </div>
       )}
       {more > 0 && <p class="open-file__note type-caption">… {plural(more, "more line")}</p>}
-    </div>
+    </>
   );
 }
 
@@ -126,6 +126,11 @@ function Check({ check, now, onSession }: { readonly check: InstructionsCheck | 
 export function Instructions(props: ContextProps): JSX.Element {
   const { context, now, onSession } = props;
   const [path, setPath] = useState<string | null>(null);
+  /** Counts the choices, so the same file can be gone to twice. */
+  const [picked, setPicked] = useState(0);
+  const pane = useRef<HTMLDivElement>(null);
+  // In a wide window the file is next to the list, and this moves nothing.
+  useEffect(() => { if (picked > 0) pane.current?.scrollIntoView({ block: "start" }); }, [picked]);
   const has = (...statuses: readonly InstructionFile["status"][]): readonly InstructionFile[] => context.files.filter((f) => f.scope !== "memory" && statuses.includes(f.status));
   const start = has("start"), skipped = has("skipped");
   const groups = [
@@ -147,7 +152,7 @@ export function Instructions(props: ContextProps): JSX.Element {
           <section key={title}>
             <h2 class="files__label type-caption">{title}</h2>
             {files.map((file, i) => (
-              <FileRow key={`${file.scope} ${file.path}`} file={file} number={files === start ? i + 1 : null} open={file === open} now={now} onOpen={() => { setPath(file.path); }} />
+              <FileRow key={`${file.scope} ${file.path}`} file={file} number={files === start ? i + 1 : null} open={file === open} now={now} onOpen={() => { setPath(file.path); setPicked(picked + 1); }} />
             ))}
           </section>
         ))}
@@ -157,7 +162,7 @@ export function Instructions(props: ContextProps): JSX.Element {
           <p>Project instructions: {context.projectInstructions}{context.projectInstructions === "claude-md-or-agents-md" && " (Claude Code's default)"}. Change it with /config.</p>
         </div>
       </div>
-      {open !== undefined && <OpenFile key={open.path} file={open} {...props} />}
+      {open !== undefined && <div class="open-file" ref={pane}><OpenFile key={open.path} file={open} {...props} /></div>}
     </div>
   );
 }

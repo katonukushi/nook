@@ -2,7 +2,8 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { MessageId, SessionDetail, Workspace } from "@nook/contract";
-import { factsLine } from "../core/sessionFacts";
+import { pageIsCovered } from "../core/covered";
+import { factsOf } from "../core/sessionFacts";
 import { Conversation, type Jump } from "./conversation";
 import { Details } from "./details";
 import { Dock } from "./dock";
@@ -25,7 +26,7 @@ export function SessionView({ session, workspace, now, resumeFlags, detailsOpen,
 
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
-      if (e.defaultPrevented || document.querySelector("dialog[open]") !== null) return;
+      if (e.defaultPrevented || pageIsCovered()) return;
       if (e.key.toLowerCase() === "i" && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); onDetails(!detailsOpen); }
       // Esc in a field belongs to the field.
       if (e.key === "Escape" && detailsOpen && !(e.target instanceof HTMLInputElement)) onDetails(false);
@@ -37,7 +38,7 @@ export function SessionView({ session, workspace, now, resumeFlags, detailsOpen,
   return (
     <div class="session">
       <div class="session__page">
-        <Toolbar title={title} note={factsLine(session, now)}>
+        <Toolbar title={title} facts={factsOf(session, now)}>
           <IconButton label="Session details" keys="⌘I" open={detailsOpen} onClick={() => { onDetails(!detailsOpen); }}><DetailsIcon /></IconButton>
         </Toolbar>
         <Conversation session={session} now={now} jump={jump} onCurrent={setCurrent}>

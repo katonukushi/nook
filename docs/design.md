@@ -1,6 +1,6 @@
 # Design
 
-> **The target is [nook 1.0](design-1.0.md)**, the finished and frozen design. This page describes v2, which the code still shows until the move to 1.0 is done.
+> **The target is [nook 1.0](design-1.0.md)**, the finished and frozen design. The code shows it. This page lists its elements and states, and how the design got there.
 
 nook's interface is designed in Figma. The interface is also the spec: each element is a
 feature, and its states are the behaviour the code has to implement.
@@ -9,7 +9,7 @@ feature, and its states are the behaviour the code has to implement.
 |---|---|
 | Figma file | [nook wireframes](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes) |
 | Clickable prototype | [Open prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57) |
-| Front end (code) | [`web/`](../web/), layout from **v2 spec (frozen)**, moving to nook 1.0 (#64). Tokens of 1.0 in `web/src/styles/tokens.css` |
+| Front end (code) | [`web/`](../web/), nook 1.0 (#64). Tokens in `web/src/styles/tokens.css` |
 | Words | [`glossary.md`](glossary.md): every state and action below uses its terms |
 
 ## Versions in the Figma file
@@ -18,7 +18,7 @@ feature, and its states are the behaviour the code has to implement.
 |---|---|
 | v1 spec (frozen) | nook as a chat client: composer, queue, model picker (tag `design-v1`) |
 | v1.1 code sync | Figma brought up to the code on main: approval card, empty and loading states, notes on #33 |
-| **v2 spec (frozen)** | nook as a read-only viewer ([#39](https://github.com/katonukushi/nook/issues/39)): the current spec |
+| **v2 spec (frozen)** | nook as a read-only viewer ([#39](https://github.com/katonukushi/nook/issues/39)): the spec before 1.0 |
 
 ## Pages in the Figma file
 
@@ -30,7 +30,7 @@ feature, and its states are the behaviour the code has to implement.
 | [HTA](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=7-165) | Hierarchical task analyses of the core behaviour |
 | [Prototype](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-56) | Four clickable screens built from the elements |
 
-## Elements and their states (v2)
+## Elements and their states
 
 | Element | States | Meaning | Issue |
 |---|---|---|---|
@@ -46,6 +46,7 @@ feature, and its states are the behaviour the code has to implement.
 | Copy button (1.0) | Default · Copied | Primary in the dock, Secondary elsewhere. Copied returns to Default after 1.5 s. | #7 |
 | Sidebar top (1.0) | Workspace · Search · Context | The workspace with its letter mark and path (a click copies it); Search opens the palette; Context with the number of hints. No New chat: sessions start in the terminal. | #4, #7 |
 | Palette (1.0) | Empty · Results · Copied · Nothing found · Search failed | ⌘K or Search. Sessions by title and folder, then words inside conversations (#11), places, commands to copy. ↑ ↓ and Enter, Esc closes. A new feature adds a row in `app.tsx`. | #64 |
+| Narrow window (1.0) | Under 960 px | The sidebar opens over the page with a button in the toolbar; Esc, a click outside or a choice closes it. The toolbar keeps the first fact, tables the first and last column, Context shows the open file under the list. | #64 |
 | Settings (1.0) | Default · Hover · Selected | A row pinned to the bottom of the sidebar. | #48, #51 |
 | Empty and loading | No sessions yet · No match · Loading · Back end unreachable | "No sessions yet. Run claude in this folder and its sessions appear here." / "No sessions match." / "Loading…" / the server error in terracotta. | #7 |
 

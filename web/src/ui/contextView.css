@@ -14,3 +14,7 @@
 .wanted { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .wanted:hover { text-decoration: underline; text-underline-offset: 2px; }
 .wanted[aria-pressed="true"] { font-weight: 600; }
+
+@media (max-width: 959px) {
+  .parts li { grid-template-columns: 184px minmax(0, 1fr) 56px; }
+}
