@@ -121,8 +121,8 @@ export const SCENARIOS = [
   { id: "many", label: "Many sessions", view: session(ids.packing) },
   { id: "empty", label: "No sessions yet", view: null },
   { id: "instructions", label: "Context: instructions", view: { kind: "context", tab: "instructions" } },
-  { id: "tools", label: "Context: skills & tools", view: { kind: "context", tab: "tools" } },
-  { id: "permissions", label: "Context: permissions & sandbox", view: { kind: "context", tab: "permissions" } },
+  { id: "tools", label: "Context: skills and tools", view: { kind: "context", tab: "tools" } },
+  { id: "permissions", label: "Context: permissions", view: { kind: "context", tab: "permissions" } },
   { id: "settings", label: "Settings", view: { kind: "settings" } },
 ] as const satisfies readonly { id: string; label: string; view: View | null }[];
 

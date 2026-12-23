@@ -130,7 +130,10 @@ describe("describeContext (#53)", () => {
     expect(row("idle")).toMatchObject({ kind: "skill", offeredIn: 3, uses: 0, lastUsedAt: null });
     expect(row("claude_ai_Figma")).toMatchObject({ kind: "server", tools: 1, uses: 0, source: "claude.ai connector" });
     expect(row("db")).toMatchObject({ kind: "server", tools: 1, uses: 2, usedIn: 2 });
-    expect(report.hints.join("\n")).toMatch(/1 MCP server is in context but never used here .*claude_ai_Figma[\s\S]*1 of 2 skills/);
+    expect(report.hints.map(({ about, title }) => `${about}: ${title}`)).toEqual([
+      "tools: claude_ai_Figma is in every session here, but never used", "tools: 1 of 2 skills were never used here",
+    ]);
+    expect(report.hints[0]?.text).toMatch(/^1 tool, about \d+ tokens at every start\. /);
     expect(report.files.find((f) => f.path === "CLAUDE.md")).toMatchObject({ loadedIn: 3, changedBy: { title: "Session 1" } });
     expect(report.check).toMatchObject({ session: { title: "Session 3" }, notLoaded: [], unexpected: [], changedSince: [] });
   });

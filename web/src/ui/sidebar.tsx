@@ -48,7 +48,7 @@ function SessionRow(props: {
       type="button"
       class={`row row--${marker}${open ? " row--open" : ""}`}
       aria-current={open ? "page" : undefined}
-      title={session.title}
+      title={session.folder === null ? session.title : `${session.title}\nin ${session.folder}/`}
       onClick={() => { onOpen(session.id); }}
     >
       <span class="row__dot"><StateDot marker={marker} /></span>

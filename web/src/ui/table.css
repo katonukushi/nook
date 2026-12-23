@@ -1,0 +1,11 @@
+.table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.table th, .table td { padding: 0 var(--space-12); border-bottom: 1px solid var(--line-subtle); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table th:first-child, .table td:first-child { padding-left: 0; }
+.table th { height: 32px; font-weight: 400; color: var(--text-tertiary); }
+.table td { height: 41px; color: var(--text-secondary); }
+.table .col-name { width: 32.5%; color: var(--text-primary); }
+.table th.col-name { color: var(--text-tertiary); }
+.table .col-number { width: 13%; text-align: right; font-variant-numeric: tabular-nums; }
+.table .col-last { width: 19%; }
+.table__more { padding: var(--space-12) 0 0; color: var(--text-secondary); }
+.table__more:hover { color: var(--text-primary); }

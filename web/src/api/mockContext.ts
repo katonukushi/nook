@@ -72,9 +72,9 @@ export function sampleContext(now: number, ids: { readonly hotel: SessionId; rea
       friction("you", "Edit plans/lisbon.md", 1, "plans/lisbon.md", null),
     ],
     hints: [
-      "AGENTS.md in this folder is not read: see Instructions.",
-      "1 MCP server is in context but never used here (about 930 tokens): github. Turn off what you don't need here with /mcp.",
-      "14 interruptions could be avoided with a setting: see Permissions & sandbox.",
+      { about: "instructions", title: "Claude does not read AGENTS.md here", text: "Open the file under Instructions to see how to change that." },
+      { about: "tools", title: "github is in every session here, but never used", text: "22 tools, about 930 tokens at every start. Turn it off for this folder with /mcp in a claude session." },
+      { about: "permissions", title: "14 interruptions could be avoided", text: "Permissions shows the setting for each of them." },
     ],
   };
 }

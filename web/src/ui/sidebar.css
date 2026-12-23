@@ -43,6 +43,7 @@
 .headless:hover { color: var(--text-primary); }
 
 .row { display: flex; align-items: flex-start; gap: var(--space-8); width: 100%; padding: 7px var(--space-8); border-radius: var(--radius-control); text-align: left; }
+.row:focus-visible { outline-offset: -2px; } /* The list cuts off what is outside. */
 .row:hover { background: var(--surface-hover); }
 .row--open, .row--open:hover { background: var(--surface-selected); }
 .row__dot { flex: none; width: 16px; padding: 5px var(--space-4); }

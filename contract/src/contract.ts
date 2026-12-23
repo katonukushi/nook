@@ -63,7 +63,7 @@ export interface SessionSummary {
   readonly headless: boolean;
   /** What its process does while it runs, or null. */
   readonly status: ProcessStatus | null;
-  /** The step Claude is at in a few words ("Editing plans/lisbon.md"), or null: not busy, or between two steps. */
+  /** The step Claude is at in a few words ("Editing plans/lisbon.md"), or null: not busy, or nothing since your last prompt. The last step stays until Claude writes something. */
   readonly doing: string | null;
 }
 
@@ -242,6 +242,15 @@ export interface FrictionGroup {
   readonly fix: string | null;
 }
 
+/** Something worth changing. `about`: the part of Context it belongs to. */
+export const HINT_TOPICS = ["instructions", "tools", "permissions"] as const;
+export interface Hint {
+  readonly about: (typeof HINT_TOPICS)[number];
+  readonly title: string;
+  /** What it costs and what to do about it. */
+  readonly text: string;
+}
+
 export interface WorkspaceContext {
   /** How many transcripts the numbers come from, and since when. */
   readonly sessions: number;
@@ -254,7 +263,7 @@ export interface WorkspaceContext {
   readonly atStart: readonly ContextPart[];
   readonly capabilities: readonly Capability[];
   readonly friction: readonly FrictionGroup[];
-  readonly hints: readonly string[];
+  readonly hints: readonly Hint[];
 }
 
 // ---------- Search ----------

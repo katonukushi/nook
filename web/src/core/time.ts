@@ -17,6 +17,13 @@ export function timeAgo(iso: string, now: number): string {
   return label === "now" ? "just now" : `${label} ago`;
 }
 
+/** By the calendar: "Today", "Yesterday", "3 d ago". */
+export function dayAgo(iso: string, now: number): string {
+  const midnight = (at: number): number => new Date(at).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(Date.parse(iso))) / DAY);
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : `${String(days)} d ago`;
+}
+
 /** "14:02" */
 export function timeOfDay(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

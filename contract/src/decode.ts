@@ -4,8 +4,8 @@
  * rest of the app can trust the contract types without casts.
  */
 import {
-  CAPABILITY_KINDS, COPY_STATES, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
-  type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type InstructionFile,
+  CAPABILITY_KINDS, COPY_STATES, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, HINT_TOPICS, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
+  type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type Hint, type InstructionFile,
   type InstructionsCheck, type Kept, type Message, type MessageId, type NookSettings, type SearchHit, type ServerEvent, type SessionDetail, type SessionFacts,
   type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type Workspace, type WorkspaceContext,
 } from "./contract.ts";
@@ -255,6 +255,11 @@ function decodeFriction(value: unknown, at: string): FrictionGroup {
   };
 }
 
+function decodeHint(value: unknown, at: string): Hint {
+  const obj = record(value, at);
+  return { about: oneOf(HINT_TOPICS, obj["about"], `${at}.about`), title: str(obj, "title", at), text: str(obj, "text", at) };
+}
+
 export function decodeWorkspaceContext(value: unknown, at = "context"): WorkspaceContext {
   const obj = record(value, at);
   return {
@@ -266,7 +271,7 @@ export function decodeWorkspaceContext(value: unknown, at = "context"): Workspac
     atStart: list(obj, "atStart", at, decodePart),
     capabilities: list(obj, "capabilities", at, decodeCapability),
     friction: list(obj, "friction", at, decodeFriction),
-    hints: strings(obj, "hints", at),
+    hints: list(obj, "hints", at, decodeHint),
   };
 }
 

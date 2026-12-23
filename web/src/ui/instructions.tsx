@@ -1,61 +1,58 @@
-/** Figma exploration X1: the Markdown files Claude reads here, in load order, and the open file. */
+/** Figma: Context, Instructions. The Markdown files Claude reads here, in load order, and the open file. */
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import type { InstructionFile, InstructionsCheck, SessionId, WorkspaceContext } from "@nook/contract";
 import { plural } from "../core/numbers";
 import { relativeTime, timeAgo } from "../core/time";
-import { CopyButton } from "./copyButton";
 import type { ContextProps } from "./contextView";
+import { Notice } from "./notice";
+import { Snippet } from "./snippet";
+import "./instructions.css";
 
 const fileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const isMemory = (file: InstructionFile): boolean => file.scope === "memory" || file.scope === "memory-index";
 
+function sideOf(file: InstructionFile, now: number): string {
+  if (file.scope === "memory") return file.changedAt === null ? "" : relativeTime(file.changedAt, now);
+  return file.scope === "memory-index" ? `${String(file.lines)} of 200 lines` : plural(file.lines, "line");
+}
+
 function FileRow(props: { readonly file: InstructionFile; readonly number: number | null; readonly open: boolean; readonly now: number; readonly onOpen: () => void }): JSX.Element {
   const { file, number, open, now, onOpen } = props;
-  const note = file.scope === "memory" ? null : file.note;
+  const type = file.memoryType ?? "Memory";
   return (
-    <button type="button" class={`file file--${file.status}${open ? " file--open" : ""}`} aria-current={open ? "true" : undefined} title={file.path} onClick={onOpen}>
+    <button type="button" class={`file${file.status === "skipped" ? " file--skipped" : ""}${open ? " file--open" : ""}`} aria-current={open ? "true" : undefined} title={file.path} onClick={onOpen}>
       <span class="file__number type-caption">{number}</span>
       <span class="file__text">
         <span class="file__path type-code">{isMemory(file) ? fileName(file.path) : file.path}</span>
-        {note !== null && <span class="file__note type-caption">{note}</span>}
+        <span class="file__note type-caption">{file.scope === "memory" ? `${type.slice(0, 1).toUpperCase()}${type.slice(1)}` : file.note}</span>
       </span>
-      {file.memoryType !== null && <span class="file__type type-caption">{file.memoryType}</span>}
-      <span class="file__side type-caption">
-        {file.status === "missing" ? "none"
-          : file.status === "skipped" ? "not read"
-          : file.scope === "memory" ? (file.changedAt === null ? "" : relativeTime(file.changedAt, now))
-          : file.scope === "memory-index" ? `${String(file.lines)} / 200 lines` : plural(file.lines, "line")}
-      </span>
+      <span class="file__side type-caption">{sideOf(file, now)}</span>
     </button>
   );
 }
 
-function Fix({ label, text }: { readonly label: string; readonly text: string }): JSX.Element {
-  return (
-    <div class="not-read__fix">
-      <span class="not-read__what"><span class="type-caption">{label}</span><code class="type-code">{text}</code></span>
-      <CopyButton text={text} />
-    </div>
-  );
-}
-
-function NotRead({ file, context, workspace }: { readonly file: InstructionFile; readonly context: WorkspaceContext; readonly workspace: string }): JSX.Element {
-  const slash = file.path.lastIndexOf("/") + 1;
-  const folder = file.path.slice(0, slash);
+function NotRead({ file, context }: { readonly file: InstructionFile; readonly context: WorkspaceContext }): JSX.Element {
+  const folder = file.path.slice(0, file.path.lastIndexOf("/") + 1);
   const beside = context.files.find((f) => f.scope !== "import" && f.status !== "skipped" && (f.path === `${folder}CLAUDE.md` || f.path === `${folder}CLAUDE.local.md`));
+  const agents = file.scope === "agents";
   const byDefault = context.projectInstructions === "claude-md-or-agents-md";
   return (
-    <div class="not-read">
-      <strong class="type-interface-strong">Claude doesn't read this file in {workspace}</strong>
-      <p class="type-interface">
-        {byDefault
-          ? "With the default setting, Claude Code reads AGENTS.md only when there is no CLAUDE.md or CLAUDE.local.md in this folder or above it. What is written below is not in Claude's context. Either change is yours to make:"
-          : `${file.note}. What is written below is not in Claude's context.`}
-      </p>
-      {file.scope === "agents" && <Fix label={beside === undefined ? `Create ${folder}CLAUDE.md with this line` : `Add this line to ${beside.path}`} text="@AGENTS.md" />}
-      {file.scope === "agents" && byDefault && <Fix label="Or in a claude session: /config → Project instructions" text="claude-md-and-agents-md" />}
-    </div>
+    <>
+      <Notice kind="problem" title="Claude does not read this file here">
+        <span class="type-interface">
+          {agents && byDefault
+            ? "Claude Code reads AGENTS.md only when there is no CLAUDE.md or CLAUDE.local.md in this folder or above it. One of these fixes it:"
+            : `${file.note}.${agents ? " This fixes it:" : ""}`}
+        </span>
+      </Notice>
+      {agents && (
+        <div class="notices">
+          <Snippet label={beside === undefined ? `Create ${folder}CLAUDE.md with this line` : `Add this line to ${beside.path}`} text="@AGENTS.md" />
+          {byDefault && <Snippet label="Or in a claude session: /config, then Project instructions" text="claude-md-and-agents-md" />}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -76,25 +73,22 @@ export function splitComments(content: string): readonly (readonly { readonly te
   });
 }
 
-function OpenFile({ file, context, workspace, now, onSession }: { readonly file: InstructionFile } & ContextProps): JSX.Element {
-  if (file.status === "missing") {
-    return <div class="open-file"><code class="type-code">{file.path}</code><p class="quiet type-interface">This file does not exist. Your organisation could use it to give every project the same instructions.</p></div>;
-  }
+function OpenFile({ file, context, now, onSession }: { readonly file: InstructionFile } & ContextProps): JSX.Element {
   const lines = splitComments(file.content);
   const more = file.lines - lines.length;
   return (
     <div class="open-file">
       <div>
-        <code class="type-code open-file__path">{file.path}</code>
-        <p class="quiet type-caption">
+        <h2 class="open-file__path type-title">{isMemory(file) ? fileName(file.path) : file.path}</h2>
+        <p class="open-file__note type-interface">
           {plural(file.lines, "line")}
-          {file.changedAt !== null && ` · last changed ${timeAgo(file.changedAt, now)}`}
+          {file.changedAt !== null && ` · changed ${timeAgo(file.changedAt, now)}`}
           {file.changedBy !== null && <ChangedBy session={file.changedBy} onSession={onSession} />}
-          {` · loaded in ${String(file.loadedIn)} of ${plural(context.sessions, "session")}`}
+          {file.status !== "skipped" && ` · loaded in ${String(file.loadedIn)} of ${plural(context.sessions, "session")}`}
         </p>
       </div>
-      {file.status === "skipped" && <NotRead file={file} context={context} workspace={workspace.name} />}
-      {file.content === "" ? <p class="quiet type-interface">This file is empty.</p> : (
+      {file.status === "skipped" && <NotRead file={file} context={context} />}
+      {file.content === "" ? <p class="open-file__note type-interface">This file is empty.</p> : (
         <div class="source type-code">
           {lines.map((parts, i) => (
             <div key={i} class="source__line">
@@ -105,7 +99,7 @@ function OpenFile({ file, context, workspace, now, onSession }: { readonly file:
           ))}
         </div>
       )}
-      {more > 0 && <p class="quiet type-caption">… {plural(more, "more line")}</p>}
+      {more > 0 && <p class="open-file__note type-caption">… {plural(more, "more line")}</p>}
     </div>
   );
 }
@@ -121,7 +115,7 @@ function Check({ check, now, onSession }: { readonly check: InstructionsCheck | 
   const session = <button type="button" class="link" onClick={() => { onSession(check.session.id); }}>{check.session.title}</button>;
   return (
     <div class={`check type-caption${right ? "" : " check--wrong"}`}>
-      <p>{right ? <span class="good">✓ Checked: </span> : "Differs: "}{right ? "the files read at the start are what Claude Code loaded in " : "Claude Code loaded something else in "}{session} ({timeAgo(check.at, now)}).</p>
+      <p>{right ? "Checked: " : "Differs: "}{right ? "the files read at the start are what Claude Code loaded in " : "Claude Code loaded something else in "}{session} ({timeAgo(check.at, now)}).</p>
       {check.notLoaded.length > 0 && <p>Expected, not loaded: {check.notLoaded.join(", ")}</p>}
       {check.unexpected.length > 0 && <p>Loaded, not expected: {check.unexpected.join(", ")}</p>}
       {check.changedSince.length > 0 && <p>Added or deleted since then: {check.changedSince.join(", ")}</p>}
@@ -132,31 +126,35 @@ function Check({ check, now, onSession }: { readonly check: InstructionsCheck | 
 export function Instructions(props: ContextProps): JSX.Element {
   const { context, now, onSession } = props;
   const [path, setPath] = useState<string | null>(null);
-  const start = context.files.filter((f) => f.status === "start" || f.status === "missing" || (f.status === "skipped" && !f.path.slice(0, -"AGENTS.md".length).includes("/")) || (f.status === "skipped" && /^[~/]/.test(f.path)));
-  const later = context.files.filter((f) => !start.includes(f) && f.scope !== "memory");
-  const memories = context.files.filter((f) => f.scope === "memory");
+  const has = (...statuses: readonly InstructionFile["status"][]): readonly InstructionFile[] => context.files.filter((f) => f.scope !== "memory" && statuses.includes(f.status));
+  const start = has("start"), skipped = has("skipped");
+  const groups = [
+    { title: "Read at every start, in this order", files: start },
+    { title: "Not read", files: skipped },
+    { title: "Read later, when Claude works there", files: has("later") },
+    { title: "Memories, opened when needed", files: context.files.filter((f) => f.scope === "memory") },
+  ];
   // A file that is not read is the first thing to look at, then the most specific one.
-  const open = context.files.find((f) => f.path === path)
-    ?? start.find((f) => f.status === "skipped" && f.path === "AGENTS.md")
-    ?? start.filter((f) => f.status === "start" && !isMemory(f)).at(-1) ?? context.files[0];
+  const shown = groups.flatMap((g) => g.files);
+  const open = shown.find((f) => f.path === path)
+    ?? skipped.find((f) => f.path === "AGENTS.md")
+    ?? start.filter((f) => !isMemory(f)).at(-1) ?? shown[0];
 
-  let order = 0;
-  const row = (file: InstructionFile, numbered: boolean): JSX.Element => {
-    const number = numbered && file.status === "start" ? (order += 1) : null;
-    return <FileRow key={`${file.scope} ${file.path}`} file={file} number={number} open={file === open} now={now} onOpen={() => { setPath(file.path); }} />;
-  };
   return (
     <div class="instructions">
       <div class="files">
-        <h2 class="files__head type-interface-strong">AT EVERY SESSION START</h2>
-        {start.map((f) => row(f, true))}
-        {later.length > 0 && <h2 class="files__head type-interface-strong">WHEN CLAUDE WORKS IN A SUBFOLDER<span class="files__hint type-caption">Loaded once Claude reads or edits a file there.</span></h2>}
-        {later.map((f) => row(f, false))}
-        {memories.length > 0 && <h2 class="files__head type-interface-strong">MEMORIES CLAUDE OPENS WHEN IT NEEDS THEM</h2>}
-        {memories.map((f) => row(f, false))}
-        <div class="files__foot">
+        {groups.filter((g) => g.files.length > 0).map(({ title, files }) => (
+          <section key={title}>
+            <h2 class="files__label type-caption">{title}</h2>
+            {files.map((file, i) => (
+              <FileRow key={`${file.scope} ${file.path}`} file={file} number={files === start ? i + 1 : null} open={file === open} now={now} onOpen={() => { setPath(file.path); }} />
+            ))}
+          </section>
+        ))}
+        {shown.length === 0 && <p class="files__label type-caption">No instructions here: Claude starts with its own only.</p>}
+        <div class="files__foot type-caption">
           <Check check={context.check} now={now} onSession={onSession} />
-          <p class="type-caption">Project instructions: <code>{context.projectInstructions}</code>{context.projectInstructions === "claude-md-or-agents-md" && " (Claude Code's default)"}. Change it with /config.</p>
+          <p>Project instructions: {context.projectInstructions}{context.projectInstructions === "claude-md-or-agents-md" && " (Claude Code's default)"}. Change it with /config.</p>
         </div>
       </div>
       {open !== undefined && <OpenFile key={open.path} file={open} {...props} />}
