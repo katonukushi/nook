@@ -1,5 +1,5 @@
 /** Choices about what this browser shows. They never leave the browser: nook has no writable API. */
-import { useCallback, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 
 export interface Preferences {
   readonly showSubfolders: boolean;
@@ -26,7 +26,7 @@ export function readPreferences(raw: string | null): Preferences {
 
 /** The resume command with the flags you always start with, on one line. */
 export function withFlags(command: string, flags: string): string {
-  return `${command} ${flags.replace(/\s+/g, " ").trim()}`.trimEnd();
+  return `${command} ${flags.replace(/[\r\n]+/g, " ").trim()}`.trimEnd();
 }
 
 function stored(): string | null {
@@ -35,9 +35,16 @@ function stored(): string | null {
 
 export function usePreferences(): readonly [Preferences, (change: Partial<Preferences>) => void] {
   const [preferences, set] = useState(() => readPreferences(stored()));
+  useEffect(() => {
+    // Only other tabs send this event.
+    const changed = (e: StorageEvent): void => { if (e.key === KEY || e.key === null) set(readPreferences(stored())); };
+    window.addEventListener("storage", changed);
+    return () => { window.removeEventListener("storage", changed); };
+  }, []);
   const change = useCallback((part: Partial<Preferences>) => {
     set((old) => {
-      const next = { ...old, ...part };
+      const saved = stored(); // Another tab may have changed something else.
+      const next = { ...(saved === null ? old : readPreferences(saved)), ...part };
       try { window.localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* Private mode: it lasts until the tab closes. */ }
       return next;
     });

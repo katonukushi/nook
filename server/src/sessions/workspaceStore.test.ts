@@ -165,6 +165,25 @@ describe("search (#11)", () => {
     await store.list();
     expect(await found(store, "ferry")).toHaveLength(2);
   });
+  it("never finds sessions of another workspace", async () => {
+    const other = join(root, "elsewhere");
+    await mkdir(other);
+    await session(1, folder, "Our ferry");
+    await session(2, other, "Their ferry");
+    const theirs = createWorkspaceStore({ folder: other, display: (p) => p, configFolder: config, dataFolder: data, registry: { read: () => Promise.resolve(new Map()) } });
+    await theirs.list();
+    const ours = open(data);
+    await ours.list();
+    expect((await found(ours, "ferry")).map(([id]) => id)).toEqual(["1"]);
+    expect((await found(theirs, "ferry")).map(([id]) => id)).toEqual(["2"]);
+    await theirs.close();
+  });
+  it("keeps the match in sight after a very long word", async () => {
+    await session(1, folder, `${"x".repeat(300)} ferry`);
+    const store = open(data);
+    await store.list();
+    expect(await found(store, "ferry")).toEqual([["1", `…${"x".repeat(39)} <ferry>`]]);
+  });
   it("takes any text as words, not as a query language", async () => {
     await session(1, folder, "Plain words");
     const store = open(data);

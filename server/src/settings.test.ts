@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { decodeNookSettings, type NookSettings } from "@nook/contract";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { decodeNookSettings, parseSessionId, type NookSettings, type SessionProcess } from "@nook/contract";
 import { describeSettings } from "./settings.ts";
 import { encodeProjectFolder } from "./sessions/store.ts";
 import { createWorkspaceStore } from "./sessions/workspaceStore.ts";
@@ -41,14 +41,49 @@ describe("settings (#48)", () => {
     const s = await settings();
     expect(s).toMatchObject({
       configFolder: "~/claude", configured: false, projectFolder: `~/claude/projects/${encodeProjectFolder(folder)}`, transcripts: 1, registryFolder: "~/claude/sessions",
-      backup: { folder: "~/data", workspaces: 2, sessions: 2 },
+      backup: { folder: "~/data", workspaces: 2, sessions: 2, waiting: 0, failed: 0 },
     });
     expect(s.backup?.bytes).toBeGreaterThan(300);
     expect((await settings(false)).backup).toBeNull();
   });
+  it.skipIf(process.getuid?.() === 0)("does not claim a copy is current when it failed or waits", async () => {
+    const configFolder = join(root, "claude");
+    const dataFolder = join(root, "data");
+    const id = parseSessionId("3b9e2f1a-7c4d-4e8b-9a6f-000000000001");
+    let running = false;
+    const process: SessionProcess = { pid: 1, status: "busy", startedAt: "2026-03-02T09:00:00.000Z", folder };
+    const store = createWorkspaceStore({ folder, display: (p) => p, configFolder, dataFolder, registry: { read: () => Promise.resolve(new Map(running ? [[id, process]] : [])) } });
+    const backup = async (): Promise<NookSettings["backup"]> => (await describeSettings({ folder, configFolder, configured: false, dataFolder, store, display: (p) => p })).backup;
+    expect(await backup()).toMatchObject({ sessions: 2, waiting: 0, failed: 0 });
+
+    const file = join(configFolder, "projects", encodeProjectFolder(folder), `${id}.jsonl`);
+    const next = (n: number): string => `${JSON.stringify({ type: "user", uuid: `q${String(n)}`, parentUuid: "p1", message: { role: "user", content: "More" } })}\n`;
+    running = true;
+    await appendFile(file, next(1));
+    expect(await backup()).toMatchObject({ sessions: 2, waiting: 1, failed: 0 });
+
+    running = false;
+    const copies = (await readdir(join(dataFolder, "backup"), { recursive: true })).filter((name) => name.endsWith(`${id}.jsonl`));
+    const copy = join(dataFolder, "backup", copies[0] ?? "");
+    await chmod(copy, 0o400);
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    expect(await backup()).toMatchObject({ sessions: 2, waiting: 0, failed: 1 });
+    log.mockRestore();
+    await chmod(copy, 0o600);
+    await store.close();
+  });
   it("counts the lines nook did not understand by kind, without their content", async () => {
     const { health } = await settings();
     expect(health).toEqual({ claudeVersion: "2.1.357", lines: 3, sessions: 2, kinds: [{ kind: "brand-new", count: 2 }, { kind: "not JSON", count: 1 }] });
+  });
+  it("reads local settings from the root of the repository, shared ones from the folder", async () => {
+    await mkdir(join(root, ".git"));
+    await put(".claude/settings.json", '{"cleanupPeriodDays": 9}');
+    expect((await settings()).cleanup).toEqual({ days: 30, source: null });
+    await put(".claude/settings.local.json", '{"cleanupPeriodDays": 7}');
+    expect((await settings()).cleanup).toEqual({ days: 7, source: "~/.claude/settings.local.json" });
+    await put("ws/.claude/settings.local.json", '{"cleanupPeriodDays": 5}'); // Left there by an older version: the root wins.
+    expect((await settings()).cleanup.days).toBe(7);
   });
   it("finds how long Claude Code keeps transcripts, and which file says so", async () => {
     expect((await settings()).cleanup).toEqual({ days: 30, source: null });
@@ -58,6 +93,8 @@ describe("settings (#48)", () => {
     await put("ws/.claude/settings.local.json", "{broken");
     expect((await settings()).cleanup).toEqual({ days: 60, source: "~/ws/.claude/settings.json" });
     await put("ws/.claude/settings.local.json", '{"cleanupPeriodDays": 0}'); // Not valid for Claude Code.
+    expect((await settings()).cleanup.days).toBe(60);
+    await put("ws/.claude/settings.local.json", '{"cleanupPeriodDays": 30.5}'); // Whole days only.
     expect((await settings()).cleanup.days).toBe(60);
     await put("managed.json", '{"cleanupPeriodDays": 7}');
     expect((await settings()).cleanup).toEqual({ days: 7, source: "~/managed.json" });

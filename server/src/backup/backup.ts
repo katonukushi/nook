@@ -65,7 +65,10 @@ export interface Backup {
   /** The backed-up transcript, or null. */
   read(id: SessionId): Buffer | null;
   /** Full-text search over this workspace's backed-up sessions, best match first. */
-  search(query: string): readonly SearchHit[];
+  /** This workspace's id in the index. */
+  readonly workspaceId: number;
+  /** Searches several workspaces of the index at once: asking for each one costs as much as asking for all. */
+  search(query: string, workspaceIds?: ReadonlySet<number>): readonly SearchHit[];
   close(): void;
 }
 
@@ -194,10 +197,16 @@ function appendDurably(file: string, bytes: Uint8Array): void {
   } finally { closeSync(fd); }
 }
 
+/** The end of the text before the first match: a long path there must not push the match out of sight. */
+function lastOf(text: string): string {
+  const chars = Array.from(new Intl.Segmenter().segment(text), (part) => part.segment);
+  return chars.length <= 41 ? text : `…${chars.slice(-40).join("")}`;
+}
+
 /** SQLite marks each match with \u0002 and \u0003, which no conversation contains. */
 function snippetParts(marked: string): SearchHit["snippet"] {
   return marked.split("\u0002").flatMap((piece, i) => {
-    const [match = "", ...after] = i === 0 ? ["", piece] : piece.split("\u0003");
+    const [match = "", ...after] = i === 0 ? ["", lastOf(piece)] : piece.split("\u0003");
     return [{ text: match, hit: true }, { text: after.join(""), hit: false }].filter((part) => part.text !== "");
   });
 }
@@ -276,9 +285,9 @@ export function openBackup(options: BackupOptions): Backup {
   const touch = db.prepare("UPDATE session SET source_seen_at = ? WHERE workspace_id = ? AND session_id = ?");
   const dropText = db.prepare("DELETE FROM message_text WHERE workspace_id = ? AND session_id = ?");
   const addText = db.prepare("INSERT INTO message_text (workspace_id, session_id, text) VALUES (?, ?, ?)");
-  const findText = db.prepare("SELECT rowid, session_id FROM message_text WHERE message_text MATCH ? AND workspace_id = ? ORDER BY rank");
-  // The cast matters: Node binds numbers as REAL, and FTS5 silently ignores a rowid that is not an INTEGER.
-  const snippetOf = db.prepare("SELECT snippet(message_text, 2, char(2), char(3), '…', 12) AS snippet FROM message_text WHERE message_text MATCH ? AND rowid = CAST(? AS INTEGER)");
+  const findText = db.prepare("SELECT rowid, workspace_id, session_id FROM message_text WHERE message_text MATCH ? ORDER BY rank");
+  // `+rowid` keeps FTS5 from running the whole search again for every row.
+  const findSnippets = db.prepare("SELECT rowid, snippet(message_text, 2, char(2), char(3), '…', 12) AS snippet FROM message_text WHERE message_text MATCH ? AND +rowid IN (SELECT value FROM json_each(?))");
   const dropSession = db.prepare("DELETE FROM session WHERE workspace_id = ? AND session_id = ?");
 
   /** Writes the row and the search text for a backup file that now holds `bytes`. */
@@ -392,18 +401,25 @@ export function openBackup(options: BackupOptions): Backup {
       const file = fileOf(id);
       return existsSync(file) ? readFileSync(file) : null;
     },
-    search(query) {
+    workspaceId,
+    search(query, workspaceIds = new Set([workspaceId])) {
       // Every word must match, the last one may be unfinished. Only letters and digits, quoted: no FTS5 syntax gets in.
       const words = (query.normalize("NFC").match(/[\p{L}\p{N}\p{M}]+/gu) ?? []).slice(0, 20).map((w, i, all) => `"${w}"${i === all.length - 1 ? "*" : ""}`);
       if (words.length === 0) return [];
       const match = words.join(" ");
       // The best message of each session first; then the words around the match, only for those.
-      const best = new Map<SessionId, number>();
-      for (const row of findText.iterate(match, workspaceId)) {
-        const id = idOf(row, "session_id");
-        if (!best.has(id)) best.set(id, intOf(row, "rowid"));
-      }
-      return [...best].map(([id, rowid]) => ({ id, snippet: snippetParts(textOf(snippetOf.get(match, rowid) ?? {}, "snippet")) }));
+      // One read transaction, so another nook cannot index in between.
+      db.exec("BEGIN");
+      try {
+        const best = new Map<SessionId, number>();
+        for (const row of findText.iterate(match)) {
+          if (!workspaceIds.has(intOf(row, "workspace_id"))) continue;
+          const id = idOf(row, "session_id");
+          if (!best.has(id)) best.set(id, intOf(row, "rowid"));
+        }
+        const snippets = new Map(findSnippets.all(match, JSON.stringify([...best.values()])).map((row) => [intOf(row, "rowid"), textOf(row, "snippet")]));
+        return [...best].map(([id, rowid]) => ({ id, snippet: snippetParts(snippets.get(rowid) ?? "") }));
+      } finally { db.exec("COMMIT"); }
     },
     close() {
       if (db.isOpen) db.close();

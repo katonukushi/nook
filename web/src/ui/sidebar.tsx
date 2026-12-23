@@ -3,7 +3,7 @@
  * The chip opens what Claude reads and uses in this workspace.
  */
 import type { JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import type { NookApi, SearchHit, SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
 import { plural } from "../core/numbers";
 import type { Preferences } from "../core/preference";
@@ -88,13 +88,10 @@ export function Sidebar(props: {
   const { api, workspace, sessions, openId, contextOpen, now, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
   const [query, setQuery] = useState("");
   const { showHeadless, showSubfolders } = preferences;
-  const { visible, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId });
-  const hits = useSearch(api, query);
-  // Sessions whose title matches are listed already.
-  const found = arrange(sessions, { query: "", showHeadless, showSubfolders, openId }).visible.flatMap((session) => {
-    const hit = visible.includes(session) ? undefined : hits?.find((h) => h.id === session.id);
-    return hit === undefined ? [] : [{ session, snippet: hit.snippet }];
-  });
+  // The clock is part of it: a running session is copied, and so searchable, every 30 seconds.
+  const changed = useMemo(() => [sessions, now], [sessions, now]);
+  const { hits, state: searchState } = useSearch(api, query, changed);
+  const { visible, found, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId, hits });
   const headless = sessions.some((s) => s.headless);
 
   return (
@@ -134,7 +131,8 @@ export function Sidebar(props: {
             {found.map(({ session, snippet }) => <SessionRow key={session.id} session={session} snippet={snippet} open={session.id === openId} now={now} onOpen={onOpen} />)}
           </section>
         )}
-        {visible.length === 0 && hidden === 0 && hits !== null && found.length === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
+        {searchState === "failed" && <p class="empty-search type-ui-body" role="status">Could not search the conversations. Only titles are filtered.</p>}
+        {visible.length === 0 && hidden === 0 && searchState === "done" && found.length === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
         {headless && (hidden > 0 || showHeadless) && (
           <button type="button" class="headless type-metadata" title="Sessions of claude -p, started by scripts" onClick={() => { onPreference({ showHeadless: !showHeadless }); }}>
             {showHeadless ? "Hide headless sessions" : `Show ${plural(hidden, "headless session")}`}

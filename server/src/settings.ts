@@ -3,9 +3,11 @@
  * and what nook did not understand. It only reports; choices about the view stay in the browser.
  */
 import { readdir, readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CleanupSetting, NookSettings, ReadingHealth } from "@nook/contract";
 import { backedUpFolders } from "./backup/backup.ts";
+import { repositoryRoot } from "./context/files.ts";
 import { isRecord, parseJson } from "./json.ts";
 import { encodeProjectFolder, type SessionRecord } from "./sessions/store.ts";
 import type { WorkspaceStore } from "./sessions/workspaceStore.ts";
@@ -28,12 +30,15 @@ const DEFAULT_DAYS = 30;
 
 async function cleanup(options: SettingsOptions): Promise<CleanupSetting> {
   const { folder, configFolder, display, managedFile = MANAGED_FILE } = options;
+  // Local settings live at the root of the repository, unless that is the home folder; older versions left them in the start folder.
+  const root = await repositoryRoot(folder);
+  const local = [root === homedir() ? folder : root, folder].map((at) => join(at, ".claude", "settings.local.json"));
   // Claude Code's order: the first file that has the setting wins.
-  for (const file of [managedFile, join(folder, ".claude", "settings.local.json"), join(folder, ".claude", "settings.json"), join(configFolder, "settings.json")]) {
+  for (const file of [managedFile, ...local, join(folder, ".claude", "settings.json"), join(configFolder, "settings.json")]) {
     let parsed: unknown;
     try { parsed = parseJson(await readFile(file, "utf8")); } catch { continue; }
     const days = isRecord(parsed) ? parsed["cleanupPeriodDays"] : undefined;
-    if (typeof days === "number" && days >= 1) return { days, source: display(file) };
+    if (typeof days === "number" && Number.isInteger(days) && days >= 1) return { days, source: display(file) };
   }
   return { days: DEFAULT_DAYS, source: null };
 }
@@ -71,7 +76,7 @@ export async function describeSettings(options: SettingsOptions): Promise<NookSe
     transcripts: records.filter((r) => r.summary.folder === null).length,
     registryFolder: display(join(configFolder, "sessions")),
     backup: dataFolder === null ? null : {
-      folder: display(dataFolder), bytes: await sizeOf(dataFolder), workspaces: backedUpFolders(dataFolder).length, sessions: store.backedUp(),
+      folder: display(dataFolder), bytes: await sizeOf(dataFolder), workspaces: backedUpFolders(dataFolder).length, ...store.backedUp(),
     },
     cleanup: await cleanup(options),
     health: health(records),

@@ -283,8 +283,12 @@ export interface NookSettings {
     /** Of the whole data folder, for every workspace. */
     readonly bytes: number;
     readonly workspaces: number;
-    /** Sessions of this workspace. */
+    /** Sessions of this workspace that have a copy. */
     readonly sessions: number;
+    /** Running sessions that wrote something since their last copy. */
+    readonly waiting: number;
+    /** Sessions whose newest copy failed. */
+    readonly failed: number;
   } | null;
   readonly cleanup: CleanupSetting;
   readonly health: ReadingHealth;

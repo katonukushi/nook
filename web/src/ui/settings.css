@@ -26,3 +26,7 @@
 .switch[aria-checked="true"] .switch__track { background: var(--surface-primary-action); }
 .switch[aria-checked="true"] .switch__track::after { left: 14px; }
 @media (prefers-reduced-motion: reduce) { .switch__track::after { transition: none; } }
+@media (max-width: 700px) {
+  .setting { flex-direction: column; gap: 2px; }
+  .setting__value { flex: none; }
+}

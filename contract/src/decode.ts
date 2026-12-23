@@ -289,6 +289,7 @@ export function decodeNookSettings(value: unknown, at = "settings"): NookSetting
       return {
         folder: str(backup, "folder", where), bytes: num(backup, "bytes", where),
         workspaces: num(backup, "workspaces", where), sessions: num(backup, "sessions", where),
+        waiting: num(backup, "waiting", where), failed: num(backup, "failed", where),
       };
     }),
     cleanup: { days: num(cleanup, "days", `${at}.cleanup`), source: nullable(cleanup, "source", `${at}.cleanup`, str) },
