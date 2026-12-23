@@ -102,12 +102,24 @@ export interface SessionFacts {
   readonly claudeVersion: string | null;
 }
 
+/** `behind`: the copy is older than the transcript. `failed`: the last copy did not work. `off`: nook keeps no backup. `only`: the transcript is gone. */
+export const COPY_STATES = ["current", "behind", "failed", "off", "only"] as const;
+export type CopyState = (typeof COPY_STATES)[number];
+
+/** How long this session stays (#10). */
+export interface Kept {
+  /** When Claude Code's cleanup may delete the transcript, if nothing is written to it before. Null: it is gone already, or nook does not know. */
+  readonly transcriptUntil: string | null;
+  readonly copy: CopyState;
+}
+
 export interface SessionDetail {
   readonly summary: SessionSummary;
   readonly messages: readonly Message[];
   /** Set while the session runs. */
   readonly process: SessionProcess | null;
   readonly facts: SessionFacts;
+  readonly kept: Kept;
   /** Shell command that continues this session in a terminal. */
   readonly resumeCommand: string;
   /** Archived sessions only: the command that puts the transcript back first. */

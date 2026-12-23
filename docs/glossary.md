@@ -125,7 +125,7 @@ A marker can apply on top of a state.
 Everything that changes something happens in the terminal. The browser only reads.
 
 **Resume command**
-: `cd <workspace> && claude --resume <ID>`. nook's main action: the **command bar** at the bottom of a session shows it with a Copy button.
+: `cd <workspace> && claude --resume <ID>`. nook's main action: the **dock** at the bottom of a session shows it with a Copy button.
 
 **`nook restore <ID>`** (#17)
 : A command line tool, not a button: copies an archived session from nook's backup back into Claude

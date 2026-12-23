@@ -10,6 +10,7 @@ import { timeAgo } from "../core/time";
 import { CONTEXT_TABS, type ContextTab } from "../core/view";
 import { CopyButton } from "./copyButton";
 import { Instructions } from "./instructions";
+import { Toolbar } from "./toolbar";
 import "./contextView.css";
 
 const TAB_LABEL: Readonly<Record<ContextTab, string>> = { instructions: "Instructions", tools: "Skills & tools", permissions: "Permissions & sandbox" };
@@ -215,7 +216,7 @@ export function ContextView(props: ContextProps & { readonly tab: ContextTab; re
   const [title, note] = headline(tab, props);
   return (
     <>
-      <header class="header"><h1 class="header__title type-title">{title}</h1><span class="header__note type-caption">{note}</span></header>
+      <Toolbar title={title} note={note} />
       <nav class="tabs" aria-label="Context">
         {CONTEXT_TABS.map((t) => (
           <button key={t} type="button" class={`tabs__tab type-interface-strong${t === tab ? " tabs__tab--open" : ""}`} aria-current={t === tab ? "page" : undefined} onClick={() => { onTab(t); }}>{TAB_LABEL[t]}</button>

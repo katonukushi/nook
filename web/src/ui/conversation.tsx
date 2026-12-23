@@ -2,10 +2,10 @@
  * Figma: Conversation. A session reads like a log: the time in the margin, your prompt as the
  * heading, the reply under it, and Claude's steps as one line. Opening steps is visual, so it stays here.
  */
-import { Fragment, type JSX } from "preact";
+import { Fragment, type ComponentChildren, type JSX } from "preact";
 import { memo } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ActivityStep, Message, SessionDetail } from "@nook/contract";
+import type { ActivityStep, Message, MessageId, SessionDetail } from "@nook/contract";
 import { useNewSince } from "../core/lastSeen";
 import { plural } from "../core/numbers";
 import { clock, timeOfDay } from "../core/time";
@@ -173,27 +173,47 @@ function NewSince(): JSX.Element {
   return <p class="new-since type-caption">New since you last looked</p>;
 }
 
-/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top. */
+/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top and the dock the bottom. */
 function uncover(scroller: HTMLElement, focused: EventTarget | null): void {
   if (!(focused instanceof HTMLElement) || !focused.matches(":focus-visible")) return;
-  const prompt = focused.closest(".turn")?.querySelector(".prompt");
-  if (prompt == null || prompt.contains(focused)) return;
-  const covered = prompt.getBoundingClientRect().bottom - focused.getBoundingClientRect().top;
-  if (covered > 0) scroller.scrollTop -= covered + FOCUS_GAP;
+  const turn = focused.closest(".turn");
+  const prompt = turn?.querySelector(".prompt");
+  if (turn === null || prompt?.contains(focused) === true) return;
+  const at = focused.getBoundingClientRect();
+  const above = (prompt?.getBoundingClientRect().bottom ?? at.top) - at.top;
+  const below = at.bottom - (scroller.querySelector(".dock")?.getBoundingClientRect().top ?? at.bottom);
+  if (above > 0) scroller.scrollTop -= above + FOCUS_GAP;
+  else if (below > 0) scroller.scrollTop += below + FOCUS_GAP;
 }
 
 /** Room for the focus ring. */
 const FOCUS_GAP = 8;
 /** How close to the bottom (px) still counts as "reading the newest message". */
 const STICK = 48;
+/** Space left above a prompt after a jump. */
+const TURN_GAP = 16;
 /** Long sessions open with their newest messages; older ones follow on demand. */
 const PAGE = 100;
+
+/** A new object for every jump, so the same prompt can be chosen twice. */
+export interface Jump { readonly id: MessageId }
+
+export interface ConversationProps {
+  readonly session: SessionDetail;
+  readonly now: number;
+  /** The prompt chosen in the details panel. */
+  readonly jump?: Jump | null;
+  /** Says which prompt is on screen: the one that stays on top, or the last one at the end. */
+  readonly onCurrent?: (id: MessageId | null) => void;
+  /** The dock. */
+  readonly children?: ComponentChildren;
+}
 
 /**
  * Opens at the newest message and follows new ones as they arrive, unless the user
  * has scrolled up to read (#33). Remounted per session, so each one opens at its end.
  */
-export function Conversation({ session, now }: { readonly session: SessionDetail; readonly now: number }): JSX.Element {
+export function Conversation({ session, now, jump = null, onCurrent, children }: ConversationProps): JSX.Element {
   const { messages, process, summary } = session;
   const newSince = useNewSince(summary.id, messages);
   const scroller = useRef<HTMLDivElement>(null);
@@ -213,13 +233,46 @@ export function Conversation({ session, now }: { readonly session: SessionDetail
     else if (atBottom.current) el.scrollTop = el.scrollHeight;
   }, [messages, first]);
 
+  const prompts = useRef(new Map<MessageId, HTMLElement>());
+  const isAtBottom = (el: HTMLElement): boolean => el.scrollHeight - el.scrollTop - el.clientHeight < STICK;
+  const current = (): MessageId | null => {
+    const top = scroller.current?.getBoundingClientRect().top ?? 0;
+    const shown = [...prompts.current].filter(([, el]) => atBottom.current || el.getBoundingClientRect().top <= top + STICK);
+    return shown.at(-1)?.[0] ?? null;
+  };
+  /** Set while the scroll event of a jump is on its way: near the end, the chosen prompt cannot reach the top. */
+  const jumped = useRef(false);
+  useLayoutEffect(() => { if (!jumped.current) onCurrent?.(current()); }, [messages, first, onCurrent]);
+
+  /** The jump that was made, so older messages are only added once for it. */
+  const [made, setMade] = useState<Jump | null>(null);
+  if (jump !== made) {
+    setMade(jump);
+    const index = messages.findIndex((m) => m.id === jump?.id);
+    if (index !== -1 && index < first) setFirst(index);
+  }
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const turn = made === null ? undefined : prompts.current.get(made.id);
+    if (el === null || made === null || turn === undefined) return;
+    const before = el.scrollTop;
+    el.scrollTop += turn.getBoundingClientRect().top - el.getBoundingClientRect().top - TURN_GAP;
+    atBottom.current = isAtBottom(el);
+    jumped.current = el.scrollTop !== before;
+    onCurrent?.(made.id);
+  }, [made, onCurrent]);
+
   const busy = process?.status === "busy";
   return (
     <div
       class="conversation"
       ref={scroller}
       onFocusCapture={(e) => { const [el, target] = [e.currentTarget, e.target]; requestAnimationFrame(() => { uncover(el, target); }); }}
-      onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK; }}
+      onScroll={(e) => {
+        atBottom.current = isAtBottom(e.currentTarget);
+        if (jumped.current) jumped.current = false;
+        else onCurrent?.(current());
+      }}
     >
       <div class="conversation__column">
         {first > 0 && (
@@ -237,7 +290,14 @@ export function Conversation({ session, now }: { readonly session: SessionDetail
           </button>
         )}
         {turnsOf(messages.slice(first)).map(({ key, prompt, rest }) => (
-          <section key={key} class="turn">
+          <section
+            key={key}
+            class="turn"
+            ref={(el) => {
+              if (prompt === null) return;
+              if (el === null) prompts.current.delete(prompt.id); else prompts.current.set(prompt.id, el);
+            }}
+          >
             {key === newSince && prompt !== null && <NewSince />}
             {prompt !== null && <PromptView prompt={prompt} now={now} />}
             {rest.map((message) => (
@@ -250,6 +310,7 @@ export function Conversation({ session, now }: { readonly session: SessionDetail
         ))}
         {busy && <p class="now type-interface" role="status"><StateDot marker="running" />{summary.doing ?? "Working"}</p>}
       </div>
+      {children}
     </div>
   );
 }

@@ -11,7 +11,7 @@
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { isSessionId, type Message, type SessionDetail, type SessionId, type SessionProcess, type SessionSummary } from "@nook/contract";
+import { isSessionId, type Message, type Kept, type SessionDetail, type SessionId, type SessionProcess, type SessionSummary } from "@nook/contract";
 import { isSubagentFile, openBackup, type Backup, type Described } from "../backup/backup.ts";
 import type { Facts } from "./facts.ts";
 import { createSessionReader, parseSession, type ParsedSession, type SessionReader } from "./parse.ts";
@@ -120,6 +120,8 @@ export interface SessionStoreOptions {
   /** nook's data folder for the backup and its index, or null for no backup. */
   readonly dataFolder: string | null;
   readonly registry: Registry;
+  /** Claude Code's `cleanupPeriodDays` for this workspace (settings.ts). Without it nook does not say when a transcript goes. */
+  readonly cleanupDays?: () => Promise<number>;
   /** The transcript of a running session is copied at most this often: every copy hashes and indexes all of it. */
   readonly backupEveryMs?: number;
 }
@@ -132,6 +134,14 @@ interface Cached {
   readonly offset: number;
   readonly reader: SessionReader;
   readonly parsed: ParsedSession;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Claude Code's cleanup goes by the time of the last write. A setting of a million years has no date. */
+function keptUntil(mtimeMs: number, days: number): string | null {
+  const at = new Date(mtimeMs + days * DAY);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
 
 const NEWLINE = 0x0a;
@@ -264,6 +274,14 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     return bytes === null ? null : { parsed: parseSession(bytes.toString("utf8"), options.folder), bytes: bytes.length };
   };
 
+  const keptOf = async (id: SessionId, loaded: Cached): Promise<Kept> => {
+    const version = copied.get(id)?.version;
+    return {
+      transcriptUntil: options.cleanupDays === undefined ? null : keptUntil(loaded.mtimeMs, await options.cleanupDays()),
+      copy: backup === null ? "off" : version === null ? "failed" : version === versionOf(loaded) ? "current" : "behind",
+    };
+  };
+
   const summarize = (id: SessionId, loaded: Cached, process: SessionProcess | undefined): SessionSummary => ({
     id,
     title: titleOf(loaded.parsed),
@@ -276,10 +294,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     doing: process?.status === "busy" ? doingOf(loaded.parsed.messages) : null,
   });
 
-  const detail = (summary: SessionSummary, parsed: ParsedSession, bytes: number, process: SessionProcess | null): SessionDetail => {
+  const detail = (summary: SessionSummary, parsed: ParsedSession, bytes: number, process: SessionProcess | null, kept: Kept): SessionDetail => {
     const { facts } = parsed;
     return {
-      summary, messages: parsed.messages, process,
+      summary, messages: parsed.messages, process, kept,
       facts: {
         startedAt: facts.startedAt, bytes, models: [...facts.models], tokens: facts.tokens, contextTokens: facts.contextTokens,
         compactions: facts.compactions, toolCalls: facts.toolCalls, blockedCalls: facts.blockedCalls, claudeVersion: facts.claudeVersion,
@@ -348,13 +366,13 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       // A transcript cut to nothing is as good as gone.
       const kept = loaded === null || loaded.size === 0 ? archived(id) : null;
       if (loaded !== null && kept === null) {
-        return detail(summarize(id, loaded, process), loaded.parsed, loaded.size, process ?? null);
+        return detail(summarize(id, loaded, process), loaded.parsed, loaded.size, process ?? null, await keptOf(id, loaded));
       }
       if (kept === null) return null;
       const described = describeTranscript(kept.parsed, new Date(0).toISOString());
       return detail(
         { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt, folder: label, headless: described.headless, status: null, doing: null },
-        kept.parsed, kept.bytes, null,
+        kept.parsed, kept.bytes, null, { transcriptUntil: null, copy: "only" },
       );
     },
     async records() {

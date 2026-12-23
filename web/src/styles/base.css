@@ -16,7 +16,9 @@ h1, h2, h3, p { margin: 0; }
 pre, code { font: inherit; } /* the type-code class or the parent sets the font */
 
 .app { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100%; }
-.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.session { flex: 1; min-height: 0; display: flex; }
+.session__page { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .loading, .fatal { padding: 24px; color: var(--text-secondary); }

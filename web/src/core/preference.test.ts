@@ -3,6 +3,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import { readPreferences, usePreferences, withFlags, type Preferences } from "./preference";
+import { testRoot } from "../testRoot";
 
 it("falls back to the defaults for anything it does not understand", () => {
   const defaults = { showSubfolders: true, showHeadless: false, resumeFlags: "" };
@@ -20,7 +21,7 @@ it("keeps what another tab changed in the meantime", async () => {
   type Change = (part: Partial<Preferences>) => void;
   const open = async (): Promise<{ now: () => Preferences; change: Change }> => {
     let latest: readonly [Preferences, Change] | null = null;
-    await act(() => { render(h(function Tab() { latest = usePreferences(); return null; }, null), document.createElement("div")); });
+    await act(() => { render(h(function Tab() { latest = usePreferences(); return null; }, null), testRoot()); });
     const get = (): readonly [Preferences, Change] => { if (latest === null) throw new Error("not rendered"); return latest; };
     return { now: () => get()[0], change: (part) => { get()[1](part); } };
   };

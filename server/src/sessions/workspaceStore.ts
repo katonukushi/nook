@@ -37,6 +37,7 @@ export interface WorkspaceStoreOptions {
   readonly configFolder: string;
   readonly dataFolder: string | null;
   readonly registry: Registry;
+  readonly cleanupDays?: () => Promise<number>;
 }
 
 /** The first `cwd` comes within the first lines, but a large system prompt can come before it. */
@@ -71,7 +72,7 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
 
   const storeFor = (path: string): SessionStore => createSessionStore({
     folder: path, displayPath: options.display(path), label: path === folder ? null : relative(folder, path),
-    configFolder, dataFolder, registry,
+    configFolder, dataFolder, registry, ...(options.cleanupDays === undefined ? {} : { cleanupDays: options.cleanupDays }),
   });
   const own = storeFor(folder);
   const stores = new Map<string, SessionStore>([[folder, own]]);

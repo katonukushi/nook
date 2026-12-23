@@ -1,0 +1,13 @@
+.dock {
+  position: sticky; z-index: 2; bottom: var(--space-24); flex: none; margin: 0 auto var(--space-24);
+  display: flex; align-items: center; gap: var(--space-12);
+  width: 100%; max-width: 720px; min-height: 50px;
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-floating);
+  background: var(--surface-floating); box-shadow: var(--shadow-floating);
+}
+.dock__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dock__command { overflow-wrap: anywhere; }
+.dock__id { white-space: nowrap; }
+.dock__note { color: var(--text-secondary); }
+.dock__note--end { padding-right: var(--space-16); }

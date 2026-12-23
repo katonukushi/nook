@@ -3,6 +3,7 @@ import { render } from "preact";
 import { expect, it, vi } from "vitest";
 import { parseSessionId, type NookApi } from "@nook/contract";
 import { App } from "./app";
+import { testRoot } from "../testRoot";
 
 const ID = parseSessionId("3b9e2f1a-7c4d-4e8b-9a6f-1d2c3e4f5a6b");
 
@@ -22,7 +23,7 @@ it("says so when a linked session does not exist, even if the list arrives later
     search: () => Promise.resolve([]),
     subscribe: () => () => undefined,
   };
-  const root = document.createElement("div");
+  const root = testRoot();
   render(<App api={api} />, root);
   await new Promise((resolve) => { setTimeout(resolve, 50); }); // The session fails first.
   arrive();
