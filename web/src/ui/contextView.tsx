@@ -121,6 +121,11 @@ export function settingLine(fix: string): string {
   return spaced(JSON.parse(fix)).replace(/^\{ (.*) \}$/s, "$1");
 }
 
+/** The name twice in one file would silently drop the first one, and with it rules that protect you. */
+function settingKey(fix: string): string {
+  return /^"[^"]+"/.exec(settingLine(fix))?.[0] ?? "it";
+}
+
 const FRICTION_COLUMNS: readonly Column[] = [
   { label: "What Claude wanted", kind: "name" }, { label: "Newest session", kind: "wide" }, { label: "Times", kind: "number" }, { label: "Sessions", kind: "number" }, { label: "Last", kind: "last" },
 ];
@@ -143,14 +148,14 @@ function Friction({ rows, now, onSession }: { readonly rows: readonly FrictionGr
                 ? <button type="button" class="wanted type-code" aria-pressed={group === shown} title={`${title}\nClick for its setting`} onClick={() => { setChosen(group.subject); }}>{group.subject}</button>
                 : <span class="type-code" title={title}>{group.subject}</span>,
               newest === undefined ? <></> : <button type="button" class="link" title={newest.title} onClick={() => { onSession(newest.id); }}>{newest.title}</button>,
-              <>{group.count}</>,
+              <>{group.count.toLocaleString("en-US")}</>,
               <>{group.sessions.length}</>,
               <>{dayAgo(group.lastAt, now)}</>,
             ],
           };
         })}
       />
-      {shown?.fix != null && <Snippet label={`To allow ${shown.subject}, add to .claude/settings.json`} text={settingLine(shown.fix)} />}
+      {shown?.fix != null && <Snippet label={`To allow ${shown.subject}, merge into .claude/settings.json and keep what ${settingKey(shown.fix)} already has there`} text={settingLine(shown.fix)} />}
     </>
   );
 }

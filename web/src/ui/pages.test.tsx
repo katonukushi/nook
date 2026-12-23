@@ -32,6 +32,7 @@ it("shows the setting of the row you choose", async () => {
   const root = await show("permissions");
   const setting = (): string | undefined => texts(root, ".section:first-child .snippet code")[0];
   expect(setting()).toContain("api.example-rail.eu");
+  expect(texts(root, ".section:first-child .snippet__label")[0]).toContain('keep what "sandbox" already has');
   void act(() => { root.querySelectorAll<HTMLButtonElement>(".wanted")[1]?.click(); });
   expect(setting()).toContain("rates.csv");
   expect(texts(root, '.wanted[aria-pressed="true"]')).toEqual(["~/workspaces/shared/rates.csv"]);

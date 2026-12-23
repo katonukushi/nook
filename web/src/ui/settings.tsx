@@ -92,9 +92,9 @@ export function Settings(props: {
           <div>
             <Row label="Claude Code" note={settings.configured ? "Set by CLAUDE_CONFIG_DIR." : "The default; CLAUDE_CONFIG_DIR is not set."}>{settings.configFolder}</Row>
             <Row label="This workspace" note={settings.projectFolder}>{plural(settings.transcripts, "transcript")}</Row>
-            {health.lines === 0
+            {sessions.length > 0 && (health.lines === 0
               ? <Row label="Transcripts nook understands" note={`Written by Claude Code ${health.claudeVersion ?? "of an unknown version"}.`}>All</Row>
-              : <Row label="Transcripts nook understands" note={`${plural(health.lines, "line")} in ${plural(health.sessions, "session")} ${health.lines === 1 ? "was" : "were"} skipped: ${kinds}. Newest version here: Claude Code ${health.claudeVersion ?? "unknown"}.`}>{`All but ${plural(health.lines, "line")}`}</Row>}
+              : <Row label="Transcripts nook understands" note={`${plural(health.lines, "line")} in ${plural(health.sessions, "session")} ${health.lines === 1 ? "was" : "were"} skipped: ${kinds}. Newest version here: Claude Code ${health.claudeVersion ?? "unknown"}.`}>{`All but ${plural(health.lines, "line")}`}</Row>)}
           </div>
           {health.lines > 0 && <Snippet label="For a GitHub issue: kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />}
         </Section>
