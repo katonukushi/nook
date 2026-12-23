@@ -5,9 +5,9 @@
  */
 import {
   CAPABILITY_KINDS, COPY_STATES, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, HINT_TOPICS, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
-  type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type Hint, type InstructionFile,
+  type ActivityStep, type AllWorkspaces, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type Hint, type InstructionFile,
   type InstructionsCheck, type Kept, type Message, type MessageId, type NookSettings, type SearchHit, type ServerEvent, type SessionDetail, type SessionFacts,
-  type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type Workspace, type WorkspaceContext,
+  type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type SharedCapability, type Workspace, type WorkspaceContext,
 } from "./contract.ts";
 
 export class DecodeError extends Error {
@@ -271,6 +271,30 @@ export function decodeWorkspaceContext(value: unknown, at = "context"): Workspac
     atStart: list(obj, "atStart", at, decodePart),
     capabilities: list(obj, "capabilities", at, decodeCapability),
     friction: list(obj, "friction", at, decodeFriction),
+    hints: list(obj, "hints", at, decodeHint),
+  };
+}
+
+function decodeShared(value: unknown, at: string): SharedCapability {
+  const obj = record(value, at);
+  return {
+    kind: oneOf(["skill", "server"] as const, obj["kind"], `${at}.kind`),
+    name: str(obj, "name", at),
+    tools: nullable(obj, "tools", at, num),
+    chars: num(obj, "chars", at),
+    inContext: num(obj, "inContext", at),
+    uses: num(obj, "uses", at),
+    usedIn: strings(obj, "usedIn", at),
+    lastUsedAt: nullable(obj, "lastUsedAt", at, date),
+  };
+}
+
+export function decodeAllWorkspaces(value: unknown, at = "workspaces"): AllWorkspaces {
+  const obj = record(value, at);
+  return {
+    workspaces: num(obj, "workspaces", at),
+    sessions: num(obj, "sessions", at),
+    capabilities: list(obj, "capabilities", at, decodeShared),
     hints: list(obj, "hints", at, decodeHint),
   };
 }

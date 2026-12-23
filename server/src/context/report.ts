@@ -28,7 +28,7 @@ const BUILT_IN_AGENTS = new Set(["claude", "claude-code-guide", "Explore", "gene
 
 const refOf = (record: SessionRecord): SessionRef => ({ id: record.summary.id, title: record.summary.title });
 /** Four characters per token is rough, so nook always says "about". */
-const tokens = (chars: number): string => `about ${(Math.round(chars / 40) * 10).toLocaleString("en-US")} tokens`;
+export const tokens = (chars: number): string => `about ${(Math.round(chars / 40) * 10).toLocaleString("en-US")} tokens`;
 
 async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }
@@ -130,7 +130,7 @@ function tally(records: readonly SessionRecord[], offered: (facts: Facts) => Rea
 }
 
 /** Tool names and server instructions of one session, added up per server. */
-function serversOf(facts: Facts): ReadonlyMap<string, number> {
+export function serversOf(facts: Facts): ReadonlyMap<string, number> {
   const servers = new Map(facts.servers);
   for (const [tool, chars] of facts.tools) {
     const server = serverOf(tool);
@@ -139,7 +139,7 @@ function serversOf(facts: Facts): ReadonlyMap<string, number> {
   return servers;
 }
 
-function usedServers(facts: Facts): ReadonlyMap<string, Used> {
+export function usedServers(facts: Facts): ReadonlyMap<string, Used> {
   const servers = new Map<string, Used>();
   for (const [tool, { count, lastAt }] of facts.usedTools) {
     const server = serverOf(tool);
@@ -238,7 +238,7 @@ function frictionGroups(options: ReportOptions): readonly FrictionGroup[] {
 // ---------- Hints ----------
 
 /** Too few sessions say nothing about what is never used. */
-const ENOUGH_SESSIONS = 3;
+export const ENOUGH_SESSIONS = 3;
 
 function hints(options: ReportOptions, all: readonly Capability[], friction: readonly FrictionGroup[]): readonly Hint[] {
   const found: Hint[] = [];

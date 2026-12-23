@@ -1,10 +1,10 @@
 /**
  * What Claude reads, can use and really uses in this workspace, and what gets in its way.
- * Figma: Context, with the tabs Instructions, Skills and tools, Permissions.
+ * Figma: Context, with the tabs Instructions, Skills and tools, Permissions, All workspaces.
  */
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import type { Capability, CapabilityKind, ContextPart, FrictionCause, FrictionGroup, SessionId, WorkspaceContext } from "@nook/contract";
+import type { AllWorkspaces, Capability, CapabilityKind, ContextPart, FrictionCause, FrictionGroup, Hint, SessionId, SharedCapability, WorkspaceContext } from "@nook/contract";
 import { aboutTokens, plural, tokenCount } from "../core/numbers";
 import { dayAgo, timeAgo } from "../core/time";
 import { CONTEXT_TABS, type ContextTab } from "../core/view";
@@ -16,7 +16,7 @@ import { Table, type Column } from "./table";
 import { Tabs, Toolbar } from "./toolbar";
 import "./contextView.css";
 
-const TAB_LABEL: Readonly<Record<ContextTab, string>> = { instructions: "Instructions", tools: "Skills and tools", permissions: "Permissions" };
+const TAB_LABEL: Readonly<Record<ContextTab, string>> = { instructions: "Instructions", tools: "Skills and tools", permissions: "Permissions", workspaces: "All workspaces" };
 
 export interface ContextProps {
   readonly context: WorkspaceContext;
@@ -50,6 +50,12 @@ function capabilityCells(c: Capability, unit: string, sessions: number, now: num
   ];
 }
 
+function Hints({ hints }: { readonly hints: readonly Hint[] }): JSX.Element | null {
+  return hints.length === 0 ? null : (
+    <div class="notices">{hints.map(({ title, text }) => <Notice key={title} kind="neutral" title={title}><span class="type-interface">{text}</span></Notice>)}</div>
+  );
+}
+
 const LARGEST = 4;
 
 /** The largest parts, and the rest as one. */
@@ -65,12 +71,9 @@ function Tools({ context, now }: ContextProps): JSX.Element {
   const total = context.atStart.reduce((sum, part) => sum + part.chars, 0);
   const parts = foldParts(context.atStart);
   const largest = Math.max(1, ...parts.map((part) => part.chars));
-  const hints = context.hints.filter((h) => h.about === "tools");
   return (
     <Page wide>
-      {hints.length > 0 && (
-        <div class="notices">{hints.map(({ title, text }) => <Notice key={title} kind="neutral" title={title}><span class="type-interface">{text}</span></Notice>)}</div>
-      )}
+      <Hints hints={context.hints.filter((h) => h.about === "tools")} />
       {parts.length > 0 && (
         <Section title="What fills the context before you type" note={`Newest session, ${aboutTokens(total)}`}>
           <ul class="parts type-interface">
@@ -172,9 +175,47 @@ function Permissions({ context, now, onSession }: ContextProps): JSX.Element {
   );
 }
 
+// ---------- All workspaces ----------
+
+const SHARED_COLUMNS: readonly Column[] = [
+  { label: "Name", kind: "name" }, { label: "Used in", kind: "wide" }, { label: "Tokens at start", kind: "number" }, { label: "In context", kind: "number" }, { label: "Used", kind: "last" },
+];
+
+const nameOf = (folder: string): string => folder.split("/").at(-1) ?? folder;
+
+function sharedCells(c: SharedCapability, unit: string, workspaces: number, now: number): readonly JSX.Element[] {
+  return [
+    <span class="type-code" title={c.tools === null ? c.name : `${c.name}: ${plural(c.tools, "tool")}`}>{c.kind === "skill" ? `/${c.name}` : c.name}</span>,
+    c.usedIn.length === 0 ? <>Nowhere</> : <span title={c.usedIn.join("\n")}>{c.usedIn.map(nameOf).join(", ")}</span>,
+    <>{tokenCount(c.chars)}</>,
+    <>{`${String(c.inContext)} of ${String(workspaces)}`}</>,
+    c.lastUsedAt === null ? <>Never</> : <>{plural(c.uses, unit)}, {timeAgo(c.lastUsedAt, now)}</>,
+  ];
+}
+
+function Everywhere({ all, error, now }: { readonly all: AllWorkspaces | null; readonly error: string | null; readonly now: number }): JSX.Element {
+  if (all === null) {
+    return <Page wide><p class="empty-page type-interface">{error === null ? "Reading the sessions of every workspace. The first time takes a few seconds." : `Could not load this: ${error}`}</p></Page>;
+  }
+  return (
+    <Page wide>
+      <Hints hints={all.hints} />
+      {KINDS.map(({ kind, title, unit }) => {
+        const rows = all.capabilities.filter((c) => c.kind === kind);
+        return rows.length === 0 ? null : (
+          <Section key={kind} title={title}>
+            <Table columns={SHARED_COLUMNS} rows={rows.map((c) => ({ key: c.name, cells: sharedCells(c, unit, all.workspaces, now) }))} />
+          </Section>
+        );
+      })}
+      {all.capabilities.length === 0 && <p class="empty-page type-interface">No session has recorded its tools yet.</p>}
+    </Page>
+  );
+}
+
 // ---------- The page ----------
 
-function noteOf(tab: ContextTab, context: WorkspaceContext): string {
+function noteOf(tab: ContextTab, context: WorkspaceContext, all: AllWorkspaces | null): string {
   const sessions = plural(context.sessions, "session");
   switch (tab) {
     case "instructions": {
@@ -183,17 +224,34 @@ function noteOf(tab: ContextTab, context: WorkspaceContext): string {
     }
     case "tools": return `From ${sessions}`;
     case "permissions": return `${plural(context.friction.reduce((sum, f) => sum + f.count, 0), "interruption")} in ${sessions}`;
+    case "workspaces": return all === null ? "" : `From ${plural(all.sessions, "session")} in ${plural(all.workspaces, "workspace")}`;
   }
 }
 
-export function ContextView(props: ContextProps & { readonly tab: ContextTab; readonly onTab: (tab: ContextTab) => void }): JSX.Element {
-  const { tab, onTab, context } = props;
+export interface ContextViewProps extends ContextProps {
+  readonly tab: ContextTab;
+  readonly onTab: (tab: ContextTab) => void;
+  /** Null until it was read, which happens only when its tab is open. */
+  readonly all: AllWorkspaces | null;
+  readonly error: string | null;
+}
+
+export function ContextView(props: ContextViewProps): JSX.Element {
+  const { tab, onTab, context, all } = props;
+  const page = (): JSX.Element => {
+    switch (tab) {
+      case "instructions": return <Instructions {...props} />;
+      case "tools": return <Tools {...props} />;
+      case "permissions": return <Permissions {...props} />;
+      case "workspaces": return <Everywhere {...props} />;
+    }
+  };
   return (
     <>
       <Toolbar title="Context" tabs={<Tabs label="Context" tabs={CONTEXT_TABS.map((id) => ({ id, label: TAB_LABEL[id] }))} open={tab} onOpen={onTab} />}>
-        <span class="toolbar__note type-interface">{noteOf(tab, context)}</span>
+        <span class="toolbar__note type-interface">{noteOf(tab, context, all)}</span>
       </Toolbar>
-      {tab === "instructions" ? <Instructions {...props} /> : tab === "tools" ? <Tools {...props} /> : <Permissions {...props} />}
+      {page()}
     </>
   );
 }

@@ -4,7 +4,7 @@
  */
 import type { JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { NookApi, NookSettings, SessionDetail, SessionSummary, Workspace, WorkspaceContext } from "@nook/contract";
+import type { AllWorkspaces, NookApi, NookSettings, SessionDetail, SessionSummary, Workspace, WorkspaceContext } from "@nook/contract";
 import { findScenario, type MockApi, type ScenarioId } from "../api/mock";
 import { createRefresher, type Refresher } from "../core/refresher";
 import { usePreferences } from "../core/preference";
@@ -63,6 +63,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [settings, setSettings] = useState<NookSettings | null>(null);
   const [preferences, setPreference] = usePreferences();
   const [context, setContext] = useState<WorkspaceContext | null>(null);
+  const [allWorkspaces, setAllWorkspaces] = useState<AllWorkspaces | null>(null);
   /** Why the workspace could not be read, and why the open view could not: one must not clear the other. */
   const [error, setError] = useState<string | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
@@ -83,6 +84,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const view = sessions?.length === 0 && (chosen === null || chosen.kind === "session") ? null : chosen ?? first;
   const openId = view?.kind === "session" ? view.id : null;
   const contextOpen = view?.kind === "context";
+  const allOpen = view?.kind === "context" && view.tab === "workspaces";
   const settingsOpen = view?.kind === "settings";
 
   /** Reads whatever is on screen again. */
@@ -122,6 +124,9 @@ export function App({ api, mock }: AppProps): JSX.Element {
         } else if (openId === null) {
           const c = await api.getContext();
           if (live) setContext(c);
+          // Only for its own tab: it looks at every transcript on this computer.
+          const all = allOpen ? await api.getAllWorkspaces() : null;
+          if (live && all !== null) setAllWorkspaces(all);
         } else {
           const d = await api.getSession(openId);
           if (live) setDetail(d);
@@ -132,7 +137,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     refresher.current = next;
     next.run();
     return () => { live = false; next.stop(); refresher.current = null; };
-  }, [api, openId, contextOpen, settingsOpen, scenario]);
+  }, [api, openId, contextOpen, allOpen, settingsOpen, scenario]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
@@ -194,6 +199,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     { group: "Places", label: "Context", note: "What Claude reads and can use here", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "instructions" }); } } },
     { group: "Places", label: "Skills and tools", note: "What fills the context, and what is never used", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "tools" }); } } },
     { group: "Places", label: "Permissions", note: "What stopped Claude, and the setting that allows it", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "permissions" }); } } },
+    { group: "Places", label: "All workspaces", note: "Which skills and servers you use where, and which nowhere", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "workspaces" }); } } },
     { group: "Places", label: "Settings", icon: <SettingsIcon />, action: { run: () => { open({ kind: "settings" }); } } },
     ...(carryOn === null ? [] : [{ group: "Commands", label: "Copy the command to resume this session", note: carryOn, icon: <TerminalIcon />, action: { copy: carryOn } } as const]),
     ...(shownSession === null ? [] : [{ group: "Commands", label: detailsOpen ? "Hide the session details" : "Show the session details", icon: <DetailsIcon />, action: { run: () => { setDetailsOpen(!detailsOpen); } } } as const]),
@@ -216,7 +222,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     if (view.kind === "context") {
       return context === null ? waiting : (
         <ContextView
-          context={context} now={now} tab={view.tab}
+          context={context} all={allWorkspaces} error={viewError} now={now} tab={view.tab}
           onTab={(tab) => { open({ kind: "context", tab }); }}
           onSession={(id) => { open({ kind: "session", id }); }}
         />

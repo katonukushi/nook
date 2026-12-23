@@ -8,7 +8,7 @@ import {
   type Message, type NookApi, type NookSettings, type ServerEvent, type SessionDetail, type SessionId, type SessionSummary, type Workspace,
 } from "@nook/contract";
 import type { View } from "../core/view.ts";
-import { sampleContext } from "./mockContext.ts";
+import { sampleAllWorkspaces, sampleContext } from "./mockContext.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -123,6 +123,7 @@ export const SCENARIOS = [
   { id: "instructions", label: "Context: instructions", view: { kind: "context", tab: "instructions" } },
   { id: "tools", label: "Context: skills and tools", view: { kind: "context", tab: "tools" } },
   { id: "permissions", label: "Context: permissions", view: { kind: "context", tab: "permissions" } },
+  { id: "workspaces", label: "Context: all workspaces", view: { kind: "context", tab: "workspaces" } },
   { id: "settings", label: "Settings", view: { kind: "settings" } },
 ] as const satisfies readonly { id: string; label: string; view: View | null }[];
 
@@ -193,6 +194,7 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
     async listSessions() { await wait(); return summaries(scenario, now); },
     async getSession(id) { await wait(); return detail(id); },
     async getContext() { await wait(); return sampleContext(now, { hotel: ids.hotel, lisbon: ids.lisbon, rail: ids.rail }); },
+    async getAllWorkspaces() { await wait(); return sampleAllWorkspaces(now); },
     async getSettings() { await wait(); return sampleSettings; },
     async search(query) {
       await wait();

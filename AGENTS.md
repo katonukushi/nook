@@ -31,6 +31,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 - `server/src/sessions/`: transcripts to conversation (`parse.ts`), to numbers (`facts.ts`), what stopped a tool call (`outcome.ts`), running sessions (`registry.ts`), one folder's sessions (`store.ts`), the workspace with its subfolders (`workspaceStore.ts`).
 - `server/src/context/`: which Markdown files Claude reads (`files.ts`) and the report behind Context in the sidebar (`report.ts`), explained in [`docs/context.md`](docs/context.md).
+  `everywhere.ts` is the only code that looks beyond the open folder: only names and numbers may leave it.
 - `server/src/live.ts` polls for changes; `restore.ts` is `nook restore`.
 - `server/src/settings.ts` reports what the settings screen shows; choices about the view (`web/src/core/preference.ts`) and what you have seen (`lastSeen.ts`) stay in the browser.
 - Not built yet: the cleanup warning (#10).

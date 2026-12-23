@@ -4,7 +4,7 @@
  */
 import { isSessionId, type SessionId } from "@nook/contract";
 
-export const CONTEXT_TABS = ["instructions", "tools", "permissions"] as const;
+export const CONTEXT_TABS = ["instructions", "tools", "permissions", "workspaces"] as const;
 export type ContextTab = (typeof CONTEXT_TABS)[number];
 
 export type View =

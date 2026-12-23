@@ -117,6 +117,9 @@ A marker can apply on top of a state.
 **Offered / used**
 : A skill, server or tool is **offered** when it is in a session's context, and **used** when Claude called it.
 
+**In context (all workspaces)**
+: The newest session of a workspace had it. What is turned off since does not count, what was used once still does.
+
 **Interruption**
 : Something stopped a tool call or made Claude wait: the sandbox, a rule, auto mode, a hook, you, or a missing program.
 
