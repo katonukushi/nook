@@ -118,10 +118,11 @@ interface Cached {
 
 const NEWLINE = 0x0a;
 
-/** Reads a growing JSONL file, each byte once. */
+/** Reads a growing JSONL file, each byte once: looks at the same file wait for each other, because they feed one reader. */
 function createFileReader(folder: string): (file: string) => Promise<Cached | null> {
   const cache = new Map<string, Cached>();
-  return async (file) => {
+  const latest = new Map<string, Promise<Cached | null>>();
+  const look = async (file: string): Promise<Cached | null> => {
     let info;
     try { info = await stat(file); } catch { cache.delete(file); return null; }
     if (!info.isFile()) return null;
@@ -145,6 +146,12 @@ function createFileReader(folder: string): (file: string) => Promise<Cached | nu
     cache.set(file, next);
     return next;
   };
+  return async (file) => {
+    const before = latest.get(file);
+    const mine = before === undefined ? look(file) : before.then(() => look(file), () => look(file));
+    latest.set(file, mine);
+    try { return await mine; } finally { if (latest.get(file) === mine) latest.delete(file); }
+  };
 }
 
 export function createSessionStore(options: SessionStoreOptions): SessionStore {
@@ -153,8 +160,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const backupEveryMs = options.backupEveryMs ?? 30_000;
   const readTranscript = createFileReader(options.folder);
   const readSubagent = createFileReader(options.folder);
-  /** The version of each transcript that is in the backup, and when it was copied. */
-  const copied = new Map<SessionId, { readonly version: string; readonly at: number }>();
+  /** The version of each transcript that is in the backup, and when it was copied. A failed copy has no version. */
+  const copied = new Map<SessionId, { readonly version: string | null; readonly at: number }>();
   let stamps: ReadonlyMap<SessionId, string> = new Map();
   const backup = options.dataFolder === null ? null : openBackup({
     dataFolder: options.dataFolder,
@@ -169,9 +176,12 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (backup === null || loaded.parsed.messages.length === 0) return;
     const last = copied.get(id);
     const version = versionOf(loaded);
-    if (last?.version === version || (growing && last !== undefined && Date.now() - last.at < backupEveryMs)) return;
+    if (last?.version === version || ((growing || last?.version === null) && last !== undefined && Date.now() - last.at < backupEveryMs)) return;
     copied.set(id, { version, at: Date.now() });
-    try { backup.save(id, await readFile(file)); } catch (error) { console.error(`nook: could not back up ${id}:`, error); }
+    try { backup.save(id, await readFile(file)); } catch (error) {
+      copied.set(id, { version: null, at: Date.now() }); // Tried again later, not at every look.
+      console.error(`nook: could not back up ${id}:`, error);
+    }
   };
 
   const load = async (id: SessionId, growing: boolean): Promise<Cached | null> => {
@@ -243,7 +253,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       }
       // Archived: in the backup, but Claude Code's transcript is gone.
       for (const kept of backup?.list() ?? []) {
-        if (next.has(kept.id) || await load(kept.id, false) !== null) continue;
+        if (next.has(kept.id)) continue;
+        const still = await load(kept.id, false);
+        if (still !== null && still.size > 0) continue;
         sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless });
         next.set(kept.id, "archived");
       }
@@ -253,10 +265,11 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     async read(id) {
       const process = (await options.registry.read()).get(id);
       const loaded = await load(id, process !== undefined);
-      if (loaded !== null) {
+      // A transcript cut to nothing is as good as gone.
+      const kept = loaded === null || loaded.size === 0 ? archived(id) : null;
+      if (loaded !== null && kept === null) {
         return detail(summarize(id, loaded, process), loaded.parsed, loaded.size, process ?? null);
       }
-      const kept = archived(id);
       if (kept === null) return null;
       const described = describeTranscript(kept.parsed, new Date(0).toISOString());
       return detail(

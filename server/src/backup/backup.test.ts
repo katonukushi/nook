@@ -1,4 +1,4 @@
-import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -58,6 +58,49 @@ describe("nookDataFolder", () => {
     expect(nookDataFolder({ XDG_DATA_HOME: "/x" }, "linux", "/home/me")).toBe("/x/nook");
     expect(nookDataFolder({}, "linux", "/home/me")).toBe("/home/me/.local/share/nook");
     expect(nookDataFolder({}, "darwin", "/Users/me")).toBe("/Users/me/Library/Application Support/nook");
+  });
+});
+
+describe("a save that fails halfway", () => {
+  it("does not copy the same bytes twice when the index write failed", async () => {
+    let broken = false;
+    const backup = openBackup({
+      dataFolder: data, folder: FOLDER,
+      describe: () => { if (broken) throw new Error("disk full"); return { title: "t", updatedAt: "2026-03-02T09:00:00.000Z", headless: false, texts: [] }; },
+    });
+    opened.push(backup);
+    backup.save(ID, bytes("a\n"));
+    broken = true;
+    expect(() => backup.save(ID, bytes("a\nb\n"))).toThrow("disk full");
+    broken = false;
+    backup.save(ID, bytes("a\nb\nc\n"));
+    expect(await readFile(join(backup.folder, `${ID}.jsonl`), "utf8")).toBe("a\nb\nc\n");
+  });
+  it("completes a copy that was cut in the middle of a line", async () => {
+    const backup = backupFor();
+    const text = prompt("p1", "Plan a trip.");
+    backup.save(ID, bytes(text));
+    const more = text + reply("a2", "p1", "Alfama first.");
+    await writeFile(join(backup.folder, `${ID}.jsonl`), more.slice(0, text.length + 20));
+    backup.save(ID, bytes(more));
+    expect(await readFile(join(backup.folder, `${ID}.jsonl`), "utf8")).toBe(more);
+    expect(backup.list()[0]?.bytes).toBe(more.length);
+  });
+  it("writes the whole transcript when the copy was deleted while nook runs", async () => {
+    const backup = backupFor();
+    const text = prompt("p1", "Plan a trip.");
+    backup.save(ID, bytes(text));
+    await rm(join(backup.folder, `${ID}.jsonl`));
+    const more = text + reply("a2", "p1", "Alfama first.");
+    backup.save(ID, bytes(more));
+    expect(await readFile(join(backup.folder, `${ID}.jsonl`), "utf8")).toBe(more);
+  });
+});
+
+describe("the index file", () => {
+  it("is readable only by you", async () => {
+    backupFor().save(ID, bytes(prompt("p1", "x")));
+    for (const suffix of ["", "-wal", "-shm"]) expect((await stat(join(data, INDEX_FILE + suffix))).mode & 0o777).toBe(0o600);
   });
 });
 

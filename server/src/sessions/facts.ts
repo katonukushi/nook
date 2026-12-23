@@ -123,7 +123,8 @@ export function collectFacts(): FactsCollector {
         // "- name: description" per skill; a description may span lines.
         const listing = `\n${text(a, "content") ?? ""}`;
         const names = strings(a["names"]);
-        const starts = names.map((name) => listing.indexOf(`\n- ${name}`));
+        // "plan" must not find "plan-trip" or the plugin skill "plan:deep".
+        const starts = names.map((name) => [": ", ":\n", "\n"].map((end) => `${listing}\n`.indexOf(`\n- ${name}${end}`)).find((at) => at !== -1) ?? -1);
         for (const [i, name] of names.entries()) {
           const from = starts[i] ?? -1;
           const next = starts.filter((s) => s > from).reduce((min, s) => Math.min(min, s), listing.length);

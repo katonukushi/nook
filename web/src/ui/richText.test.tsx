@@ -30,6 +30,16 @@ describe("RichText (#32)", () => {
     expect(out).not.toContain('href="javascript');
     expect(out).toContain('<a href="https://ok.example" target="_blank" rel="noopener noreferrer">b</a>');
   });
+  it("keeps single line breaks", () => {
+    expect(html("one\ntwo")).toBe("<p>one<br>two</p>");
+  });
+  it("shows a reply it cannot draw as plain text instead of failing", () => {
+    for (const text of [`${">".repeat(3000)} deep`, `${"- ".repeat(400)}deep`, "x ".repeat(300_000)]) {
+      const root = document.createElement("div");
+      render(<RichText text={text} />, root);
+      expect(root.querySelector(".md-plain")?.textContent).toBe(text);
+    }
+  });
   it("shows characters as they were written", () => {
     expect(html("a & b < c \"d\"")).toBe('<p>a &amp; b &lt; c "d"</p>');
   });
