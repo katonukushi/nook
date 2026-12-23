@@ -47,7 +47,7 @@ For the session index (#11) the server uses Node's built-in `node:sqlite`.
 | `wrangler.jsonc` | At the root so the default commands work: Worker name `nook`, serves `web/dist/` as static assets; the empty `previews` block is required by `wrangler preview` (branch previews) |
 | `web/scripts/build.mjs` | Runs after the preview build: adds `_headers` and `404.html` to `web/dist/` |
 | `web/scripts/screenshots.mjs` | Serves `web/dist/` and saves every mock scenario at 1280×800 into `web/screenshots/` |
-| `.github/workflows/fullstack.yml` | The gate: `just check` and `just test` on every push and PR |
+| `.github/workflows/fullstack.yml` | The gate: `just check` and `just test` on every push and PR, and `nix build` of the `nook` command |
 | `.github/workflows/frontend.yml` | Screenshots for front-end changes, uploaded as `ui-screenshots` |
 
 ## Locally
