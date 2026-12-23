@@ -40,8 +40,9 @@ export function SessionView({ session, workspace, now, resumeFlags, detailsOpen,
         <Toolbar title={title} note={factsLine(session, now)}>
           <IconButton label="Session details" keys="⌘I" open={detailsOpen} onClick={() => { onDetails(!detailsOpen); }}><DetailsIcon /></IconButton>
         </Toolbar>
-        <Conversation session={session} now={now} jump={jump} onCurrent={setCurrent} />
-        <Dock session={session} resumeFlags={resumeFlags} now={now} />
+        <Conversation session={session} now={now} jump={jump} onCurrent={setCurrent}>
+          <Dock session={session} resumeFlags={resumeFlags} now={now} />
+        </Conversation>
       </div>
       {detailsOpen && (
         <Details

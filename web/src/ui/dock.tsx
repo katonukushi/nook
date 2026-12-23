@@ -37,7 +37,7 @@ function Running({ session, now }: { readonly session: SessionDetail; readonly n
 function useEnter(run: () => void): void {
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
-      if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target !== document.body) return;
+      if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target !== document.body || window.getSelection()?.isCollapsed === false) return;
       e.preventDefault();
       run();
     };

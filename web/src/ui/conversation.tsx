@@ -2,7 +2,7 @@
  * Figma: Conversation. A session reads like a log: the time in the margin, your prompt as the
  * heading, the reply under it, and Claude's steps as one line. Opening steps is visual, so it stays here.
  */
-import { Fragment, type JSX } from "preact";
+import { Fragment, type ComponentChildren, type JSX } from "preact";
 import { memo } from "preact/compat";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ActivityStep, Message, MessageId, SessionDetail } from "@nook/contract";
@@ -173,13 +173,17 @@ function NewSince(): JSX.Element {
   return <p class="new-since type-caption">New since you last looked</p>;
 }
 
-/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top. */
+/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top and the dock the bottom. */
 function uncover(scroller: HTMLElement, focused: EventTarget | null): void {
   if (!(focused instanceof HTMLElement) || !focused.matches(":focus-visible")) return;
-  const prompt = focused.closest(".turn")?.querySelector(".prompt");
-  if (prompt == null || prompt.contains(focused)) return;
-  const covered = prompt.getBoundingClientRect().bottom - focused.getBoundingClientRect().top;
-  if (covered > 0) scroller.scrollTop -= covered + FOCUS_GAP;
+  const turn = focused.closest(".turn");
+  const prompt = turn?.querySelector(".prompt");
+  if (turn === null || prompt?.contains(focused) === true) return;
+  const at = focused.getBoundingClientRect();
+  const above = (prompt?.getBoundingClientRect().bottom ?? at.top) - at.top;
+  const below = at.bottom - (scroller.querySelector(".dock")?.getBoundingClientRect().top ?? at.bottom);
+  if (above > 0) scroller.scrollTop -= above + FOCUS_GAP;
+  else if (below > 0) scroller.scrollTop += below + FOCUS_GAP;
 }
 
 /** Room for the focus ring. */
@@ -201,13 +205,15 @@ export interface ConversationProps {
   readonly jump?: Jump | null;
   /** Says which prompt is on screen: the one that stays on top, or the last one at the end. */
   readonly onCurrent?: (id: MessageId | null) => void;
+  /** The dock. */
+  readonly children?: ComponentChildren;
 }
 
 /**
  * Opens at the newest message and follows new ones as they arrive, unless the user
  * has scrolled up to read (#33). Remounted per session, so each one opens at its end.
  */
-export function Conversation({ session, now, jump = null, onCurrent }: ConversationProps): JSX.Element {
+export function Conversation({ session, now, jump = null, onCurrent, children }: ConversationProps): JSX.Element {
   const { messages, process, summary } = session;
   const newSince = useNewSince(summary.id, messages);
   const scroller = useRef<HTMLDivElement>(null);
@@ -304,6 +310,7 @@ export function Conversation({ session, now, jump = null, onCurrent }: Conversat
         ))}
         {busy && <p class="now type-interface" role="status"><StateDot marker="running" />{summary.doing ?? "Working"}</p>}
       </div>
+      {children}
     </div>
   );
 }

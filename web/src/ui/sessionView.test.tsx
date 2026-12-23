@@ -63,6 +63,12 @@ describe("the dock", () => {
     document.body.append(button);
     press(button, { key: "Enter" });
     press(document.body, { key: "Enter", metaKey: true });
+    const selected = document.createElement("p");
+    selected.textContent = "a word";
+    document.body.append(selected);
+    window.getSelection()?.selectAllChildren(selected);
+    press(document.body, { key: "Enter" });
+    window.getSelection()?.removeAllRanges();
     expect(writeText).not.toHaveBeenCalled();
     press(document.body, { key: "Enter" });
     expect(writeText).toHaveBeenCalledExactlyOnceWith(`${session.restoreCommand ?? ""} && ${session.resumeCommand}`);
