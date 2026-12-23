@@ -2,13 +2,12 @@
  * Figma: Sidebar (nook 1.0): the workspace, search and Context on top, the sessions in between, Settings at the bottom.
  * A row has a dot and a coloured word only when it needs a look.
  */
-import type { JSX } from "preact";
-import { useMemo, useState } from "preact/hooks";
-import type { NookApi, SearchHit, SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
+import type { JSX, RefObject } from "preact";
+import { useEffect, useRef } from "preact/hooks";
+import type { SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
 import { plural } from "../core/numbers";
 import type { Preferences } from "../core/preference";
-import { useSearch } from "../core/search";
-import { arrange } from "../core/sessionList";
+import { arrange, neighbour, SESSION_STATES_IN_ORDER } from "../core/sessionList";
 import { relativeTime } from "../core/time";
 import { useCopy } from "./copyButton";
 import { ContextIcon, SearchIcon, SettingsIcon } from "./icons";
@@ -37,10 +36,8 @@ function SessionRow(props: {
   readonly open: boolean;
   readonly now: number;
   readonly onOpen: (id: SessionId) => void;
-  /** Where the search found it, when that is not the title. */
-  readonly snippet?: SearchHit["snippet"];
 }): JSX.Element {
-  const { session, open, now, onOpen, snippet } = props;
+  const { session, open, now, onOpen } = props;
   const marker = markerOf(session);
   const second = secondLine(session, marker);
   return (
@@ -58,7 +55,6 @@ function SessionRow(props: {
           <span class="row__time type-caption">{relativeTime(session.updatedAt, now)}</span>
         </span>
         {second !== "" && <span class="row__second type-caption">{second}</span>}
-        {snippet !== undefined && <span class="row__snippet type-caption">{snippet.map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}</span>}
       </span>
     </button>
   );
@@ -97,14 +93,31 @@ function Place(props: { readonly icon: JSX.Element; readonly label: string; read
   );
 }
 
-const GROUPS: readonly { readonly label: string; readonly state: SessionState }[] = [
-  { label: "Running", state: "running" },
-  { label: "Earlier", state: "ended" },
-  { label: "Archived from backup", state: "archived" },
-];
+const GROUPS: Readonly<Record<SessionState, string>> = { running: "Running", ended: "Earlier", archived: "Archived from backup" };
+
+/** ↑ and ↓ go to the next session, from the list or while no control has the focus. */
+function useArrows(visible: readonly SessionSummary[], openId: SessionId | null, onOpen: (id: SessionId) => void): RefObject<HTMLElement> {
+  const list = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => {
+      const inList = e.target instanceof Node && list.current?.contains(e.target) === true;
+      if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || (!inList && e.target !== document.body)) return;
+      e.preventDefault();
+      const next = neighbour(visible, openId, e.key === "ArrowDown" ? 1 : -1);
+      if (next === undefined) return;
+      onOpen(next.id);
+      requestAnimationFrame(() => {
+        const row = list.current?.querySelector<HTMLElement>(".row--open");
+        if (inList) row?.focus(); else row?.scrollIntoView({ block: "nearest" });
+      });
+    };
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("keydown", key); };
+  }, [visible, openId, onOpen]);
+  return list;
+}
 
 export function Sidebar(props: {
-  readonly api: NookApi;
   readonly workspace: Workspace;
   readonly sessions: readonly SessionSummary[];
   readonly openId: SessionId | null;
@@ -116,52 +129,34 @@ export function Sidebar(props: {
   readonly settingsOpen: boolean;
   readonly preferences: Preferences;
   readonly onPreference: (change: Partial<Preferences>) => void;
+  readonly onSearch: () => void;
   readonly onContext: () => void;
   readonly onSettings: () => void;
 }): JSX.Element {
-  const { api, workspace, sessions, openId, contextOpen, now, hints, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
-  const [query, setQuery] = useState("");
+  const { workspace, sessions, openId, contextOpen, now, hints, settingsOpen, preferences, onPreference, onOpen, onSearch, onContext, onSettings } = props;
   const { showHeadless, showSubfolders } = preferences;
-  // The clock is part of it: a running session is copied, and so searchable, every 30 seconds.
-  const changed = useMemo(() => [sessions, now], [sessions, now]);
-  const { hits, state: searchState } = useSearch(api, query, changed);
-  const { visible, found, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId, hits });
+  const { visible, hidden } = arrange(sessions, { query: "", showHeadless, showSubfolders, openId });
   const headless = sessions.some((s) => s.headless);
+  const list = useArrows(visible, openId, onOpen);
 
   return (
     <aside class="sidebar">
       <WorkspaceHead workspace={workspace} />
-      <label class="search">
-        <SearchIcon />
-        <input
-          class="search__field type-interface"
-          type="search"
-          placeholder="Search"
-          aria-label="Search this workspace"
-          value={query}
-          onInput={(e) => { setQuery(e.currentTarget.value); }}
-        />
-      </label>
+      <button type="button" class="search type-interface" aria-keyshortcuts="Meta+K Control+K" onClick={onSearch}>
+        <SearchIcon /><span class="search__label">Search</span><kbd class="key type-caption">⌘K</kbd>
+      </button>
       <Place icon={<ContextIcon />} label="Context" open={contextOpen} onOpen={onContext} {...(hints === null || hints === 0 ? {} : { note: plural(hints, "hint") })} />
-      <nav class="session-list" aria-label="Sessions">
-        {GROUPS.map((group) => {
-          const rows = visible.filter((s) => s.state === group.state);
+      <nav class="session-list" aria-label="Sessions" ref={list}>
+        {SESSION_STATES_IN_ORDER.map((state) => {
+          const rows = visible.filter((s) => s.state === state);
           if (rows.length === 0) return null;
           return (
-            <section key={group.state}>
-              <h2 class="group-label type-caption">{group.label}</h2>
+            <section key={state}>
+              <h2 class="group-label type-caption">{GROUPS[state]}</h2>
               {rows.map((s) => <SessionRow key={s.id} session={s} open={s.id === openId} now={now} onOpen={onOpen} />)}
             </section>
           );
         })}
-        {found.length > 0 && (
-          <section>
-            <h2 class="group-label type-caption">In conversations</h2>
-            {found.map(({ session, snippet }) => <SessionRow key={session.id} session={session} snippet={snippet} open={session.id === openId} now={now} onOpen={onOpen} />)}
-          </section>
-        )}
-        {searchState === "failed" && <p class="empty-search type-interface" role="status">Could not search the conversations. Only titles are filtered.</p>}
-        {visible.length === 0 && hidden === 0 && searchState === "done" && found.length === 0 && query.trim() !== "" && <p class="empty-search type-interface">No sessions match.</p>}
         {headless && (hidden > 0 || showHeadless) && (
           <button type="button" class="headless type-caption" title="Sessions of claude -p, started by scripts" onClick={() => { onPreference({ showHeadless: !showHeadless }); }}>
             {showHeadless ? "Hide headless sessions" : `Show ${plural(hidden, "headless session")}`}

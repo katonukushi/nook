@@ -1,8 +1,16 @@
 /** What the toolbar and the details panel say about a session, from its messages and facts. */
 import type { Message, SessionDetail } from "@nook/contract";
 import { plural } from "./numbers";
+import { withFlags } from "./preference";
 import { relativeTime, timeOfDay } from "./time";
 import type { Prompt } from "./turns";
+
+/** What to run to carry on in a terminal, or null while it runs there: a second `claude` would make two writers. */
+export function commandOf({ summary, resumeCommand, restoreCommand }: SessionDetail, resumeFlags: string): string | null {
+  if (summary.state === "running") return null;
+  const resume = withFlags(resumeCommand, resumeFlags);
+  return restoreCommand === null ? resume : `${restoreCommand} && ${resume}`;
+}
 
 export function promptsOf(messages: readonly Message[]): readonly Prompt[] {
   return messages.filter((m) => m.kind === "user");
