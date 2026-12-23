@@ -1,64 +1,71 @@
-/* Generated from the Figma file "nook wireframes", version "v1 spec (frozen)".
-   Variables: collection "nook · Light UI". Text styles: nook/*.
-   Do not edit by hand; change Figma, then regenerate. */
+/* The tokens of nook 1.0, from the Figma file "nook wireframes" (docs/design-1.0.md).
+   Do not hand-pick values: change Figma first, then the table there, then this file. */
 
 :root {
-  --surface-base: #ffffff;
-  --text-primary: #24211e;
-  --text-secondary: #6b655d;
-  --text-disabled: #a39d94;
-  --surface-subtle: #f6f3ee;
-  --surface-selected: #efebe4;
-  --surface-disabled: #eeeae4;
-  --surface-primary-action: #2b2723;
-  --border-subtle: #e7e2da;
-  --border-input: #e3ddd4;
-  --status-running: #3f8a5f;
-  --status-running-surface: #eff6f0;
-  --status-running-border: #cfe3d4;
-  --status-saved-outline: #8a8378;
-  --status-archived: #5f5a53;
-  --status-archived-surface: #f4f2ee;
-  --status-archived-border: #e2ddd5;
-  --status-failed: #c1664c;
-  --status-failed-surface: #fcf1ec;
-  --status-failed-border: #f1d2c6;
-  --workspace-default-accent: #3f8a5f;
-  --feedback-copied: #3f8a5f;
-  --diff-addition: #246844;
-  --diff-addition-surface: #eaf6ee;
-  --space-0: 0px;
-  --space-2: 2px;
+  color-scheme: light dark;
+  --surface-window: #ffffff;
+  --surface-sidebar: #f6f6f5;
+  --surface-inset: #f2f2f0;
+  --surface-selected: #e7e7e4;
+  --surface-hover: #efefed;
+  --surface-floating: #ffffff;
+  --text-primary: #1a1a19;
+  --text-secondary: #5c5c58;
+  --text-tertiary: #686864;
+  --line-subtle: #e8e8e5;
+  --line-strong: #d2d2ce;
+  --action-fill: #1a1a19;
+  --action-text: #ffffff;
+  --state-running: #1b6e45;
+  --state-running-tint: #e9f4ee;
+  --state-waiting: #855300;
+  --state-waiting-tint: #fbf1de;
+  --state-problem: #b03418;
+  --state-problem-tint: #fcede8;
+  --shadow-floating: 0 8px 28px -4px #0000001a, 0 1px 2px #0000000d;
   --space-4: 4px;
-  --space-6: 6px;
   --space-8: 8px;
   --space-12: 12px;
   --space-16: 16px;
   --space-24: 24px;
-  --space-28: 28px;
   --space-32: 32px;
-  --space-40: 40px;
-  --radius-2: 2px;
-  --radius-8: 8px;
-  --radius-12: 12px;
-  --radius-999: 999px;
-  /* In the v2 frames, but not a Figma variable yet: the sidebar and its edge. */
-  --surface-sidebar: #f7f7f5;
-  --border-sidebar: #e6e5e1;
-  /* Not in Figma yet: removed lines in diffs reuse the failed colours. */
-  --diff-removal: var(--status-failed);
-  --diff-removal-surface: var(--status-failed-surface);
+  --space-48: 48px;
+  --radius-control: 6px;
+  --radius-block: 10px;
+  --radius-floating: 14px;
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-.type-display { font-family: var(--font-sans); font-weight: 700; font-size: 32px; line-height: 40px; letter-spacing: -0.5px; }
-.type-chat-body { font-family: var(--font-sans); font-weight: 400; font-size: 16px; line-height: 24px; }
-.type-section-heading { font-family: var(--font-sans); font-weight: 600; font-size: 18px; line-height: 24px; }
-.type-documentation-note { font-family: var(--font-sans); font-weight: 400; font-size: 14px; line-height: 22px; }
-.type-ui-emphasis { font-family: var(--font-sans); font-weight: 500; font-size: 14px; line-height: 20px; }
-.type-metadata { font-family: var(--font-sans); font-weight: 400; font-size: 12px; line-height: 16px; }
-.type-ui-body { font-family: var(--font-sans); font-weight: 400; font-size: 14px; line-height: 20px; }
-.type-compact-label { font-family: var(--font-sans); font-weight: 500; font-size: 12px; line-height: 16px; }
-.type-code { font-family: var(--font-mono); font-weight: 400; font-size: 13px; line-height: 18px; }
-.type-control-label { font-family: var(--font-sans); font-weight: 600; font-size: 14px; line-height: 20px; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-window: #171717;
+    --surface-sidebar: #111111;
+    --surface-inset: #202020;
+    --surface-selected: #2b2b2a;
+    --surface-hover: #1f1f1e;
+    --surface-floating: #242424;
+    --text-primary: #ededeb;
+    --text-secondary: #ababa7;
+    --text-tertiary: #9a9a96;
+    --line-subtle: #292928;
+    --line-strong: #40403e;
+    --action-fill: #ededeb;
+    --action-text: #171717;
+    --state-running: #4cc38a;
+    --state-running-tint: #152a20;
+    --state-waiting: #e0a33e;
+    --state-waiting-tint: #2c2314;
+    --state-problem: #f28468;
+    --state-problem-tint: #321c16;
+  }
+}
+
+.type-heading { font-family: var(--font-sans); font-weight: 600; font-size: 18px; line-height: 26px; letter-spacing: -0.01em; }
+.type-title { font-family: var(--font-sans); font-weight: 600; font-size: 15px; line-height: 20px; letter-spacing: -0.005em; }
+.type-reading { font-family: var(--font-sans); font-weight: 400; font-size: 15px; line-height: 24px; }
+.type-reading-strong { font-family: var(--font-sans); font-weight: 600; font-size: 15px; line-height: 24px; }
+.type-interface { font-family: var(--font-sans); font-weight: 400; font-size: 13px; line-height: 18px; }
+.type-interface-strong { font-family: var(--font-sans); font-weight: 500; font-size: 13px; line-height: 18px; }
+.type-caption { font-family: var(--font-sans); font-weight: 400; font-size: 12px; line-height: 16px; }
+.type-code { font-family: var(--font-mono); font-weight: 400; font-size: 12px; line-height: 20px; }

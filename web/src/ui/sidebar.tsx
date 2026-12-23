@@ -46,12 +46,12 @@ function SessionRow(props: {
       onClick={() => { onOpen(session.id); }}
     >
       <StatusMarker state={marker} />
-      <span class="row__title type-ui-body">
-        {session.folder !== null && <span class="row__folder type-metadata">{session.folder}/ </span>}
+      <span class="row__title type-interface">
+        {session.folder !== null && <span class="row__folder type-caption">{session.folder}/ </span>}
         {session.title}
       </span>
-      <span class="row__time type-metadata">{relativeTime(session.updatedAt, now)}</span>
-      {snippet !== undefined && <span class="row__snippet type-metadata">{snippet.map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}</span>}
+      <span class="row__time type-caption">{relativeTime(session.updatedAt, now)}</span>
+      {snippet !== undefined && <span class="row__snippet type-caption">{snippet.map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}</span>}
     </button>
   );
 }
@@ -59,7 +59,7 @@ function SessionRow(props: {
 function CopyPath({ path }: { readonly path: string }): JSX.Element {
   const [state, copy] = useCopy(path);
   return (
-    <button type="button" class={`footer__path type-metadata${state === "copied" ? " footer__path--copied" : ""}`} title={`Copy ${path}`} onClick={copy}>
+    <button type="button" class={`footer__path type-caption${state === "copied" ? " footer__path--copied" : ""}`} title={`Copy ${path}`} onClick={copy}>
       {state === "copied" ? "Copied" : state === "failed" ? "Not copied" : path}
     </button>
   );
@@ -104,10 +104,10 @@ export function Sidebar(props: {
         onClick={onContext}
       >
         <span class="chip__dot" style={{ background: workspace.color }} />
-        <span class="chip__name">{workspace.name}</span>
+        <span class="chip__name type-title">{workspace.name}</span>
       </button>
       <input
-        class="search type-ui-body"
+        class="search type-interface"
         type="search"
         placeholder="Search this workspace"
         aria-label="Search this workspace"
@@ -120,29 +120,29 @@ export function Sidebar(props: {
           if (rows.length === 0) return null;
           return (
             <section key={group.state}>
-              <h2 class="group-label">{group.label}</h2>
+              <h2 class="group-label type-caption">{group.label}</h2>
               {rows.map((s) => <SessionRow key={s.id} session={s} open={s.id === openId} now={now} onOpen={onOpen} />)}
             </section>
           );
         })}
         {found.length > 0 && (
           <section>
-            <h2 class="group-label">In conversations</h2>
+            <h2 class="group-label type-caption">In conversations</h2>
             {found.map(({ session, snippet }) => <SessionRow key={session.id} session={session} snippet={snippet} open={session.id === openId} now={now} onOpen={onOpen} />)}
           </section>
         )}
-        {searchState === "failed" && <p class="empty-search type-ui-body" role="status">Could not search the conversations. Only titles are filtered.</p>}
-        {visible.length === 0 && hidden === 0 && searchState === "done" && found.length === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
+        {searchState === "failed" && <p class="empty-search type-interface" role="status">Could not search the conversations. Only titles are filtered.</p>}
+        {visible.length === 0 && hidden === 0 && searchState === "done" && found.length === 0 && query.trim() !== "" && <p class="empty-search type-interface">No sessions match.</p>}
         {headless && (hidden > 0 || showHeadless) && (
-          <button type="button" class="headless type-metadata" title="Sessions of claude -p, started by scripts" onClick={() => { onPreference({ showHeadless: !showHeadless }); }}>
+          <button type="button" class="headless type-caption" title="Sessions of claude -p, started by scripts" onClick={() => { onPreference({ showHeadless: !showHeadless }); }}>
             {showHeadless ? "Hide headless sessions" : `Show ${plural(hidden, "headless session")}`}
           </button>
         )}
       </nav>
       <div class="footer">
-        <span class="footer__mark" style={{ background: workspace.color }}>n</span>
+        <span class="footer__mark type-title" style={{ background: workspace.color }}>n</span>
         <span class="footer__text">
-          <span class="type-ui-emphasis">nook</span>
+          <span class="type-interface-strong">nook</span>
           <CopyPath path={workspace.path} />
         </span>
         <button type="button" class={`gear${settingsOpen ? " gear--open" : ""}`} aria-label="Settings" title="Settings" aria-current={settingsOpen ? "page" : undefined} onClick={onSettings}>

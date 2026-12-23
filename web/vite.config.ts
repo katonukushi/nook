@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [preact()],
   test: {
     environment: "jsdom",
+    css: true, // tokens.test.ts reads the stylesheets
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
   },
 });

@@ -9,7 +9,7 @@ feature, and its states are the behaviour the code has to implement.
 |---|---|
 | Figma file | [nook wireframes](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes) |
 | Clickable prototype | [Open prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57) |
-| Front end (code) | [`web/`](../web/), built from **v2 spec (frozen)**. Tokens in `web/src/styles/tokens.css` |
+| Front end (code) | [`web/`](../web/), layout from **v2 spec (frozen)**, moving to nook 1.0 (#64). Tokens of 1.0 in `web/src/styles/tokens.css` |
 | Words | [`glossary.md`](glossary.md): every state and action below uses its terms |
 
 ## Versions in the Figma file
@@ -85,7 +85,8 @@ Starts on screen 1. Clicking sidebar entries moves between screens; elements cha
 
 ## Colours
 
-Colours, spacing and type live in the Figma variable collection **nook · Light UI** and the `nook/…` text styles. Code should take its tokens from there.
+Colours, spacing and type are those of nook 1.0, light and dark: [design-1.0.md](design-1.0.md#colour).
+Code takes its tokens from there; the older collection **nook · Light UI** is history.
 
 ## Keeping Figma and the repo in step
 

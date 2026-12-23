@@ -15,8 +15,8 @@ const YEAR = 365;
 function Card({ title, note, children }: { readonly title: string; readonly note?: string; readonly children: ComponentChildren }): JSX.Element {
   return (
     <section class="card">
-      <h2 class="card__title type-ui-emphasis">{title}</h2>
-      {note !== undefined && <p class="card__note type-metadata">{note}</p>}
+      <h2 class="card__title type-interface-strong">{title}</h2>
+      {note !== undefined && <p class="card__note type-caption">{note}</p>}
       {children}
     </section>
   );
@@ -25,10 +25,10 @@ function Card({ title, note, children }: { readonly title: string; readonly note
 function Row({ label, value, note, tone }: { readonly label: string; readonly value: string; readonly note?: string; readonly tone?: "good" | "bad" }): JSX.Element {
   return (
     <div class="setting">
-      <span class="setting__label type-ui-body">{label}</span>
+      <span class="setting__label type-interface">{label}</span>
       <span class="setting__value">
         <span class="type-code">{value}</span>
-        {note !== undefined && <span class={`type-metadata ${tone ?? "quiet"}`}>{note}</span>}
+        {note !== undefined && <span class={`type-caption ${tone ?? "quiet"}`}>{note}</span>}
       </span>
     </div>
   );
@@ -37,7 +37,7 @@ function Row({ label, value, note, tone }: { readonly label: string; readonly va
 function Snippet({ note, text, copy = text }: { readonly note: string; readonly text: string; readonly copy?: string }): JSX.Element {
   return (
     <div class="snippet">
-      <span class="setting__value"><span class="type-metadata quiet">{note}</span><span class="type-code">{text}</span></span>
+      <span class="setting__value"><span class="type-caption quiet">{note}</span><span class="type-code">{text}</span></span>
       <CopyButton text={copy} />
     </div>
   );
@@ -48,8 +48,8 @@ function Switch(props: { readonly label: string; readonly count: string; readonl
   return (
     <button type="button" role="switch" aria-checked={on} class="switch" onClick={() => { onChange(!on); }}>
       <span class="switch__text">
-        <span class="type-ui-body">{label} <span class="switch__count type-metadata">{count}</span></span>
-        <span class="type-metadata quiet">{note}</span>
+        <span class="type-interface">{label} <span class="switch__count type-caption">{count}</span></span>
+        <span class="type-caption quiet">{note}</span>
       </span>
       <span class="switch__track" />
     </button>
@@ -85,8 +85,8 @@ export function Settings(props: {
   return (
     <>
       <header class="header">
-        <h1 class="header__title">Settings</h1>
-        <span class="header__note type-metadata">nook on this computer · one person, no accounts · only on 127.0.0.1</span>
+        <h1 class="header__title type-title">Settings</h1>
+        <span class="header__note type-caption">nook on this computer · one person, no accounts · only on 127.0.0.1</span>
       </header>
       <div class="settings">
         <div class="settings__column">
@@ -118,7 +118,7 @@ export function Settings(props: {
               value={preferences.resumeFlags} onInput={(e) => { onPreference({ resumeFlags: e.currentTarget.value }); }}
             />
             <div class="preview">
-              <span class="type-metadata quiet">Preview</span>
+              <span class="type-caption quiet">Preview</span>
               <span class="preview__command type-code">{withFlags("cd {folder} && claude --resume {id}", preferences.resumeFlags)}</span>
             </div>
           </Card>

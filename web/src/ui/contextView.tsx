@@ -24,14 +24,14 @@ export interface ContextProps {
 function Section({ title, note, children }: { readonly title: string; readonly note: string; readonly children: ComponentChildren }): JSX.Element {
   return (
     <section class="ctx-section">
-      <h2 class="ctx-section__head type-compact-label">{title} <span class="ctx-section__note type-metadata">{note}</span></h2>
+      <h2 class="ctx-section__head type-interface-strong">{title} <span class="ctx-section__note type-caption">{note}</span></h2>
       {children}
     </section>
   );
 }
 
 function Hints({ hints }: { readonly hints: readonly string[] }): JSX.Element | null {
-  return hints.length === 0 ? null : <ul class="hints type-ui-body">{hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>;
+  return hints.length === 0 ? null : <ul class="hints type-interface">{hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>;
 }
 
 // ---------- Skills & tools ----------
@@ -53,7 +53,7 @@ function CapabilityTable({ rows, unit, sessions, workspace, now }: { readonly ro
   const servers = rows[0]?.kind === "server";
   return (
     <div class="table">
-      <table class="type-metadata">
+      <table class="type-caption">
         <thead>
           <tr>
             <th class="col-name">Name</th><th class="col-source">Comes from</th>{servers && <th class="col-small">Tools</th>}
@@ -78,7 +78,7 @@ function CapabilityTable({ rows, unit, sessions, workspace, now }: { readonly ro
         </tbody>
       </table>
       {rows.length > FOLDED && (
-        <button type="button" class="table__more type-compact-label" aria-expanded={all} onClick={() => { setAll(!all); }}>
+        <button type="button" class="table__more type-interface-strong" aria-expanded={all} onClick={() => { setAll(!all); }}>
           {all ? "Show fewer" : `Show all ${String(rows.length)}`}
         </button>
       )}
@@ -94,7 +94,7 @@ function Tools({ workspace, context, now }: ContextProps): JSX.Element {
       <Hints hints={context.hints} />
       {context.atStart.length > 0 && (
         <Section title="WHAT FILLS THE CONTEXT AT THE START" note={`Newest session, before your first prompt: ${aboutTokens(total)}.`}>
-          <ul class="parts type-metadata">
+          <ul class="parts type-caption">
             {context.atStart.map((part) => (
               <li key={part.label}>
                 <span>{part.label}{part.count > 1 && <span class="quiet"> · {part.count}</span>}</span>
@@ -113,7 +113,7 @@ function Tools({ workspace, context, now }: ContextProps): JSX.Element {
           </Section>
         );
       })}
-      {context.capabilities.length === 0 && <p class="ctx-empty type-ui-body">No session here has recorded its tools yet.</p>}
+      {context.capabilities.length === 0 && <p class="ctx-empty type-interface">No session here has recorded its tools yet.</p>}
     </div>
   );
 }
@@ -150,7 +150,7 @@ function FrictionTable({ rows, now, onSession }: { readonly rows: readonly Frict
   const fixable = rows.some((group) => group.fix !== null);
   return (
     <div class="table">
-      <table class="type-metadata">
+      <table class="type-caption">
         <thead><tr><th class={fixable ? "col-subject" : ""}>What</th><th class="col-small">Times</th><th class="col-session">Newest session</th>{fixable && <th class="col-fix">Setting that would allow it</th>}</tr></thead>
         <tbody>
           {shown.map((group) => {
@@ -173,7 +173,7 @@ function FrictionTable({ rows, now, onSession }: { readonly rows: readonly Frict
         </tbody>
       </table>
       {rows.length > FOLDED && (
-        <button type="button" class="table__more type-compact-label" aria-expanded={all} onClick={() => { setAll(!all); }}>{all ? "Show fewer" : `Show all ${String(rows.length)}`}</button>
+        <button type="button" class="table__more type-interface-strong" aria-expanded={all} onClick={() => { setAll(!all); }}>{all ? "Show fewer" : `Show all ${String(rows.length)}`}</button>
       )}
     </div>
   );
@@ -182,9 +182,9 @@ function FrictionTable({ rows, now, onSession }: { readonly rows: readonly Frict
 function Permissions({ context, now, onSession }: ContextProps): JSX.Element {
   return (
     <div class="ctx-page">
-      {context.friction.length === 0 && <p class="ctx-empty type-ui-body">Nothing stopped or slowed Claude down in {plural(context.sessions, "session")}.</p>}
+      {context.friction.length === 0 && <p class="ctx-empty type-interface">Nothing stopped or slowed Claude down in {plural(context.sessions, "session")}.</p>}
       {context.friction.some((f) => f.fix !== null) && (
-        <p class="hints type-ui-body">Add a setting to <code class="type-code">.claude/settings.json</code> (merge it with what is there) if you want Claude to do this without stopping. nook changes nothing itself.</p>
+        <p class="hints type-interface">Add a setting to <code class="type-code">.claude/settings.json</code> (merge it with what is there) if you want Claude to do this without stopping. nook changes nothing itself.</p>
       )}
       {CAUSES.map(({ cause, title, note }) => {
         const rows = context.friction.filter((f) => f.cause === cause);
@@ -215,10 +215,10 @@ export function ContextView(props: ContextProps & { readonly tab: ContextTab; re
   const [title, note] = headline(tab, props);
   return (
     <>
-      <header class="header"><h1 class="header__title">{title}</h1><span class="header__note type-metadata">{note}</span></header>
+      <header class="header"><h1 class="header__title type-title">{title}</h1><span class="header__note type-caption">{note}</span></header>
       <nav class="tabs" aria-label="Context">
         {CONTEXT_TABS.map((t) => (
-          <button key={t} type="button" class={`tabs__tab type-ui-emphasis${t === tab ? " tabs__tab--open" : ""}`} aria-current={t === tab ? "page" : undefined} onClick={() => { onTab(t); }}>{TAB_LABEL[t]}</button>
+          <button key={t} type="button" class={`tabs__tab type-interface-strong${t === tab ? " tabs__tab--open" : ""}`} aria-current={t === tab ? "page" : undefined} onClick={() => { onTab(t); }}>{TAB_LABEL[t]}</button>
         ))}
       </nav>
       {tab === "instructions" ? <Instructions {...props} /> : tab === "tools" ? <Tools {...props} /> : <Permissions {...props} />}

@@ -27,6 +27,9 @@ try {
     await page.locator(".header, .conversation--empty").first().waitFor();
     await page.screenshot({ path: `${out}/${id}.png` });
     console.log(`${out}/${id}.png`);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.screenshot({ path: `${out}/${id}-dark.png` });
+    await page.emulateMedia({ colorScheme: "light" });
     if (id === "ended") {
       await page.locator(".search").fill("notes");
       await page.locator(".row__snippet").first().waitFor();

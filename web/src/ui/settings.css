@@ -5,25 +5,25 @@
   .settings__column { flex: none; }
 }
 
-.card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--border-subtle); border-radius: 10px; }
+.card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--line-subtle); border-radius: 10px; }
 .card__title, .card__note { margin: 0; }
 .card__note { color: var(--text-secondary); }
 .setting { display: flex; gap: 12px; align-items: flex-start; }
 .setting__label { width: 128px; flex: none; color: var(--text-secondary); }
 .setting__value { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 
-.snippet { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-8); background: var(--surface-subtle); }
-.field { width: 100%; padding: 9px 12px; border: 1px solid var(--border-input); border-radius: var(--radius-8); background: var(--surface-base); color: var(--text-primary); }
-.field::placeholder { color: var(--text-disabled); }
-.field:focus { outline: none; border-color: var(--status-running); box-shadow: 0 0 0 1px var(--status-running); }
-.preview { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--radius-8); background: var(--surface-subtle); overflow-wrap: anywhere; }
+.snippet { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--line-subtle); border-radius: var(--radius-control); background: var(--surface-inset); }
+.field { width: 100%; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface-window); color: var(--text-primary); }
+.field::placeholder { color: var(--text-tertiary); }
+.field:focus { outline: none; border-color: var(--state-running); box-shadow: 0 0 0 1px var(--state-running); }
+.preview { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-inset); overflow-wrap: anywhere; }
 
 .switch { display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left; }
 .switch__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.switch__count { margin-left: 4px; color: var(--text-disabled); }
-.switch__track { position: relative; flex: none; width: 28px; height: 16px; margin-top: 2px; border-radius: var(--radius-8); background: var(--border-input); }
-.switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-base); transition: left 0.12s; }
-.switch[aria-checked="true"] .switch__track { background: var(--surface-primary-action); }
+.switch__count { margin-left: 4px; color: var(--text-tertiary); }
+.switch__track { position: relative; flex: none; width: 28px; height: 16px; margin-top: 2px; border-radius: 999px; background: var(--line-strong); }
+.switch__track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-window); transition: left 0.12s; }
+.switch[aria-checked="true"] .switch__track { background: var(--action-fill); }
 .switch[aria-checked="true"] .switch__track::after { left: 14px; }
 @media (prefers-reduced-motion: reduce) { .switch__track::after { transition: none; } }
 @media (max-width: 700px) {

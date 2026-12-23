@@ -142,7 +142,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
 
   const main = (): JSX.Element => {
     if (view === null) {
-      return <div class="conversation conversation--empty"><p class="type-ui-body">No sessions yet. Run <code class="type-code">claude</code> in this folder and its sessions appear here.</p></div>;
+      return <div class="conversation conversation--empty"><p class="type-interface">No sessions yet. Run <code class="type-code">claude</code> in this folder and its sessions appear here.</p></div>;
     }
     const waiting = viewError === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not load this: {viewError}</p>;
     if (view.kind === "context") {
@@ -161,7 +161,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     return (
       <>
         <header class="header">
-          <h1 class="header__title" title={detail.summary.title}>{detail.summary.title}</h1>
+          <h1 class="header__title type-title" title={detail.summary.title}>{detail.summary.title}</h1>
           <StatusTag key={detail.summary.id} session={detail} now={now} />
         </header>
         <Conversation key={detail.summary.id} session={detail} />
