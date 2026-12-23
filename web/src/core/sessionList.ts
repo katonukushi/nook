@@ -16,7 +16,9 @@ export interface Arrangement {
 
 export function arrange(sessions: readonly SessionSummary[], { query, showHeadless, showSubfolders, openId }: Arrangement): Arranged {
   const q = query.trim().toLowerCase();
-  const matching = sessions.filter((s) => (showSubfolders || s.folder === null || s.id === openId) && (q === "" || s.title.toLowerCase().includes(q) || (s.folder?.toLowerCase().includes(q) ?? false)));
+  const matches = (s: SessionSummary): boolean =>
+    q === "" || s.title.toLowerCase().includes(q) || (s.folder !== null && `${s.folder}/`.toLowerCase().includes(q));
+  const matching = sessions.filter((s) => (showSubfolders || s.folder === null || s.id === openId) && matches(s));
   // What runs right now is always worth seeing, and the open session must not vanish from the list.
   const visible = matching.filter((s) => showHeadless || !s.headless || s.state === "running" || s.id === openId);
   return { visible, hidden: matching.length - visible.length };

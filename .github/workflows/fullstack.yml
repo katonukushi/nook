@@ -11,6 +11,14 @@ permissions:
   contents: read
 
 jobs:
+  # The installable `nook` command: its own job, because Nix fetches every npm package itself.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: nix build .#nook
+
   fullstack:
     runs-on: ubuntu-latest
     steps:

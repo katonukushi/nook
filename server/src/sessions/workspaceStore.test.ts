@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeSessionList, parseSessionId, type SessionId } from "@nook/contract";
 import { encodeProjectFolder } from "./store.ts";
 import { createWorkspaceStore, type WorkspaceStore } from "./workspaceStore.ts";
@@ -61,6 +61,63 @@ describe("sessions started in a subfolder (#46)", () => {
     await session(2, `${folder}-old`, "Sibling");
     await session(3, join(root, "traveling.plans"), "Same encoded prefix");
     expect((await open().list()).map((s) => s.title)).toEqual(["Main"]);
+  });
+  it("tells a subfolder from a sibling that shares its project folder", async () => {
+    await session(1, join(folder, "old"), "Subfolder");
+    await session(2, `${folder}-old`, "Sibling");
+    const store = open(data);
+    expect((await store.list()).map((s) => [s.title, s.folder])).toEqual([["Subfolder", "old"]]);
+    expect(await store.read(id(2))).toBeNull();
+    const copies = (await readdir(join(data, "backup"), { recursive: true })).filter((f) => f.endsWith(".jsonl"));
+    expect(copies.map((f) => f.slice(-42))).toEqual([`${id(1)}.jsonl`]);
+  });
+  it("tells the workspace itself from a folder that shares its project folder", async () => {
+    await session(1, folder, "Main");
+    folder = join(root, "a-b");
+    await session(2, folder, "Mine");
+    await session(3, join(root, "a.b"), "Stranger");
+    const store = open();
+    expect((await store.list()).map((s) => s.title)).toEqual(["Mine"]);
+    expect((await store.records()).map((r) => r.summary.title)).toEqual(["Mine"]);
+  });
+  it("finds a session whose first lines have no folder yet", async () => {
+    const file = await session(1, join(folder, "plans"), "Late");
+    const text = await readFile(file, "utf8");
+    await writeFile(file, '{"type":"mode","mode":"default"}\n');
+    const store = open();
+    expect(await store.list()).toEqual([]);
+    await appendFile(file, text); // The project folder itself does not change.
+    expect((await store.list()).map((s) => s.title)).toEqual(["Late"]);
+  });
+  it.skipIf(process.getuid?.() === 0)("one unreadable transcript does not hide the others", async () => {
+    const plans = join(folder, "plans");
+    const locked = await session(1, plans, "Locked");
+    await session(2, plans, "Readable");
+    await chmod(locked, 0);
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    const store = open();
+    expect((await store.list()).map((s) => s.title)).toEqual(["Readable"]);
+    await store.list();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+  it("answers everyone completely while it looks for the first time", async () => {
+    for (let n = 1; n <= 8; n++) await session(n, join(folder, `sub${String(n)}`), `S${String(n)}`);
+    const store = open();
+    const [a, b, c] = await Promise.all([store.list(), store.list(), store.read(id(8))]);
+    expect([a.length, b.length, c?.summary.title]).toEqual([8, 8, "S8"]);
+  });
+  it("shows a session once when it exists twice, and prefers the live transcript", async () => {
+    const file = await session(1, folder, "Moved");
+    const store = open(data);
+    await store.list();
+    const text = await readFile(file, "utf8");
+    await rm(file);
+    const copy = await session(1, join(folder, "plans"), "Moved");
+    await writeFile(copy, text.replaceAll(folder, join(folder, "plans")));
+    expect((await store.list()).map((s) => [s.state, s.folder])).toEqual([["ended", "plans"]]);
+    expect((await store.read(id(1)))?.summary.state).toBe("ended");
+    expect(store.stamps().get(id(1))).not.toBe("archived");
   });
   it("leaves out a repository of its own, but not a worktree of this one", async () => {
     await mkdir(join(folder, "tool", ".git"), { recursive: true });

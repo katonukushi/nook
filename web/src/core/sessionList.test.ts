@@ -25,6 +25,7 @@ describe("arrange", () => {
   });
   it("searches title and folder, and counts only hidden matches", () => {
     expect(titles(arrange(all, { query: " PLANS ", showHeadless: false, showSubfolders: true, openId: null }).visible)).toEqual(["Plans"]);
+    expect(titles(arrange(all, { query: "plans/", showHeadless: false, showSubfolders: true, openId: null }).visible)).toEqual(["Plans"]);
     expect(arrange(all, { query: "nightly", showHeadless: false, showSubfolders: true, openId: null })).toEqual({ visible: [], hidden: 1 });
   });
 });

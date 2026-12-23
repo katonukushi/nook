@@ -28,7 +28,7 @@ Words used across the project (running, ended, archived, resume, restore): [`doc
 |---|---|
 | **M0 · Spikes** and **M1 · Interface** | done |
 | **M2 · Read-only viewer**: design v2, no composer, live view, error marker, backup, `nook restore`, instructions, skills & tools, permissions & sandbox | built, in review |
-| M3 · Later: one launcher for all folders, search across sessions, packaging | later |
+| M3 · Later: one launcher for all folders, search across sessions, `npx nook` | later |
 
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
@@ -70,8 +70,15 @@ just screenshots  # every scenario into web/screenshots/
 `just up` prints two links: the mock at http://localhost:5173 and the server link with
 its token. Try the mock with `?scenario=running`, `archived` or `tools`.
 
-nook is not packaged yet, so `nook restore <ID>` needs `nook` on your `PATH`.
-Without it, run `node server/src/cli.ts restore <ID>` from this repo.
+### Install the `nook` command
+
+```
+nix profile add .            # or run it once: nix run . -- <folder>
+nook ~/some/folder           # prints the link to open
+nook restore <ID>            # the command nook shows for an archived session
+```
+
+In a Nix configuration, take the flake as an input and add `packages.<system>.nook`.
 
 ## Project layout
 
