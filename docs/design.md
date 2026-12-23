@@ -7,7 +7,16 @@ feature, and its states are the behaviour the code has to implement.
 |---|---|
 | Figma file | [nook wireframes](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes) |
 | Clickable prototype | [Open prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57) |
-| Front end (code) | [`web/`](../web/), built from the frozen Figma version **v1 spec (frozen)**; tokens in `web/src/styles/tokens.css` |
+| Front end (code) | [`web/`](../web/), built from **v1 spec (frozen)**; moves to **v2 spec (frozen)** in [#40](https://github.com/katonukushi/nook/issues/40). Tokens in `web/src/styles/tokens.css` |
+| Words | [`glossary.md`](glossary.md): every state and action below uses its terms |
+
+## Versions in the Figma file
+
+| Version | What it is |
+|---|---|
+| v1 spec (frozen) | nook as a chat client: composer, queue, model picker (tag `design-v1`) |
+| v1.1 code sync | Figma brought up to the code on main: approval card, empty and loading states, notes on #33 |
+| **v2 spec (frozen)** | nook as a read-only viewer ([#39](https://github.com/katonukushi/nook/issues/39)): the current spec |
 
 ## Pages in the Figma file
 
@@ -19,29 +28,33 @@ feature, and its states are the behaviour the code has to implement.
 | [HTA](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=7-165) | Hierarchical task analyses of the core behaviour |
 | [Prototype](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-56) | Four clickable screens built from the elements |
 
-## Elements and their states
+## Elements and their states (v2)
 
 | Element | States | Meaning | Issue |
 |---|---|---|---|
-| Status marker | Active · Inactive · Archived · Error | Green: the session is active (the whole session, not only while Claude is replying). Grey ring: saved on disk; sending resumes it. Dark grey square: only in nook's backup. Terracotta: last run failed. Warm, calm colours on purpose: nothing should feel alarming. | #5, #16 |
-| Session row | State × Open | One session in the sidebar; click opens it. Open = shown in the chat pane. | #5, #7 |
-| Status tag | Active · Inactive · Archived · Error | The open session's state, in the header. | #7, #16 |
+| Status marker | Running · Ended · Archived · Ended with error | Green dot: a `claude` process has the session open. Grey ring: the transcript is on disk; `claude --resume` continues it. Dark grey square: only in nook's backup. Terracotta: the last reply was an API error. Warm, calm colours: nothing should feel alarming. | #38, #16 |
+| Session row | State × Open | One session in the sidebar, in the groups Running, Earlier (ended, with or without an error) and Archived from backup. Click to read it. | #5, #7 |
+| Status tag | Running · Ended · Archived · Ended with error | The open session's state next to its title: `running`, `ended`, `archived`, `failed`. | #7, #16 |
 | Background activity | Collapsed (default) · Expanded · Diff | What Claude Code did behind the scenes. Hidden unless you open it. | #15 |
-| Message | User · Assistant · Streaming · Error | One turn. Streaming shows a green cursor; Error ends a failed run. | #6, #16 |
-| Composer button | Plus · Mic · Send · Stop · Stop dictation · Queue | Icon buttons inside the composer. Plus holds more actions (not defined yet). Stop ends a run. Queue lines up a message while Claude works. | #18, #19 |
-| Composer | Empty · Typing · Dictating · Running · Running, typing · Queued · Archived | Where you write; the box grows with the text. While Claude runs you can write ahead and queue, send now or drop. Archived shows no box, only Restore. No technical hints. | #6, #17, #18, #19, #20 |
-| Approval card | Waiting · Answered | Claude wants to edit a file or run a command in Ask mode: what and where, with Deny and Allow. Answered disables both buttons until the run moves on. Not in Figma v1 yet. | #9, #35 |
-| Model picker | — | Under the composer: model, effort and approval mode for the next message. | #18, #9 |
-| Copy resume command | Default · Copied | Copies `cd <folder> && claude --resume <id>`. | #7 |
-| Sidebar controls | Workspace chip · New chat · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer). New chat starts a session in that folder; search filters this workspace only. | #4, #7 |
+| Message | User · Assistant · Streaming · Error | One message. Streaming: a running session's reply still arriving (live view). Error: "Resume the session in your terminal to try again." The pane opens at the newest message and follows new ones unless you scroll up. | #41, #16, #33 |
+| Command bar | Ended · Copied · Running · Archived | Replaces the composer, at the bottom of the pane. Ended: the resume command with Copy. Running: no command, "Running in a terminal. Continue it there." Archived: `nook restore <ID>` and the resume command, copied together. Commands wrap; the session ID never breaks across lines. | #7, #17, #40 |
+| Copy button | Default · Copied | Inside the command bar; Copied returns to Default after 1.5 s. | #7 |
+| Sidebar controls | Workspace chip · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer); search filters this workspace by title. No New chat: sessions start in the terminal. | #4, #7 |
 | Sidebar footer | — | Pinned to the bottom of the sidebar: nook, the workspace's folder path, and a settings gear (settings not defined yet). | #7 |
+| Empty and loading | No sessions yet · No match · Loading · Back end unreachable | "No sessions yet. Run claude in this folder and its sessions appear here." / "No sessions match." / "Loading…" / the server error in terracotta. | #7 |
+
+Retired in v2 (still in the code until #40): composer, composer buttons, model picker, approval card, New chat button, the copy button in the header.
 
 ## Core behaviour (HTA)
 
-1. **Work on a topic in its own workspace:** open the workspace, find a session, continue it or
-   start a new one, check what Claude did (optional), continue in the terminal.
-2. **Get back a chat Claude Code deleted:** spot it under Archived, open it, read it, restore it.
-3. **Deal with a failed run:** notice the terracotta marker, read the error, see where it stopped, try again.
+1. **Pick up a session where you left off:** open the workspace, find the session, read what happened
+   (activity and diffs when you want them), copy the resume command, continue in the terminal.
+2. **Get back a session Claude Code deleted:** spot it under Archived from backup, read it, copy
+   `nook restore` and the resume command, run them in the terminal.
+3. **Understand a run that ended with an error:** notice the terracotta marker, read the error, see where it
+   stopped, resume in the terminal to try again.
+4. **Keep an eye on a running session:** find it under Running, follow new messages and activity live,
+   act in the terminal; when it ends it moves to Earlier.
 
 ## Prototype flows
 
@@ -49,10 +62,10 @@ Starts on screen 1. Clicking sidebar entries moves between screens; elements cha
 
 | Screen | Reached by | Try |
 |---|---|---|
-| 1 Conversation | Lisbon session | Click the activity summary, then the edited file to see its diff. In the composer: mic to dictate, click the box to type, Send, then write ahead and Queue. |
-| 2 New chat | + New chat | Click the box and Send. |
-| 3 Archived chat | Barcelona session | The composer is an archived panel; Restore turns it into a normal composer. |
-| 4 Failed run | Rail passes session | Terracotta marker, failed tag, error note. |
+| 1 Running session | Lisbon session | The reply is still streaming; the command bar points to the terminal. Open the activity, then the edited file's diff. |
+| 2 Ended session | Packing list session | Copy the resume command. |
+| 3 Archived session | Barcelona session | The command bar shows `nook restore` and the resume command. |
+| 4 Ended with an error | Rail passes session | Terracotta marker, failed tag, error note, resume command. |
 
 ## Colours
 
