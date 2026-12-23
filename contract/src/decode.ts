@@ -133,7 +133,7 @@ export function decodeMessage(value: unknown, at = "message"): Message {
   const kind = oneOf(["user", "assistant", "error", "activity"] as const, obj["kind"], `${at}.kind`);
   const id = messageId(obj, "id", at);
   switch (kind) {
-    case "user": return { kind, id, text: str(obj, "text", at) };
+    case "user": return { kind, id, text: str(obj, "text", at), at: nullable(obj, "at", at, date) };
     case "assistant": return { kind, id, text: str(obj, "text", at) };
     case "error": return { kind, id, title: str(obj, "title", at), detail: str(obj, "detail", at) };
     case "activity": return { kind, id, steps: list(obj, "steps", at, decodeStep) };

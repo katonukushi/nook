@@ -34,6 +34,7 @@ type Piece =
 interface Entry {
   readonly uuid: string;
   readonly parent: string | null;
+  readonly at: string | null;
   readonly pieces: readonly Piece[];
 }
 
@@ -173,8 +174,9 @@ export function createSessionReader(folder: string): SessionReader {
   let updatedAt: string | null = null;
 
   const add = (line: Json): void => {
-    const time = text(line, "timestamp");
-    if (time !== undefined && !Number.isNaN(Date.parse(time)) && (updatedAt === null || time > updatedAt)) updatedAt = time;
+    const stamp = text(line, "timestamp");
+    const time = stamp === undefined || Number.isNaN(Date.parse(stamp)) ? null : stamp;
+    if (time !== null && (updatedAt === null || time > updatedAt)) updatedAt = time;
     const type = text(line, "type");
     if (type === "ai-title") aiTitle = text(line, "aiTitle") ?? aiTitle;
     if (type === "custom-title") customTitle = text(line, "customTitle") ?? customTitle;
@@ -184,7 +186,7 @@ export function createSessionReader(folder: string): SessionReader {
     // whatever comes next), even when it shows nothing itself.
     const uuid = text(line, "uuid");
     if (line["isSidechain"] === true || uuid === undefined) return;
-    entries.set(uuid, { uuid, parent: text(line, "parentUuid") ?? text(line, "logicalParentUuid") ?? null, pieces: piecesOf(line, uuid) });
+    entries.set(uuid, { uuid, parent: text(line, "parentUuid") ?? text(line, "logicalParentUuid") ?? null, at: time, pieces: piecesOf(line, uuid) });
     leaf = uuid;
 
     const message = line["message"];
@@ -232,7 +234,7 @@ export function createSessionReader(folder: string): SessionReader {
       /** Claude Code writes one line per content block; lines of one reply share message.id. */
       let reply: string | null = null;
 
-      for (const { uuid, pieces } of visibleBranch()) {
+      for (const { uuid, at, pieces } of visibleBranch()) {
         for (const piece of pieces) {
           if (piece.kind === "call") {
             stepsId ??= messageId(uuid, "-steps");
@@ -251,7 +253,7 @@ export function createSessionReader(folder: string): SessionReader {
           switch (piece.kind) {
             case "prompt":
               firstPrompt ??= piece.text;
-              messages.push({ kind: "user", id, text: piece.text });
+              messages.push({ kind: "user", id, text: piece.text, at });
               break;
             case "error": messages.push({ kind: "error", id, title: "Claude Code reported an error", detail: piece.text }); break;
             case "said": messages.push({ kind: "assistant", id, text: piece.text }); break;
