@@ -1,5 +1,7 @@
 # Design
 
+> **The target is [nook 1.0](design-1.0.md)**, the finished and frozen design. This page describes v2, which the code still shows until the move to 1.0 is done.
+
 nook's interface is designed in Figma. The interface is also the spec: each element is a
 feature, and its states are the behaviour the code has to implement.
 

@@ -14,6 +14,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 - [`contract/`](contract/src/contract.ts) (`@nook/contract`) is the single source of truth between front end and server, explained in [`docs/api.md`](docs/api.md).
   `web/` imports it only as `@nook/contract`; it has no dependencies and no DOM or Node types.
 - The back end is chosen at build time with `VITE_NOOK_BACKEND` (`mock` or `server`), never by a silent default.
+- **The finished design is nook 1.0**: [`docs/design-1.0.md`](docs/design-1.0.md) says where a new feature goes, what stays fixed, and the tokens. Do not invent a new kind of window or element.
 - The UI follows the Figma **v2 spec (frozen)**, the read-only viewer. [`docs/design.md`](docs/design.md) maps every element to its states and issue.
   Figma leads now: change the design there first, then the code.
   Colours and type come from the Figma variables in `web/src/styles/tokens.css`: do not hand-pick values.
