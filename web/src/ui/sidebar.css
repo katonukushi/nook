@@ -54,6 +54,10 @@
 .row--failed .row__title { color: var(--status-failed); }
 .row__time { color: var(--text-secondary); flex: none; }
 
+.row__folder { color: var(--text-secondary); }
+.headless { width: 100%; padding: 10px 12px; text-align: left; color: var(--text-secondary); }
+.headless:hover { color: var(--text-primary); }
+
 .marker { width: 10px; height: 10px; flex: none; border-radius: 50%; display: inline-block; }
 .marker--running { background: var(--status-running); }
 .marker--ended { border: 1.5px solid var(--status-saved-outline); }

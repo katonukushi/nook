@@ -1,5 +1,5 @@
 /**
- * The sessions of one workspace (#5): Claude Code's session files for exactly
+ * The sessions started in one folder (#5; subfolders: workspaceStore.ts): Claude Code's session files for exactly
  * this folder, and nothing from other folders.
  *
  * Claude Code keeps them in `<config>/projects/<encoded folder>/<session id>.jsonl`;
@@ -55,7 +55,7 @@ function searchText(message: Message): readonly string[] {
 
 /** What nook's index keeps about a transcript. */
 export function describeTranscript(parsed: ParsedSession, fallbackTime: string): Described {
-  return { title: titleOf(parsed), updatedAt: parsed.updatedAt ?? fallbackTime, texts: parsed.messages.flatMap(searchText) };
+  return { title: titleOf(parsed), updatedAt: parsed.updatedAt ?? fallbackTime, headless: parsed.facts.headless === true, texts: parsed.messages.flatMap(searchText) };
 }
 
 /** Single-quotes a path for the shell when it needs it, keeping a leading ~ expandable. */
@@ -63,6 +63,11 @@ export function shellPath(path: string): string {
   if (/^[A-Za-z0-9_./~-]+$/.test(path)) return path;
   const [head, rest] = path.startsWith("~/") ? ["~/", path.slice(2)] : ["", path];
   return `${head}'${rest.replace(/'/g, "'\\''")}'`;
+}
+
+/** Order of every list of sessions. */
+export function newestFirst(a: SessionSummary, b: SessionSummary): number {
+  return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 }
 
 /** One session as the context view needs it: its facts and those of its subagents. */
@@ -91,6 +96,8 @@ export interface SessionStore {
 export interface SessionStoreOptions {
   readonly folder: string;
   readonly displayPath: string;
+  /** The folder's name in the list when it is a subfolder of the workspace (workspaceStore.ts). */
+  readonly label?: string | null;
   readonly configFolder: string;
   /** nook's data folder for the backup and its index, or null for no backup. */
   readonly dataFolder: string | null;
@@ -142,6 +149,7 @@ function createFileReader(folder: string): (file: string) => Promise<Cached | nu
 
 export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const dir = join(options.configFolder, "projects", encodeProjectFolder(options.folder));
+  const label = options.label ?? null;
   const backupEveryMs = options.backupEveryMs ?? 30_000;
   const readTranscript = createFileReader(options.folder);
   const readSubagent = createFileReader(options.folder);
@@ -185,6 +193,8 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     state: process === undefined ? "ended" : "running",
     endedWithError: process === undefined && loaded.parsed.endedWithError,
     updatedAt: loaded.parsed.updatedAt ?? new Date(loaded.mtimeMs).toISOString(),
+    folder: label,
+    headless: loaded.parsed.facts.headless === true,
   });
 
   const detail = (summary: SessionSummary, parsed: ParsedSession, bytes: number, process: SessionProcess | null): SessionDetail => {
@@ -214,8 +224,6 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     return all;
   };
 
-  const newestFirst = (a: SessionSummary, b: SessionSummary): number => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-
   return {
     projectFolder: dir,
     backup,
@@ -236,7 +244,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       // Archived: in the backup, but Claude Code's transcript is gone.
       for (const kept of backup?.list() ?? []) {
         if (next.has(kept.id) || await load(kept.id, false) !== null) continue;
-        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt });
+        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless });
         next.set(kept.id, "archived");
       }
       stamps = next;
@@ -252,7 +260,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (kept === null) return null;
       const described = describeTranscript(kept.parsed, new Date(0).toISOString());
       return detail(
-        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt },
+        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt, folder: label, headless: described.headless },
         kept.parsed, kept.bytes, null,
       );
     },

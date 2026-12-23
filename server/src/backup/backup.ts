@@ -23,12 +23,15 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { isSessionId, type SessionId } from "@nook/contract";
+import { isRecord, parseJson, text } from "../json.ts";
 
 /** What the index keeps about one transcript, read from its bytes by the session parser. */
 export interface Described {
   readonly title: string;
   /** ISO time of the newest entry. */
   readonly updatedAt: string;
+  /** Only ever run by `claude -p` or the Agent SDK. */
+  readonly headless: boolean;
   /** Searchable text: prompts, replies, file paths and commands. */
   readonly texts: readonly string[];
 }
@@ -37,6 +40,7 @@ export interface BackedUp {
   readonly id: SessionId;
   readonly title: string;
   readonly updatedAt: string;
+  readonly headless: boolean;
   readonly bytes: number;
   /** When nook last saw Claude Code's transcript; null when the row was rebuilt from the backup alone. */
   readonly sourceSeenAt: string | null;
@@ -94,8 +98,21 @@ export function nookDataFolder(env: NodeJS.ProcessEnv = process.env, platform: N
   return platform === "darwin" ? join(home, "Library", "Application Support", "nook") : join(home, ".local", "share", "nook");
 }
 
+/** Every folder that has a backup, from the markers next to the copies. */
+export function backedUpFolders(dataFolder: string): readonly string[] {
+  const root = join(dataFolder, "backup");
+  const found: string[] = [];
+  for (const name of existsSync(root) ? readdirSync(root) : []) {
+    const marker = join(root, name, "workspace.json");
+    const parsed = existsSync(marker) ? parseJson(readFileSync(marker, "utf8")) : undefined;
+    const path = isRecord(parsed) ? text(parsed, "path") : undefined;
+    if (path !== undefined) found.push(path);
+  }
+  return found;
+}
+
 export const INDEX_FILE = "index.sqlite";
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /**
  * No status column on purpose: running, ended and archived are worked out on every request
@@ -113,6 +130,7 @@ const SCHEMA = `
     session_id     TEXT    NOT NULL,   -- Claude Code's UUID
     title          TEXT    NOT NULL,
     updated_at     TEXT    NOT NULL,
+    headless       INTEGER NOT NULL,   -- 1: only ever run by claude -p or the Agent SDK
     backup_bytes   INTEGER NOT NULL,   -- this many bytes of the transcript are backed up
     backup_sha256  TEXT    NOT NULL,   -- the hash of exactly those bytes
     source_seen_at TEXT,               -- when nook last saw the transcript; NULL after a rebuild
@@ -245,10 +263,10 @@ export function openBackup(options: BackupOptions): Backup {
 
   const sessionRow = db.prepare("SELECT backup_bytes, backup_sha256 FROM session WHERE workspace_id = ? AND session_id = ?");
   const upsert = db.prepare(`
-    INSERT INTO session (workspace_id, session_id, title, updated_at, backup_bytes, backup_sha256, source_seen_at)
-    VALUES (:workspace, :id, :title, :updatedAt, :bytes, :sha, :seen)
+    INSERT INTO session (workspace_id, session_id, title, updated_at, headless, backup_bytes, backup_sha256, source_seen_at)
+    VALUES (:workspace, :id, :title, :updatedAt, :headless, :bytes, :sha, :seen)
     ON CONFLICT (workspace_id, session_id) DO UPDATE SET
-      title = excluded.title, updated_at = excluded.updated_at, backup_bytes = excluded.backup_bytes,
+      title = excluded.title, updated_at = excluded.updated_at, headless = excluded.headless, backup_bytes = excluded.backup_bytes,
       backup_sha256 = excluded.backup_sha256, source_seen_at = coalesce(excluded.source_seen_at, session.source_seen_at)`);
   const touch = db.prepare("UPDATE session SET source_seen_at = ? WHERE workspace_id = ? AND session_id = ?");
   const dropText = db.prepare("DELETE FROM message_text WHERE workspace_id = ? AND session_id = ?");
@@ -259,11 +277,11 @@ export function openBackup(options: BackupOptions): Backup {
   const index = (id: SessionId, bytes: Buffer, seen: string | null): void => {
     const described = options.describe(bytes);
     upsert.run({
-      workspace: workspaceId, id, title: described.title, updatedAt: described.updatedAt,
+      workspace: workspaceId, id, title: described.title, updatedAt: described.updatedAt, headless: described.headless ? 1 : 0,
       bytes: bytes.length, sha: sha256(bytes), seen,
     });
     dropText.run(workspaceId, id);
-    for (const text of described.texts) if (text.trim() !== "") addText.run(workspaceId, id, text);
+    for (const part of described.texts) if (part.trim() !== "") addText.run(workspaceId, id, part);
   };
 
   /** Moves a backup whose history no longer matches the transcript out of the way, under a name that is not a session. */
@@ -344,11 +362,12 @@ export function openBackup(options: BackupOptions): Backup {
     },
     list() {
       return db.prepare(`
-        SELECT session_id, title, updated_at, backup_bytes, source_seen_at FROM session
+        SELECT session_id, title, updated_at, headless, backup_bytes, source_seen_at FROM session
         WHERE workspace_id = ? ORDER BY updated_at DESC`).all(workspaceId).map((row) => ({
         id: idOf(row, "session_id"),
         title: textOf(row, "title"),
         updatedAt: textOf(row, "updated_at"),
+        headless: intOf(row, "headless") === 1,
         bytes: intOf(row, "backup_bytes"),
         sourceSeenAt: textOrNull(row, "source_seen_at"),
       }));

@@ -3,7 +3,7 @@ import { isSessionId, parseSessionId } from "./contract.ts";
 import { DecodeError, decodeMessage, decodeServerEvent, decodeSessionList, decodeWorkspace } from "./decode.ts";
 
 const ID = "7f3a91c2-4b6e-4d1a-9c3e-2f8b5a6d1e07";
-const summary = { id: ID, title: "x", state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z" };
+const summary = { id: ID, title: "x", state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false };
 
 describe("contract ids", () => {
   it("accepts UUID session ids and rejects others", () => {

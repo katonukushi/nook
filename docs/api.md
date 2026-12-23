@@ -16,7 +16,7 @@ UI components ◀──state── app ◀── queries + events ── NookApi
 | Method | HTTP | Returns |
 |---|---|---|
 | `getWorkspace()` | `GET /api/workspace` | `Workspace`: name, path, colour |
-| `listSessions()` | `GET /api/sessions` | `SessionSummary[]`: id, title, state, ended with an error, updatedAt; newest first |
+| `listSessions()` | `GET /api/sessions` | `SessionSummary[]`: id, title, state, ended with an error, updatedAt, start folder, headless; newest first |
 | `getSession(id)` | `GET /api/sessions/:id` | `SessionDetail`: messages, the running process, facts (tokens, model, tool calls), resume and restore command |
 | `getContext()` | `GET /api/context` | `WorkspaceContext`: instruction files, skills and tools, friction ([context.md](context.md)) |
 

@@ -5,7 +5,7 @@
  * loop behaves the same on every system.
  */
 import type { ServerEvent, SessionId } from "@nook/contract";
-import type { SessionStore } from "./sessions/store.ts";
+import type { WorkspaceStore } from "./sessions/workspaceStore.ts";
 
 export interface Live {
   /** Resolves when no look is running any more. */
@@ -13,7 +13,7 @@ export interface Live {
 }
 
 export interface LiveOptions {
-  readonly store: SessionStore;
+  readonly store: WorkspaceStore;
   readonly broadcast: (event: ServerEvent) => void;
   /** Whether a browser is listening. Without one nook only looks now and then, for the backup. */
   readonly watched: () => boolean;

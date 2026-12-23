@@ -74,7 +74,7 @@ describe("backup (#11)", () => {
     const text = prompt("p1", "Plan a trip to Lisbon.") + reply("a2", "p1", "Alfama first.");
     expect(backup.save(ID, bytes(text))).toBe("new");
     expect(await readFile(join(backup.folder, `${ID}.jsonl`), "utf8")).toBe(text);
-    expect(backup.list()).toEqual([{ id: ID, title: "Plan a trip to Lisbon.", updatedAt: "2026-03-02T09:00:02.000Z", bytes: text.length, sourceSeenAt: "2026-12-21T18:00:00.000Z" }]);
+    expect(backup.list()).toEqual([{ id: ID, title: "Plan a trip to Lisbon.", updatedAt: "2026-03-02T09:00:02.000Z", headless: false, bytes: text.length, sourceSeenAt: "2026-12-21T18:00:00.000Z" }]);
     expect(backup.search("alfama")).toEqual([{ id: ID, snippet: "[Alfama] first." }]);
   });
 
@@ -182,7 +182,7 @@ describe("session store with a backup (#11)", () => {
 
     await rm(transcript(ID));
     const list = decodeSessionList(JSON.parse(JSON.stringify(await store.list())));
-    expect(list.find((s) => s.id === ID)).toEqual({ id: ID, title: "Plan a trip to Lisbon.", state: "archived", endedWithError: false, updatedAt: "2026-03-02T09:00:02.000Z" });
+    expect(list.find((s) => s.id === ID)).toEqual({ id: ID, title: "Plan a trip to Lisbon.", state: "archived", endedWithError: false, updatedAt: "2026-03-02T09:00:02.000Z", folder: null, headless: false });
     const detail = decodeSessionDetail(JSON.parse(JSON.stringify(await store.read(ID))));
     expect(detail.summary.state).toBe("archived");
     expect(detail.messages.map((m) => (m.kind === "user" || m.kind === "assistant" ? m.text : m.kind))).toEqual(["Plan a trip to Lisbon.", "Alfama first."]);

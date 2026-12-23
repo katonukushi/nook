@@ -27,10 +27,10 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 
 ## Where things are
 
-- `server/src/sessions/`: transcripts to conversation (`parse.ts`), to numbers (`facts.ts`), what stopped a tool call (`outcome.ts`), running sessions (`registry.ts`), all of it together (`store.ts`).
+- `server/src/sessions/`: transcripts to conversation (`parse.ts`), to numbers (`facts.ts`), what stopped a tool call (`outcome.ts`), running sessions (`registry.ts`), one folder's sessions (`store.ts`), the workspace with its subfolders (`workspaceStore.ts`).
 - `server/src/context/`: which Markdown files Claude reads (`files.ts`) and the report behind the workspace chip (`report.ts`), explained in [`docs/context.md`](docs/context.md).
 - `server/src/live.ts` polls for changes; `restore.ts` is `nook restore`.
-- Not built yet: sessions started in subfolders (#46), settings (#48), the cleanup warning (#10), full-text search (the index is there, the UI is not).
+- Not built yet: settings (#48), the cleanup warning (#10), full-text search (the index is there, the UI is not).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and the server.
 
