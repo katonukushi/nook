@@ -42,9 +42,9 @@ Folders are `0700` and files `0600`: sessions hold private conversations.
 
 ## When nook copies
 
-Whenever it reads a transcript that changed since it last read it (the session store caches by
-size and mtime): once for every session when `nook <folder>` starts, and again when the list or a
-session is loaded. With the live view (#41) this becomes every change on disk.
+Every session once when `nook <folder>` starts, and then whenever a transcript has changed.
+A running session is copied at most every 30 seconds, because every copy hashes and indexes the whole transcript.
+It is copied at once when it ends, and when nook stops.
 
 Only complete lines are copied: a line Claude Code is still writing waits for the next copy.
 
@@ -69,7 +69,8 @@ should not happen; if it does, nothing is overwritten.
 - **Reconcile at start:** nook compares every row with its file and fixes what differs: a file
   longer than its row is re-indexed, a row without a file is dropped, a file without a row is indexed.
 
-## Restore (#17, not built yet)
+## Restore (#17)
 
-`nook restore <ID>` will copy the backup back into Claude Code's project folder. The session is
+`nook restore <ID>` looks for the session in every workspace's backup and never overwrites a transcript that exists.
+It copies the backup back into Claude Code's project folder. The session is
 then ended; `claude --resume <ID>` appends to it, and nook's next copy is an `appended`.

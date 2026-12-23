@@ -4,10 +4,10 @@
  * rest of the app can trust the contract types without casts.
  */
 import {
-  APPROVAL_MODES, EFFORTS, MODELS, SESSION_STATES, isMessageId, isSessionId,
-  type ActivityStep, type AssistantMessage, type Command, type CommandResult, type DiffLine, type Message, type MessageId,
-  type ModelChoice, type RunState, type ServerEvent, type SessionDetail, type SessionId,
-  type SessionSummary, type Workspace,
+  CAPABILITY_KINDS, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
+  type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type InstructionFile,
+  type InstructionsCheck, type Message, type MessageId, type ServerEvent, type SessionDetail, type SessionFacts,
+  type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type Workspace, type WorkspaceContext,
 } from "./contract.ts";
 
 export class DecodeError extends Error {
@@ -31,16 +31,40 @@ function str(obj: Json, key: string, at: string): string {
   throw new DecodeError(`${at}.${key}: expected a string`);
 }
 
+function num(obj: Json, key: string, at: string): number {
+  const value = obj[key];
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  throw new DecodeError(`${at}.${key}: expected a number`);
+}
+
 function bool(obj: Json, key: string, at: string): boolean {
   const value = obj[key];
   if (typeof value === "boolean") return value;
   throw new DecodeError(`${at}.${key}: expected a boolean`);
 }
 
+function date(obj: Json, key: string, at: string): string {
+  const value = str(obj, key, at);
+  if (Number.isNaN(Date.parse(value))) throw new DecodeError(`${at}.${key}: not a date`);
+  return value;
+}
+
+/** Null stays null; everything else must decode. A missing key is an error, not null. */
+function nullable<T>(obj: Json, key: string, at: string, decode: (obj: Json, key: string, at: string) => T): T | null {
+  return obj[key] === null ? null : decode(obj, key, at);
+}
+
 function list<T>(obj: Json, key: string, at: string, item: (value: unknown, at: string) => T): readonly T[] {
   const value = obj[key];
   if (!Array.isArray(value)) throw new DecodeError(`${at}.${key}: expected an array`);
   return value.map((entry: unknown, i) => item(entry, `${at}.${key}[${String(i)}]`));
+}
+
+function strings(obj: Json, key: string, at: string): readonly string[] {
+  return list(obj, key, at, (value, where) => {
+    if (typeof value === "string") return value;
+    throw new DecodeError(`${where}: expected a string`);
+  });
 }
 
 function oneOf<T extends string>(values: readonly T[], value: unknown, at: string): T {
@@ -60,31 +84,21 @@ function messageId(obj: Json, key: string, at: string): MessageId {
   throw new DecodeError(`${at}.${key}: not a message id`);
 }
 
-export function decodeModelChoice(value: unknown, at = "model"): ModelChoice {
-  const obj = record(value, at);
-  return {
-    model: oneOf(MODELS, obj["model"], `${at}.model`),
-    effort: oneOf(EFFORTS, obj["effort"], `${at}.effort`),
-    approval: oneOf(APPROVAL_MODES, obj["approval"], `${at}.approval`),
-  };
-}
-
 export function decodeWorkspace(value: unknown, at = "workspace"): Workspace {
   const obj = record(value, at);
   const color = str(obj, "color", at);
   if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new DecodeError(`${at}.color: expected #rrggbb`);
-  return { name: str(obj, "name", at), path: str(obj, "path", at), color, model: decodeModelChoice(obj["model"], `${at}.model`) };
+  return { name: str(obj, "name", at), path: str(obj, "path", at), color };
 }
 
 export function decodeSessionSummary(value: unknown, at = "session"): SessionSummary {
   const obj = record(value, at);
-  const updatedAt = str(obj, "updatedAt", at);
-  if (Number.isNaN(Date.parse(updatedAt))) throw new DecodeError(`${at}.updatedAt: not a date`);
   return {
     id: sessionId(obj, "id", at),
     title: str(obj, "title", at),
     state: oneOf(SESSION_STATES, obj["state"], `${at}.state`),
-    updatedAt,
+    endedWithError: bool(obj, "endedWithError", at),
+    updatedAt: date(obj, "updatedAt", at),
   };
 }
 
@@ -99,44 +113,59 @@ function decodeDiffLine(value: unknown, at: string): DiffLine {
 
 function decodeStep(value: unknown, at: string): ActivityStep {
   const obj = record(value, at);
-  const kind = oneOf(["read", "edit", "command"] as const, obj["kind"], `${at}.kind`);
+  const kind = oneOf(["read", "edit", "command", "tool"] as const, obj["kind"], `${at}.kind`);
+  const blocked = nullable(obj, "blocked", at, str);
   switch (kind) {
-    case "read": return { kind, path: str(obj, "path", at) };
-    case "edit": return { kind, path: str(obj, "path", at), diff: list(obj, "diff", at, decodeDiffLine) };
-    case "command": return { kind, command: str(obj, "command", at) };
+    case "read": return { kind, path: str(obj, "path", at), blocked };
+    case "edit": return { kind, path: str(obj, "path", at), diff: list(obj, "diff", at, decodeDiffLine), blocked };
+    case "command": return {
+      kind, command: str(obj, "command", at), blocked,
+      exitCode: nullable(obj, "exitCode", at, num), output: str(obj, "output", at), hiddenLines: num(obj, "hiddenLines", at),
+    };
+    case "tool": return { kind, name: str(obj, "name", at), detail: str(obj, "detail", at), blocked };
   }
 }
 
 export function decodeMessage(value: unknown, at = "message"): Message {
   const obj = record(value, at);
-  const kind = oneOf(["user", "assistant", "error", "activity", "approval"] as const, obj["kind"], `${at}.kind`);
+  const kind = oneOf(["user", "assistant", "error", "activity"] as const, obj["kind"], `${at}.kind`);
   const id = messageId(obj, "id", at);
   switch (kind) {
     case "user": return { kind, id, text: str(obj, "text", at) };
-    case "assistant": return { kind, id, text: str(obj, "text", at), streaming: bool(obj, "streaming", at) };
+    case "assistant": return { kind, id, text: str(obj, "text", at) };
     case "error": return { kind, id, title: str(obj, "title", at), detail: str(obj, "detail", at) };
     case "activity": return { kind, id, steps: list(obj, "steps", at, decodeStep) };
-    case "approval": return { kind, id, title: str(obj, "title", at), detail: str(obj, "detail", at) };
   }
 }
 
-function decodeAssistantMessage(value: unknown, at: string): AssistantMessage {
-  const message = decodeMessage(value, at);
-  if (message.kind === "assistant") return message;
-  throw new DecodeError(`${at}.kind: expected assistant`);
+function decodeProcess(parent: Json, key: string, at: string): SessionProcess {
+  const where = `${at}.${key}`;
+  const obj = record(parent[key], where);
+  return {
+    pid: num(obj, "pid", where),
+    status: oneOf(PROCESS_STATUSES, obj["status"], `${where}.status`),
+    startedAt: date(obj, "startedAt", where),
+    folder: str(obj, "folder", where),
+  };
 }
 
-function decodeRun(value: unknown, at: string): RunState {
+function decodeFacts(value: unknown, at: string): SessionFacts {
   const obj = record(value, at);
-  const kind = oneOf(["idle", "running", "queued"] as const, obj["kind"], `${at}.kind`);
-  switch (kind) {
-    case "idle": return { kind };
-    case "running": return { kind };
-    case "queued": {
-      const q = record(obj["queued"], `${at}.queued`);
-      return { kind, queued: { id: messageId(q, "id", `${at}.queued`), text: str(q, "text", `${at}.queued`) } };
-    }
-  }
+  const tokens = record(obj["tokens"], `${at}.tokens`);
+  return {
+    startedAt: nullable(obj, "startedAt", at, date),
+    bytes: num(obj, "bytes", at),
+    models: strings(obj, "models", at),
+    tokens: {
+      input: num(tokens, "input", `${at}.tokens`), output: num(tokens, "output", `${at}.tokens`),
+      cacheRead: num(tokens, "cacheRead", `${at}.tokens`), cacheWrite: num(tokens, "cacheWrite", `${at}.tokens`),
+    },
+    contextTokens: num(obj, "contextTokens", at),
+    compactions: num(obj, "compactions", at),
+    toolCalls: num(obj, "toolCalls", at),
+    blockedCalls: num(obj, "blockedCalls", at),
+    claudeVersion: nullable(obj, "claudeVersion", at, str),
+  };
 }
 
 export function decodeSessionDetail(value: unknown, at = "session"): SessionDetail {
@@ -144,48 +173,100 @@ export function decodeSessionDetail(value: unknown, at = "session"): SessionDeta
   return {
     summary: decodeSessionSummary(obj["summary"], `${at}.summary`),
     messages: list(obj, "messages", at, decodeMessage),
-    run: decodeRun(obj["run"], `${at}.run`),
+    process: nullable(obj, "process", at, decodeProcess),
+    facts: decodeFacts(obj["facts"], `${at}.facts`),
     resumeCommand: str(obj, "resumeCommand", at),
+    restoreCommand: nullable(obj, "restoreCommand", at, str),
   };
 }
 
-export function decodeCommandResult(value: unknown, at = "result"): CommandResult {
+function decodeRef(value: unknown, at: string): SessionRef {
   const obj = record(value, at);
-  return bool(obj, "ok", at) ? { ok: true } : { ok: false, error: str(obj, "error", at) };
+  return { id: sessionId(obj, "id", at), title: str(obj, "title", at) };
+}
+
+function decodeFile(value: unknown, at: string): InstructionFile {
+  const obj = record(value, at);
+  return {
+    path: str(obj, "path", at),
+    scope: oneOf(FILE_SCOPES, obj["scope"], `${at}.scope`),
+    status: oneOf(FILE_STATUSES, obj["status"], `${at}.status`),
+    note: str(obj, "note", at),
+    content: str(obj, "content", at),
+    lines: num(obj, "lines", at),
+    chars: num(obj, "chars", at),
+    memoryType: nullable(obj, "memoryType", at, str),
+    changedAt: nullable(obj, "changedAt", at, date),
+    changedBy: nullable(obj, "changedBy", at, (o, key, where) => decodeRef(o[key], `${where}.${key}`)),
+    loadedIn: num(obj, "loadedIn", at),
+  };
+}
+
+function decodeCheck(parent: Json, key: string, at: string): InstructionsCheck {
+  const where = `${at}.${key}`;
+  const obj = record(parent[key], where);
+  return {
+    session: decodeRef(obj["session"], `${where}.session`),
+    at: date(obj, "at", where),
+    notLoaded: strings(obj, "notLoaded", where),
+    unexpected: strings(obj, "unexpected", where),
+    changedSince: strings(obj, "changedSince", where),
+  };
+}
+
+function decodePart(value: unknown, at: string): ContextPart {
+  const obj = record(value, at);
+  return { label: str(obj, "label", at), count: num(obj, "count", at), chars: num(obj, "chars", at) };
+}
+
+function decodeCapability(value: unknown, at: string): Capability {
+  const obj = record(value, at);
+  return {
+    kind: oneOf(CAPABILITY_KINDS, obj["kind"], `${at}.kind`),
+    name: str(obj, "name", at),
+    source: str(obj, "source", at),
+    tools: nullable(obj, "tools", at, num),
+    offeredIn: num(obj, "offeredIn", at),
+    chars: num(obj, "chars", at),
+    uses: num(obj, "uses", at),
+    usedIn: num(obj, "usedIn", at),
+    lastUsedAt: nullable(obj, "lastUsedAt", at, date),
+  };
+}
+
+function decodeFriction(value: unknown, at: string): FrictionGroup {
+  const obj = record(value, at);
+  return {
+    cause: oneOf(FRICTION_CAUSES, obj["cause"], `${at}.cause`),
+    subject: str(obj, "subject", at),
+    count: num(obj, "count", at),
+    sessions: list(obj, "sessions", at, decodeRef),
+    lastAt: date(obj, "lastAt", at),
+    example: str(obj, "example", at),
+    fix: nullable(obj, "fix", at, str),
+  };
+}
+
+export function decodeWorkspaceContext(value: unknown, at = "context"): WorkspaceContext {
+  const obj = record(value, at);
+  return {
+    sessions: num(obj, "sessions", at),
+    since: nullable(obj, "since", at, date),
+    projectInstructions: str(obj, "projectInstructions", at),
+    files: list(obj, "files", at, decodeFile),
+    check: nullable(obj, "check", at, decodeCheck),
+    atStart: list(obj, "atStart", at, decodePart),
+    capabilities: list(obj, "capabilities", at, decodeCapability),
+    friction: list(obj, "friction", at, decodeFriction),
+    hints: strings(obj, "hints", at),
+  };
 }
 
 export function decodeServerEvent(value: unknown, at = "event"): ServerEvent {
   const obj = record(value, at);
-  const type = oneOf(["sessions.changed", "session.changed", "session.reply", "workspace.changed"] as const, obj["type"], `${at}.type`);
+  const type = oneOf(["sessions.changed", "session.changed"] as const, obj["type"], `${at}.type`);
   switch (type) {
     case "sessions.changed": return { type, sessions: list(obj, "sessions", at, decodeSessionSummary) };
-    case "session.changed": return { type, session: decodeSessionDetail(obj["session"], `${at}.session`) };
-    case "session.reply": return { type, sessionId: sessionId(obj, "sessionId", at), message: decodeAssistantMessage(obj["message"], `${at}.message`) };
-    case "workspace.changed": return { type, workspace: decodeWorkspace(obj["workspace"], `${at}.workspace`) };
-  }
-}
-
-/** Commands arrive at the server from the browser: the server trusts none until decoded. */
-export function decodeCommand(value: unknown, at = "command"): Command {
-  const obj = record(value, at);
-  const type = oneOf(
-    ["session.create", "message.send", "run.stop", "message.queue", "queue.sendNow", "queue.drop",
-      "session.restore", "approval.answer", "model.change", "dictation.start", "dictation.stop", "actions.open", "settings.open"] as const,
-    obj["type"], `${at}.type`,
-  );
-  switch (type) {
-    case "session.create": return { type, sessionId: sessionId(obj, "sessionId", at), text: str(obj, "text", at) };
-    case "approval.answer": return { type, sessionId: sessionId(obj, "sessionId", at), approvalId: messageId(obj, "approvalId", at), allow: bool(obj, "allow", at) };
-    case "message.send":
-    case "message.queue": return { type, sessionId: sessionId(obj, "sessionId", at), text: str(obj, "text", at) };
-    case "run.stop":
-    case "session.restore": return { type, sessionId: sessionId(obj, "sessionId", at) };
-    case "queue.sendNow":
-    case "queue.drop": return { type, sessionId: sessionId(obj, "sessionId", at), queuedId: messageId(obj, "queuedId", at) };
-    case "model.change": return { type, choice: decodeModelChoice(obj["choice"], `${at}.choice`) };
-    case "dictation.stop": return { type, send: bool(obj, "send", at) };
-    case "dictation.start":
-    case "actions.open":
-    case "settings.open": return { type };
+    case "session.changed": return { type, id: sessionId(obj, "id", at) };
   }
 }

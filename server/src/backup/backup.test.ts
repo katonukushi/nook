@@ -22,7 +22,7 @@ const bytes = (text: string): Buffer => Buffer.from(text, "utf8");
 let root: string;
 let data: string;
 let config: string;
-const opened: { close(): void }[] = [];
+const opened: { close(): void | Promise<void> }[] = [];
 
 const backupFor = (folder = FOLDER): Backup => {
   const backup = openBackup({
@@ -35,7 +35,7 @@ const backupFor = (folder = FOLDER): Backup => {
   return backup;
 };
 const storeFor = (): ReturnType<typeof createSessionStore> => {
-  const store = createSessionStore({ folder: FOLDER, displayPath: "~/workspaces/traveling", configFolder: config, dataFolder: data });
+  const store = createSessionStore({ folder: FOLDER, displayPath: "~/workspaces/traveling", configFolder: config, dataFolder: data, backupEveryMs: 0, registry: { read: () => Promise.resolve(new Map()) } });
   opened.push(store);
   return store;
 };
@@ -48,7 +48,7 @@ beforeEach(async () => {
   await mkdir(join(config, "projects", encodeProjectFolder(FOLDER)), { recursive: true });
 });
 afterEach(async () => {
-  for (const o of opened.splice(0)) o.close();
+  for (const o of opened.splice(0)) await o.close();
   await rm(root, { recursive: true, force: true });
 });
 
@@ -178,11 +178,11 @@ describe("session store with a backup (#11)", () => {
     await writeFile(transcript(ID), prompt("p1", "Plan a trip to Lisbon.") + reply("a2", "p1", "Alfama first."));
     await writeFile(transcript(OTHER), prompt("p1", "Book trains."));
     const store = storeFor();
-    expect((await store.list()).map((s) => s.state)).toEqual(["inactive", "inactive"]);
+    expect((await store.list()).map((s) => s.state)).toEqual(["ended", "ended"]);
 
     await rm(transcript(ID));
     const list = decodeSessionList(JSON.parse(JSON.stringify(await store.list())));
-    expect(list.find((s) => s.id === ID)).toEqual({ id: ID, title: "Plan a trip to Lisbon.", state: "archived", updatedAt: "2026-03-02T09:00:02.000Z" });
+    expect(list.find((s) => s.id === ID)).toEqual({ id: ID, title: "Plan a trip to Lisbon.", state: "archived", endedWithError: false, updatedAt: "2026-03-02T09:00:02.000Z" });
     const detail = decodeSessionDetail(JSON.parse(JSON.stringify(await store.read(ID))));
     expect(detail.summary.state).toBe("archived");
     expect(detail.messages.map((m) => (m.kind === "user" || m.kind === "assistant" ? m.text : m.kind))).toEqual(["Plan a trip to Lisbon.", "Alfama first."]);
@@ -198,10 +198,30 @@ describe("session store with a backup (#11)", () => {
     expect((await store.list())[0]?.state).toBe("archived");
 
     await writeFile(transcript(ID), kept);
-    expect((await store.list())[0]?.state).toBe("inactive");
+    expect((await store.list())[0]?.state).toBe("ended");
     await appendFile(transcript(ID), reply("a2", "p1", "Sure."));
     await store.read(ID);
     expect(await readFile(join(store.backup?.folder ?? "", `${ID}.jsonl`), "utf8")).toBe(first + reply("a2", "p1", "Sure."));
+  });
+
+  it("copies a running session now and then, an ended one at once, and the rest when nook stops", async () => {
+    const running = new Map([[ID, { pid: 1, status: "busy", startedAt: "2026-03-02T09:00:00.000Z", folder: FOLDER } as const]]);
+    const store = createSessionStore({ folder: FOLDER, displayPath: FOLDER, configFolder: config, dataFolder: data, registry: { read: () => Promise.resolve(running) } });
+    const copy = (): Promise<string> => readFile(join(store.backup?.folder ?? "", `${ID}.jsonl`), "utf8");
+    const [one, two, three] = [prompt("p1", "Plan a trip."), reply("a2", "p1", "Sure."), prompt("p3", "Thanks.", "a2")];
+    await writeFile(transcript(ID), one);
+    await store.list();
+    await appendFile(transcript(ID), two);
+    await store.list();
+    expect(await copy()).toBe(one); // Still running, copied a moment ago.
+    running.clear();
+    await store.list();
+    expect(await copy()).toBe(one + two);
+    running.set(ID, { pid: 1, status: "busy", startedAt: "2026-03-02T09:00:00.000Z", folder: FOLDER });
+    await appendFile(transcript(ID), three);
+    await store.list();
+    await store.close();
+    expect(await copy()).toBe(one + two + three);
   });
 
   it("never writes into Claude Code's folder", async () => {

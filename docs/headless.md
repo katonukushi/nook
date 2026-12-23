@@ -1,4 +1,7 @@
-# Running Claude Code headless
+# Running Claude Code headless (retired)
+
+> nook is a read-only viewer since #40 and never starts `claude`.
+> The code this page describes is gone; the findings stay, because they were expensive to get.
 
 How nook runs the unmodified `claude` for a chat (#3), the ground work for sending messages (#6) and approvals (#9).
 Observed with Claude Code 2.1.353; the scripts below ran against a throwaway folder.

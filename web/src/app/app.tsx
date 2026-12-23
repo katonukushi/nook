@@ -1,138 +1,160 @@
 /**
- * Wires the screens together. Holds only what the back end told it (workspace,
- * sessions, the open session) plus which screen is showing. Reads go through the
- * API's queries; every action goes through dispatch().
+ * Wires the screens together. Holds only what the back end told it plus which screen is
+ * showing. Events say what changed; the app then reads it again (docs/api.md).
  */
 import type { JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { NookApi, SessionDetail, SessionId, SessionSummary, Workspace } from "@nook/contract";
-import type { MockApi, ScenarioId } from "../api/mock";
-import { findScenario } from "../api/mock";
-import { DispatchContext } from "../core/context";
-import type { Dispatcher } from "../core/dispatch";
-import { withReply } from "../core/reply";
+import type { NookApi, SessionDetail, SessionSummary, Workspace, WorkspaceContext } from "@nook/contract";
+import { findScenario, type MockApi, type ScenarioId } from "../api/mock";
+import { createRefresher, type Refresher } from "../core/refresher";
+import { hashOf, viewFromHash, type View } from "../core/view";
 import { DevPanel } from "../dev/devPanel";
-import { Composer } from "../ui/composer";
-import { Conversation, EmptyState, Header } from "../ui/conversation";
+import { CommandBar } from "../ui/commandBar";
+import { ContextView } from "../ui/contextView";
+import { Conversation } from "../ui/conversation";
+import { StatusTag } from "../ui/details";
 import { Sidebar } from "../ui/sidebar";
-
-type View = { readonly kind: "new" } | { readonly kind: "session"; readonly id: SessionId };
 
 export interface AppProps {
   readonly api: NookApi;
-  readonly dispatcher: Dispatcher;
   /** Present only with the mock back end. */
   readonly mock?: MockApi;
 }
 
-function initialView(mock: MockApi | undefined): View | null {
-  if (!mock) return null;
-  const scenario = findScenario(mock.scenario());
-  if (!scenario) return null;
-  return scenario.open === null ? { kind: "new" } : { kind: "session", id: scenario.open };
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => { setNow(Date.now()); }, 30_000);
+    return () => { clearInterval(timer); };
+  }, []);
+  return now;
 }
 
-export function App({ api, dispatcher, mock }: AppProps): JSX.Element {
-  const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const [sessions, setSessions] = useState<readonly SessionSummary[]>([]);
-  const [view, setView] = useState<View | null>(() => initialView(mock));
-  const [detail, setDetail] = useState<SessionDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [scenario, setScenario] = useState<ScenarioId | null>(mock ? mock.scenario() : null);
-  const [now] = useState(() => Date.now());
-  /** A chat the composer asked to start: opened as soon as the back end lists it. */
-  const [opening, setOpening] = useState<SessionId | null>(null);
+/** The view in the URL. Null: nothing chosen yet, so the newest session opens. */
+function useView(): readonly [View | null, (view: View) => void] {
+  const [view, setView] = useState(() => viewFromHash(window.location.hash));
+  useEffect(() => {
+    const read = (): void => { setView(viewFromHash(window.location.hash)); };
+    window.addEventListener("hashchange", read);
+    return () => { window.removeEventListener("hashchange", read); };
+  }, []);
+  const open = useCallback((next: View) => { window.location.hash = hashOf(next); setView(next); }, []);
+  return [view, open];
+}
 
-  /**
-   * The open chat and how many events changed it. An event can overtake the
-   * request that loads the chat; the loaded copy is then older and is dropped.
-   */
-  const openId = useRef<SessionId | null>(null);
-  const updates = useRef(0);
-  openId.current = view?.kind === "session" ? view.id : null;
+export function App({ api, mock }: AppProps): JSX.Element {
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [sessions, setSessions] = useState<readonly SessionSummary[] | null>(null);
+  const [chosen, open] = useView();
+  const [detail, setDetail] = useState<SessionDetail | null>(null);
+  const [context, setContext] = useState<WorkspaceContext | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
+  const now = useNow();
+
+  const newest = sessions?.find((s) => s.state === "running") ?? sessions?.[0];
+  /** The newest session at the first look; a newer one must not replace what you are reading. */
+  const [first, setFirst] = useState<View | null>(null);
+  if (first === null && newest !== undefined) setFirst({ kind: "session", id: newest.id });
+  const view = sessions?.length === 0 && chosen?.kind !== "context" ? null : chosen ?? first;
+  const openId = view?.kind === "session" ? view.id : null;
+  const contextOpen = view?.kind === "context";
 
   const fail = useCallback((e: unknown) => { setError(e instanceof Error ? e.message : String(e)); }, []);
+  /** Reads whatever is on screen again. */
+  const refresher = useRef<Refresher | null>(null);
+  const openRef = useRef(openId);
+  openRef.current = openId;
 
   useEffect(() => {
-    Promise.all([api.getWorkspace(), api.listSessions()])
-      .then(([w, s]) => {
+    const load = async (): Promise<void> => {
+      try {
+        const [w, s] = await Promise.all([api.getWorkspace(), api.listSessions()]);
         setWorkspace(w);
         setSessions(s);
-        setView((current) => current ?? (s[0] ? { kind: "session", id: s[0].id } : { kind: "new" }));
-      })
-      .catch(fail);
+        setError(null);
+      } catch (e) { fail(e); }
+    };
+    void load();
     return api.subscribe((event) => {
       switch (event.type) {
-        case "workspace.changed": setWorkspace(event.workspace); break;
         case "sessions.changed": setSessions(event.sessions); break;
-        case "session.changed":
-          if (event.session.summary.id !== openId.current) break;
-          updates.current += 1;
-          setDetail(event.session);
-          break;
-        case "session.reply": setDetail((d) => (d?.summary.id === event.sessionId ? withReply(d, event.message) : d)); break;
+        case "session.changed": if (openRef.current === null || openRef.current === event.id) refresher.current?.run(); break;
       }
-    });
+    }, () => { void load(); refresher.current?.run(); });
   }, [api, fail]);
 
   useEffect(() => {
-    if (opening === null || !sessions.some((s) => s.id === opening)) return;
-    setView({ kind: "session", id: opening });
-    setOpening(null);
-  }, [opening, sessions]);
-
-  useEffect(() => {
-    if (view?.kind !== "session") { setDetail(null); return; }
+    if (openId === null && !contextOpen) return undefined;
     let live = true;
-    const before = updates.current;
-    api.getSession(view.id).then((d) => { if (live && updates.current === before) setDetail(d); }).catch(fail);
-    return () => { live = false; };
-  }, [api, view, fail]);
+    const next = createRefresher(async () => {
+      try {
+        if (openId === null) {
+          const c = await api.getContext();
+          if (live) setContext(c);
+        } else {
+          const d = await api.getSession(openId);
+          if (live) setDetail(d);
+        }
+        if (live) setError(null);
+      } catch (e) { if (live) fail(e); }
+    });
+    refresher.current = next;
+    next.run();
+    return () => { live = false; next.stop(); refresher.current = null; };
+  }, [api, openId, contextOpen, scenario, fail]);
 
   const chooseScenario = (id: ScenarioId): void => {
-    if (!mock) return;
-    mock.applyScenario(id);
-    setScenario(id);
-    const s = findScenario(id);
-    if (s) setView(s.open === null ? { kind: "new" } : { kind: "session", id: s.open });
+    if (mock === undefined) return;
     const url = new URL(window.location.href);
     url.searchParams.set("scenario", id);
     window.history.replaceState(null, "", url);
+    mock.applyScenario(id);
+    setScenario(id);
+    const next = findScenario(id)?.view ?? null;
+    if (next !== null) open(next);
   };
 
-  if (error !== null) return <p class="fatal">Could not reach the nook back end: {error}</p>;
-  if (workspace === null || view === null) return <p class="loading">Loading…</p>;
+  if (workspace === null || sessions === null) {
+    return error === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not reach the nook back end: {error}</p>;
+  }
+
+  const main = (): JSX.Element => {
+    if (view === null) {
+      return <div class="conversation conversation--empty"><p class="type-ui-body">No sessions yet. Run <code class="type-code">claude</code> in this folder and its sessions appear here.</p></div>;
+    }
+    const waiting = error === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not load this: {error}</p>;
+    if (view.kind === "context") {
+      return context === null ? waiting : (
+        <ContextView
+          workspace={workspace} context={context} now={now} tab={view.tab}
+          onTab={(tab) => { open({ kind: "context", tab }); }}
+          onSession={(id) => { open({ kind: "session", id }); }}
+        />
+      );
+    }
+    if (detail?.summary.id !== view.id) return waiting;
+    return (
+      <>
+        <header class="header">
+          <h1 class="header__title" title={detail.summary.title}>{detail.summary.title}</h1>
+          <StatusTag key={detail.summary.id} session={detail} now={now} />
+        </header>
+        <Conversation key={detail.summary.id} session={detail} />
+        <CommandBar session={detail} />
+      </>
+    );
+  };
 
   return (
-    <DispatchContext.Provider value={dispatcher.dispatch}>
-      <div class="app">
-        <Sidebar
-          workspace={workspace}
-          sessions={sessions}
-          openId={view.kind === "session" ? view.id : null}
-          now={now}
-          onOpen={(id) => { setView({ kind: "session", id }); }}
-          onNewChat={() => { setView({ kind: "new" }); }}
-        />
-        <main class="main">
-          {view.kind === "new" ? (
-            <>
-              <Header title="New chat" />
-              <EmptyState workspace={workspace} />
-              <Composer key="new" target={{ kind: "new" }} model={workspace.model} onCreate={setOpening} />
-            </>
-          ) : detail?.summary.id !== view.id ? (
-            <p class="loading">Loading…</p>
-          ) : (
-            <>
-              <Header title={detail.summary.title} state={detail.summary.state} resumeCommand={detail.resumeCommand} />
-              <Conversation key={detail.summary.id} messages={detail.messages} sessionId={detail.summary.id} />
-              <Composer key={detail.summary.id} target={{ kind: "session", session: detail }} model={workspace.model} />
-            </>
-          )}
-        </main>
-        {mock && scenario !== null && <DevPanel dispatcher={dispatcher} scenario={scenario} onScenario={chooseScenario} />}
-      </div>
-    </DispatchContext.Provider>
+    <div class="app">
+      <Sidebar
+        workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} now={now}
+        onOpen={(id) => { open({ kind: "session", id }); }}
+        onContext={() => { open({ kind: "context", tab: "instructions" }); }}
+      />
+      <main class="main">{main()}</main>
+      {scenario !== null && <DevPanel scenario={scenario} onScenario={chooseScenario} />}
+    </div>
   );
 }

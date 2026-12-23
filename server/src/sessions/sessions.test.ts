@@ -1,9 +1,10 @@
-import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decodeSessionDetail, decodeSessionList, parseSessionId } from "@nook/contract";
 import { parseSession } from "./parse.ts";
+import { createRegistry } from "./registry.ts";
 import { claudeConfigFolder, createSessionStore, encodeProjectFolder } from "./store.ts";
 
 const FOLDER = "/Users/demo/workspaces/traveling";
@@ -20,22 +21,22 @@ describe("parseSession (docs/session-format.md)", () => {
     const parsed = parseSession(await fixture(), FOLDER);
     expect(parsed.messages).toEqual([
       { kind: "user", id: "e01", text: "Plan a 3-day trip to Lisbon in March." },
-      { kind: "assistant", id: "e04", text: "Let me check your notes first.", streaming: false },
+      { kind: "assistant", id: "e04", text: "Let me check your notes first." },
       {
         kind: "activity", id: "e05-steps", steps: [
-          { kind: "read", path: "notes.md" },
-          { kind: "edit", path: "plan.md", diff: [
+          { kind: "read", path: "notes.md", blocked: null },
+          { kind: "edit", path: "plan.md", blocked: null, diff: [
             { kind: "context", text: "# Lisbon" },
             { kind: "remove", text: "Day 1: TBD" },
             { kind: "add", text: "Day 1: Alfama and the castle" },
           ] },
-          { kind: "command", command: "ls" },
+          { kind: "command", command: "ls", blocked: null, exitCode: 0, output: "notes.md\nplan.md", hiddenLines: 0 },
         ],
       },
-      { kind: "assistant", id: "e11", text: "Day 1 is planned: Alfama and the castle.", streaming: false },
+      { kind: "assistant", id: "e11", text: "Day 1 is planned: Alfama and the castle." },
       { kind: "user", id: "e14", text: "Add a day trip to Sintra." },
       { kind: "error", id: "e19", title: "Claude Code reported an error", detail: "API Error: 529 overloaded" },
-      { kind: "assistant", id: "e20", text: "Sintra fits on day 3.", streaming: false },
+      { kind: "assistant", id: "e20", text: "Sintra fits on day 3." },
     ]);
   });
   it("leaves out the rewound branch, subagents, compaction summaries and internal lines", async () => {
@@ -68,7 +69,7 @@ describe("parseSession (docs/session-format.md)", () => {
     const reply = (uuid: string, parent: string, text: string): string =>
       line({ type: "assistant", uuid, parentUuid: parent, timestamp: "2026-03-02T09:00:01.000Z", message: { id: "msg_x", role: "assistant", content: [{ type: "text", text }] } });
     const parsed = parseSession(`${prompt("p1", "hi")}${reply("a1", "p1", "Hello.")}${reply("a2", "a1", "How can I help?")}`, FOLDER);
-    expect(parsed.messages[1]).toEqual({ kind: "assistant", id: "a1", text: "Hello.\n\nHow can I help?", streaming: false });
+    expect(parsed.messages[1]).toEqual({ kind: "assistant", id: "a1", text: "Hello.\n\nHow can I help?" });
   });
 });
 
@@ -86,7 +87,7 @@ describe("encodeProjectFolder", () => {
 describe("session store (#5)", () => {
   let config: string;
   const store = (): ReturnType<typeof createSessionStore> =>
-    createSessionStore({ folder: FOLDER, displayPath: "~/workspaces/my trip", configFolder: config, dataFolder: null });
+    createSessionStore({ folder: FOLDER, displayPath: "~/workspaces/my trip", configFolder: config, dataFolder: null, registry: createRegistry(config, (path) => path) });
 
   beforeAll(async () => {
     config = await mkdtemp(join(tmpdir(), "nook-sessions-"));
@@ -107,7 +108,7 @@ describe("session store (#5)", () => {
   it("lists only this folder's chats, newest first", async () => {
     const sessions = decodeSessionList(JSON.parse(JSON.stringify(await store().list())));
     expect(sessions.map((s) => s.id)).toEqual([OTHER, ID]);
-    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "inactive", updatedAt: "2026-03-01T10:21:00.000Z" });
+    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z" });
   });
   it("names an untitled chat after its first prompt, on one short line", async () => {
     const [first] = await store().list();
@@ -117,7 +118,8 @@ describe("session store (#5)", () => {
   it("reads one session with a resume command that survives the shell", async () => {
     const detail = decodeSessionDetail(JSON.parse(JSON.stringify(await store().read(ID))));
     expect(detail.messages).toHaveLength(7);
-    expect(detail.run).toEqual({ kind: "idle" });
+    expect(detail.process).toBeNull();
+    expect(detail.restoreCommand).toBeNull();
     expect(detail.resumeCommand).toBe(`cd ~/'workspaces/my trip' && claude --resume ${ID}`);
   });
   it("does not read sessions of other folders", async () => {
@@ -129,5 +131,41 @@ describe("session store (#5)", () => {
     const file = join(config, "projects", encodeProjectFolder(FOLDER), `${OTHER}.jsonl`);
     await writeFile(file, `${await readFile(file, "utf8")}${prompt("p2", "and a hotel", "p1")}`);
     expect((await s.read(OTHER))?.messages).toHaveLength(2);
+  });
+  it("reads a line Claude Code is still writing only once it is complete", async () => {
+    const s = store();
+    const id = parseSessionId("5d5d5d5d-5e4f-4a3b-8c2d-1e0f9a8b7c6d");
+    const file = join(config, "projects", encodeProjectFolder(FOLDER), `${id}.jsonl`);
+    const second = prompt("p2", "Zweite Zeile mit Umlaut: ü", "p1");
+    await writeFile(file, prompt("p1", "one") + second.slice(0, 60));
+    expect((await s.read(id))?.messages).toHaveLength(1);
+    await appendFile(file, second.slice(60));
+    expect((await s.read(id))?.messages.at(-1)).toEqual({ kind: "user", id: "p2", text: "Zweite Zeile mit Umlaut: ü" });
+    await rm(file);
+  });
+  it("shows a session as running while its process is in the registry and alive (#38)", async () => {
+    const file = join(config, "sessions", `${String(process.pid)}.json`);
+    await mkdir(join(config, "sessions"), { recursive: true });
+    const entry = { pid: process.pid, sessionId: OTHER, cwd: FOLDER, startedAt: 1_772_000_000_000, status: "busy" };
+    await writeFile(file, JSON.stringify(entry));
+    const running = await store().read(OTHER);
+    expect(running?.summary.state).toBe("running");
+    expect(running?.process).toMatchObject({ pid: process.pid, status: "busy", folder: FOLDER });
+    // The same pid, but started at another time: a crash left the file, and the pid is someone else's now.
+    await writeFile(file, JSON.stringify({ ...entry, procStart: "Mon Jan  5 05:54:36 2015" }));
+    expect((await store().read(OTHER))?.summary.state).toBe("ended");
+    // No such process.
+    await writeFile(file, JSON.stringify({ ...entry, pid: 2 ** 30 }));
+    expect((await store().read(OTHER))?.summary.state).toBe("ended");
+    await rm(file);
+  });
+  it("marks a session whose last reply is an API error (#16), until you go on", () => {
+    const failed = line({
+      type: "assistant", uuid: "a1", parentUuid: "p1", timestamp: "2026-03-02T09:00:01.000Z", isApiErrorMessage: true,
+      message: { id: "x", role: "assistant", content: [{ type: "text", text: "API Error: 529" }] },
+    });
+    const parsed = parseSession(prompt("p1", "hi") + failed, FOLDER);
+    expect(parsed.endedWithError).toBe(true);
+    expect(parseSession(prompt("p1", "hi") + failed + prompt("p2", "again", "a1"), FOLDER).endedWithError).toBe(false);
   });
 });

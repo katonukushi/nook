@@ -11,16 +11,23 @@ Claude and never starts it; it only reads the files Claude Code already writes.
 
 Words used across the project (running, ended, archived, resume, restore): [`docs/glossary.md`](docs/glossary.md).
 
-## Status
+## What it shows
 
-nook has just turned from a chat client into a read-only viewer ([#14](https://github.com/katonukushi/nook/issues/14)).
-The code still contains the composer and can still run `claude`; both go in [#40](https://github.com/katonukushi/nook/issues/40).
+| Where | What |
+|---|---|
+| **Sidebar** | Every session of the folder: running, ended, ended with an error, archived from nook's backup |
+| **Session** | The conversation, live while it runs; what Claude read, edited (with diffs) and ran (with output), and which steps were stopped. The status tag opens the details: model, tokens, process, transcript |
+| **Command bar** | The command that continues the session in your terminal |
+| **Instructions** (click the workspace name) | Every `CLAUDE.md`, `AGENTS.md`, rule and memory Claude reads here, in load order, and the ones it skips, with the reason. Checked against what Claude Code recorded in the newest session |
+| **Skills & tools** | What fills the context at the start, and which skills, MCP servers, tools and subagents are offered but never used |
+| **Permissions & sandbox** | What the sandbox, rules, auto mode or you stopped, where Claude waited for you, which programs are missing, and the setting that would help |
+
+## Status
 
 | Milestone | State |
 |---|---|
-| **M1 · Interface**: design in Figma, front end, preview, two pipelines | ✅ done |
-| **M0 · Spikes**: session format ✅, headless mode ✅ (retired), running sessions from Claude Code's live registry (#38) | in progress |
-| **M2 · Read-only viewer**: design v2 (#39), remove the composer (#40), live view (#41), error marker, backup, `nook restore` | next |
+| **M0 · Spikes** and **M1 · Interface** | done |
+| **M2 · Read-only viewer**: design v2, no composer, live view, error marker, backup, `nook restore`, instructions, skills & tools, permissions & sandbox | built, in review |
 | M3 · Later: one launcher for all folders, search across sessions, packaging | later |
 
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
@@ -61,7 +68,10 @@ just screenshots  # every scenario into web/screenshots/
 ```
 
 `just up` prints two links: the mock at http://localhost:5173 and the server link with
-its token. Try the mock with `?scenario=running`, `archived` or `failed`.
+its token. Try the mock with `?scenario=running`, `archived` or `tools`.
+
+nook is not packaged yet, so `nook restore <ID>` needs `nook` on your `PATH`.
+Without it, run `node server/src/cli.ts restore <ID>` from this repo.
 
 ## Project layout
 
@@ -69,17 +79,17 @@ its token. Try the mock with `?scenario=running`, `archived` or `failed`.
 contract/   @nook/contract: API types and runtime decoders, shared by both sides
 web/        @nook/web, front end: TypeScript, Preact, Vite
   src/api/    mock and HTTP adapters
-  src/core/   dispatch() and helpers
+  src/core/   the view in the URL, time and number formats
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
-docs/       glossary.md, design.md, api.md, backup.md, deploy.md, session-format.md, headless.md, images
+docs/       glossary, design, api, context, session-format, registry, backup, deploy; headless.md is retired
 server/     @nook/server: `nook <folder>`, reads Claude Code's files, Node, no build step, no dependencies
 ```
 
 ## Design
 
-The interface is designed in Figma and the code follows the frozen version **v1 spec
-(frozen)**, tagged `design-v1` here. Every element is a feature, and its variants are its
+The interface is designed in Figma and the code follows the frozen version **v2 spec
+(frozen)**. Every element is a feature, and its variants are its
 states. Colours and type are generated from the Figma variables into
 [`tokens.css`](web/src/styles/tokens.css).
 

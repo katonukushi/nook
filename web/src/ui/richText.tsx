@@ -1,83 +1,86 @@
 /**
- * The small subset of Markdown that Claude's replies use in nook: paragraphs,
- * "- " bullet lists, **bold** and `code`. Rendered as elements, never as HTML,
- * so text from the back end can't inject markup.
+ * Claude's replies as Markdown (#32). `marked` only splits the text into tokens; nook draws them
+ * as elements. HTML in a reply stays visible text, images become links, and only web and mail
+ * links can be clicked, so nothing in a transcript can load or run anything.
  */
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
+import { useMemo } from "preact/hooks";
+import { marked, type MarkedToken, type Token, type Tokens } from "marked";
+import "./richText.css";
 
-export type Inline =
-  | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "bold"; readonly text: string }
-  | { readonly kind: "code"; readonly text: string };
-
-export type Block =
-  | { readonly kind: "paragraph"; readonly text: string }
-  | { readonly kind: "list"; readonly items: readonly string[] };
-
-export function parseInline(text: string): readonly Inline[] {
-  const out: Inline[] = [];
-  const pattern = /\*\*([^*]+)\*\*|`([^`]+)`/g;
-  let last = 0;
-  for (const match of text.matchAll(pattern)) {
-    const start = match.index;
-    if (start > last) out.push({ kind: "text", text: text.slice(last, start) });
-    const [whole, bold, code] = match;
-    if (bold !== undefined) out.push({ kind: "bold", text: bold });
-    else if (code !== undefined) out.push({ kind: "code", text: code });
-    last = start + whole.length;
-  }
-  if (last < text.length) out.push({ kind: "text", text: text.slice(last) });
-  return out;
+const KNOWN: ReadonlySet<string> = new Set<MarkedToken["type"]>([
+  "blockquote", "br", "checkbox", "code", "codespan", "def", "del", "em", "escape", "heading", "hr", "html", "image", "link", "list", "list_item",
+  "paragraph", "space", "strong", "table", "text",
+]);
+/** marked also allows tokens of extensions; nook uses none. */
+function isKnown(token: Token): token is MarkedToken {
+  return KNOWN.has(token.type);
 }
 
-export function parseBlocks(text: string): readonly Block[] {
-  const blocks: Block[] = [];
-  let items: string[] = [];
-  let para: string[] = [];
-  const flush = (): void => {
-    if (para.length) blocks.push({ kind: "paragraph", text: para.join(" ") });
-    if (items.length) blocks.push({ kind: "list", items });
-    para = [];
-    items = [];
-  };
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
-    if (line === "") { flush(); continue; }
-    const bullet = /^[-•*]\s+(.*)$/.exec(line);
-    if (bullet?.[1] !== undefined) {
-      if (para.length) { blocks.push({ kind: "paragraph", text: para.join(" ") }); para = []; }
-      items.push(bullet[1]);
-    } else {
-      if (items.length) { blocks.push({ kind: "list", items }); items = []; }
-      para.push(line);
-    }
-  }
-  flush();
-  return blocks;
+export function isSafeLink(href: string): boolean {
+  return /^(https?:\/\/|mailto:)/i.test(href);
 }
 
-function InlineText({ text }: { readonly text: string }): JSX.Element {
+function Link({ href, children }: { readonly href: string; readonly children: ComponentChildren }): JSX.Element {
+  return isSafeLink(href)
+    ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+    : <span title={href}>{children}</span>;
+}
+
+function List({ list }: { readonly list: Tokens.List }): JSX.Element {
+  const items = list.items.map((item, i) => (
+    <li key={i} class={item.task ? "task" : undefined}>
+      <Nodes tokens={item.tokens} />
+    </li>
+  ));
+  return list.ordered ? <ol start={list.start === "" ? 1 : list.start}>{items}</ol> : <ul>{items}</ul>;
+}
+
+function Table({ table }: { readonly table: Tokens.Table }): JSX.Element {
+  const cell = (c: Tokens.TableCell, i: number): JSX.Element =>
+    c.header
+      ? <th key={i} style={{ textAlign: c.align ?? "left" }}><Nodes tokens={c.tokens} /></th>
+      : <td key={i} style={{ textAlign: c.align ?? "left" }}><Nodes tokens={c.tokens} /></td>;
   return (
-    <>
-      {parseInline(text).map((part, i) => {
-        switch (part.kind) {
-          case "text": return part.text;
-          case "bold": return <strong key={i}>{part.text}</strong>;
-          case "code": return <code key={i} class="code">{part.text}</code>;
-        }
-      })}
-    </>
+    <div class="md-table">
+      <table>
+        <thead><tr>{table.header.map(cell)}</tr></thead>
+        <tbody>{table.rows.map((row, i) => <tr key={i}>{row.map(cell)}</tr>)}</tbody>
+      </table>
+    </div>
   );
+}
+
+function Node({ token }: { readonly token: Token }): JSX.Element {
+  if (!isKnown(token)) return <>{token.raw}</>;
+  switch (token.type) {
+    case "paragraph": return <p><Nodes tokens={token.tokens} /></p>;
+    case "heading": return <p class={`md-heading md-heading--${String(Math.min(token.depth, 3))}`} role="heading" aria-level={token.depth + 1}><Nodes tokens={token.tokens} /></p>;
+    case "list": return <List list={token} />;
+    case "list_item": return <Nodes tokens={token.tokens} />;
+    case "table": return <Table table={token} />;
+    case "code": return <pre class="md-code type-code"><code>{token.text}</code></pre>;
+    case "blockquote": return <blockquote><Nodes tokens={token.tokens} /></blockquote>;
+    case "hr": return <hr />;
+    case "space": case "def": return <></>;
+    case "strong": return <strong><Nodes tokens={token.tokens} /></strong>;
+    case "em": return <em><Nodes tokens={token.tokens} /></em>;
+    case "del": return <del><Nodes tokens={token.tokens} /></del>;
+    case "codespan": return <code class="code">{token.text}</code>;
+    case "br": return <br />;
+    case "link": return <Link href={token.href}><Nodes tokens={token.tokens} /></Link>;
+    case "image": return <Link href={token.href}>{token.text || token.href}</Link>;
+    case "checkbox": return <input type="checkbox" checked={token.checked} disabled />;
+    case "html": case "escape": return <>{token.type === "html" ? token.raw : token.text}</>;
+    case "text": return "tokens" in token ? <Nodes tokens={token.tokens} /> : <>{token.text}</>;
+  }
+}
+
+function Nodes({ tokens }: { readonly tokens: readonly Token[] }): JSX.Element {
+  return <>{tokens.map((token, i) => <Node key={i} token={token} />)}</>;
 }
 
 export function RichText({ text }: { readonly text: string }): JSX.Element {
-  return (
-    <>
-      {parseBlocks(text).map((block, i) =>
-        block.kind === "paragraph"
-          ? <p key={i}><InlineText text={block.text} /></p>
-          : <ul key={i}>{block.items.map((item, j) => <li key={j}><InlineText text={item} /></li>)}</ul>,
-      )}
-    </>
-  );
+  const tokens = useMemo(() => marked.lexer(text), [text]);
+  return <Nodes tokens={tokens} />;
 }

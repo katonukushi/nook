@@ -2,7 +2,7 @@
   "name": "@nook/server",
   "private": true,
   "type": "module",
-  "description": "The local nook server: serves the front end and runs the unmodified claude in one workspace folder.",
+  "description": "The local nook server: a read-only view of one folder's Claude Code sessions.",
   "bin": {
     "nook": "./src/cli.ts"
   },

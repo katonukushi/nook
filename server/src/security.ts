@@ -6,7 +6,8 @@
  * - Host must be nook's own address, which stops DNS rebinding.
  * - The launch link carries a random token; nook swaps it for an HttpOnly,
  *   SameSite=Strict cookie and redirects to a clean URL.
- * - Requests that change something must also carry nook's own Origin.
+ *
+ * There are no requests that change something: nook is read-only and answers only GET.
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
@@ -27,13 +28,11 @@ export interface Gate {
   hostAllowed(request: IncomingMessage): boolean;
   tokenValid(token: string): boolean;
   signedIn(request: IncomingMessage): boolean;
-  originAllowed(request: IncomingMessage): boolean;
   setCookie(): string;
 }
 
 export function createGate(token: string, port: number): Gate {
   const hosts = new Set([`127.0.0.1:${String(port)}`, `localhost:${String(port)}`]);
-  const origins = new Set([...hosts].map((host) => `http://${host}`));
   const cookie = `nook_${String(port)}`;
 
   return {
@@ -47,7 +46,6 @@ export function createGate(token: string, port: number): Gate {
       }
       return false;
     },
-    originAllowed: (request) => origins.has(request.headers.origin ?? ""),
     setCookie: () => `${cookie}=${token}; Path=/; HttpOnly; SameSite=Strict`,
   };
 }

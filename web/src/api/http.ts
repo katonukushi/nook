@@ -1,43 +1,38 @@
 /**
- * HTTP adapter: talks to the local nook server (issues #4–#6). Not used yet;
- * it exists so the contract is exercised end to end and the switch is one line.
+ * HTTP adapter: reads from the local nook server (docs/api.md).
  * Every response is decoded before it reaches the app.
  */
-import type { Command, CommandResult, NookApi, ServerEvent, SessionDetail, SessionId, SessionSummary, Workspace } from "@nook/contract";
-import { decodeCommandResult, decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace } from "@nook/contract";
-
-async function readJson(response: Response): Promise<unknown> {
-  if (!response.ok) throw new Error(`${response.url}: HTTP ${String(response.status)}`);
-  const data: unknown = await response.json();
-  return data;
-}
+import {
+  decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace, decodeWorkspaceContext, type NookApi,
+} from "@nook/contract";
 
 export function createHttpApi(baseUrl: string): NookApi {
   const url = (path: string): string => new URL(path, baseUrl).toString();
+  const read = async (path: string): Promise<unknown> => {
+    const response = await fetch(url(path));
+    if (response.status === 401) throw new Error("this tab is not signed in. Open the link that nook printed in the terminal.");
+    if (!response.ok) throw new Error(`${path}: HTTP ${String(response.status)}`);
+    const data: unknown = await response.json();
+    return data;
+  };
 
   return {
-    async getWorkspace(): Promise<Workspace> {
-      return decodeWorkspace(await readJson(await fetch(url("/api/workspace"))));
-    },
-    async listSessions(): Promise<readonly SessionSummary[]> {
-      return decodeSessionList(await readJson(await fetch(url("/api/sessions"))));
-    },
-    async getSession(id: SessionId): Promise<SessionDetail> {
-      return decodeSessionDetail(await readJson(await fetch(url(`/api/sessions/${encodeURIComponent(id)}`))));
-    },
-    async send(command: Command): Promise<CommandResult> {
-      const response = await fetch(url("/api/commands"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(command),
-      });
-      return decodeCommandResult(await readJson(response));
-    },
-    subscribe(listener: (event: ServerEvent) => void): () => void {
+    async getWorkspace() { return decodeWorkspace(await read("/api/workspace")); },
+    async listSessions() { return decodeSessionList(await read("/api/sessions")); },
+    async getSession(id) { return decodeSessionDetail(await read(`/api/sessions/${encodeURIComponent(id)}`)); },
+    async getContext() { return decodeWorkspaceContext(await read("/api/context")); },
+    subscribe(listener, onReconnect) {
       const source = new EventSource(url("/api/events"));
+      let lost = false;
       source.onmessage = (message: MessageEvent<string>) => {
         const raw: unknown = JSON.parse(message.data);
         listener(decodeServerEvent(raw));
+      };
+      // The browser reconnects by itself, but events in between are gone.
+      source.onerror = () => { lost = true; };
+      source.onopen = () => {
+        if (lost) onReconnect?.();
+        lost = false;
       };
       return () => { source.close(); };
     },
