@@ -2,6 +2,7 @@
 # Full output lands in .just/<command>.log; the terminal shows failures and a summary.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set quiet
+set positional-arguments
 
 nix := "nix develop --quiet -c"
 
@@ -46,9 +47,13 @@ down:
     pkill -f "server/src/cli.ts .* --port {{server_port}}" 2>/dev/null || true
     echo "stopped"
 
-# No data yet: the session backup and its SQLite index arrive with the server (#4, #11).
-reset:
-    echo "no data yet: the front end runs on in-memory sample data (server: #4, backup: #11)"
+# Delete nook's search index; the next start rebuilds it from the backup. Never touches the backup itself.
+reset: down
+    #!/usr/bin/env bash
+    set -euo pipefail
+    index="$({{nix}} node server/src/dataFolder.ts)/index.sqlite"
+    rm -f "$index" "$index-wal" "$index-shm"
+    echo "index deleted: 'just up' rebuilds it from the backup files"
 
 # Run the Vitest suite of every workspace, or only test files whose path contains FILTER.
 test filter="": _deps
@@ -70,9 +75,9 @@ logs:
       else grep -iE 'error|exception' "$log" | sed 's/token=[^ ]*/token=…/' | tail -n 20; fi
     done
 
-# No data store yet: the SQLite session index arrives with #11.
-q query="":
-    echo "no data store yet: the SQLite session index arrives with #11"
+# Read-only SQL on nook's index, e.g. just q "SELECT title, updated_at FROM session".
+q query="SELECT name FROM sqlite_master WHERE type = 'table'":
+    {{nix}} node server/src/dataFolder.ts "$1"
 
 # Lint, typecheck, both builds of the front end and the Cloudflare dry run (CI: fullstack.yml).
 check: _deps

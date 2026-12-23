@@ -31,10 +31,11 @@ Most of them are Claude Code's own bookkeeping, and nook ignores them.
 | `user` | A prompt, a tool result, or an internal note | shown when it is a real prompt |
 | `assistant` | One content block of a reply: `text`, `thinking` or `tool_use` | text shown, tools become activity steps |
 | `system` | Turn timings, compaction boundaries, notices | only links the chain |
-| `attachment` | Context Claude Code added (skills, files) | only links the chain |
+| `attachment` | Context Claude Code added: `instructions`, `nested_memory`, `skill_listing`, `deferred_tools_delta`, `mcp_instructions_delta`, `agent_listing_delta`, `hook_success` | links the chain; counted for [context.md](context.md) |
+| `api-request-shape` | The system prompt and the tools with their full description | counted for [context.md](context.md) |
 | `ai-title` | The title Claude Code generated (`aiTitle`), may repeat | session title |
 | `custom-title` | A title the user set (`customTitle`) | session title, wins over `ai-title` |
-| `last-prompt`, `permission-mode`, `mode`, `file-history-*`, `queue-operation`, `cost-state`, `pr-link`, `api-request*`, … | Bookkeeping, about 20 more types | ignored |
+| `last-prompt`, `permission-mode`, `mode`, `file-history-*`, `queue-operation`, `cost-state`, `pr-link`, `api-request`, `api-request-blob`, … | Bookkeeping, about 20 more types | ignored |
 
 ## The conversation is a tree
 
@@ -57,12 +58,23 @@ Most of them are Claude Code's own bookkeeping, and nook ignores them.
 | `assistant` `text` block | assistant message; lines with the same `message.id` are one reply |
 | `assistant` `tool_use` `Read` / `Edit` / `MultiEdit` / `Write` / `Bash` | an activity step; steps in a row form one activity |
 | `assistant` with `isApiErrorMessage: true` | error message |
-| `thinking`, other tools | nothing yet (#15) |
+| `assistant` `tool_use` of any other tool | an activity step with the tool's name |
+| `thinking` | nothing |
 
 - An edit's diff is `toolUseResult.structuredPatch`: hunks with `lines` prefixed by `" "`, `"+"` or `"-"`.
 - Paths inside the workspace are shown relative to it.
 - A session's time is its newest `timestamp`; its title is `custom-title`, else the last `ai-title`, else the first prompt cut to 80 characters.
 - Files with no visible message (a start that was cancelled) are not listed.
+
+## Tool results
+
+The `user` line with a `tool_result` also says what happened to the call:
+
+- `permissionDecision`: `decision` (`accept`, `reject`), `source` (`config`, `hook`, `user_temporary`, `user_reject`) and `reasonType` (`rule`, `classifier`, `mode`, `safetyCheck`, …).
+- `sandboxed: true` and `sandboxViolations` (`kind`, `host`, `port`). The list is often empty even when the sandbox denied a file.
+- `toolDenialKind`: the call was denied.
+- A failed command's output starts with `Exit code N`.
+- A reply's `usage` is repeated on each of its lines: count it once per `message.id`.
 
 ## Example
 
@@ -81,4 +93,4 @@ Trimmed to the fields nook reads, a reply that reads a file looks like this:
 ## Open
 
 - Long folder paths: none of the 76 folders was longer than 84 characters, so whether Claude Code shortens very long names is untested.
-- Running state comes from nook's own processes (#6), archived state from the backup (#11).
+- Running state comes from [registry.md](registry.md), archived state from the backup ([backup.md](backup.md)).

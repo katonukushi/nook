@@ -1,13 +1,9 @@
 /**
- * The API contract between nook's front end and back end.
- *
- * The front end only ever:
- *   - reads with queries   (getWorkspace, listSessions, getSession)
- *   - asks with commands   (send(command))  -> the back end does the work
- *   - listens to events    (subscribe)      -> the back end reports what changed
- *
- * It never decides anything itself. The real back end (the local nook server,
- * issues #4–#6) implements this same contract over HTTP; see docs/api.md.
+ * The API contract between nook's front end and back end. nook is read-only:
+ *   - queries (getWorkspace, listSessions, getSession, getContext) read,
+ *   - events  (subscribe) say what changed on disk.
+ * There are no commands: everything that changes something happens in the terminal.
+ * The nook server implements this over HTTP; see docs/api.md.
  */
 
 // ---------- Identifiers ----------
@@ -17,7 +13,7 @@ declare const messageIdBrand: unique symbol;
 
 /** A Claude Code session id (a UUID). Create one with `parseSessionId`. */
 export type SessionId = string & { readonly [sessionIdBrand]: true };
-/** A message or queued-message id within a session. Create one with `parseMessageId`. */
+/** A message id within a session. Create one with `parseMessageId`. */
 export type MessageId = string & { readonly [messageIdBrand]: true };
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -47,119 +43,208 @@ export interface Workspace {
   readonly path: string;
   /** Workspace colour as #rrggbb, shown in the chip and the footer mark. */
   readonly color: string;
-  /** Model settings used for the next message. */
-  readonly model: ModelChoice;
-}
-
-export const MODELS = ["opus-5.5", "sonnet-5.5", "haiku-5.5"] as const;
-export type ModelId = (typeof MODELS)[number];
-export const EFFORTS = ["low", "medium", "high"] as const;
-export type Effort = (typeof EFFORTS)[number];
-export const APPROVAL_MODES = ["ask", "auto"] as const;
-export type ApprovalMode = (typeof APPROVAL_MODES)[number];
-
-export interface ModelChoice {
-  readonly model: ModelId;
-  readonly effort: Effort;
-  readonly approval: ApprovalMode;
 }
 
 // ---------- Sessions ----------
 
-/** Figma: Status marker. */
-export const SESSION_STATES = ["active", "inactive", "archived", "error"] as const;
+/** The three states of docs/glossary.md. */
+export const SESSION_STATES = ["running", "ended", "archived"] as const;
 export type SessionState = (typeof SESSION_STATES)[number];
 
 export interface SessionSummary {
   readonly id: SessionId;
   readonly title: string;
   readonly state: SessionState;
+  /** Marker: the last reply in the transcript is an API error. Never set while the session runs. */
+  readonly endedWithError: boolean;
   /** ISO 8601 time of the last activity. */
   readonly updatedAt: string;
 }
 
-/** What Claude Code is doing in a session right now. Owned by the back end. */
-export type RunState =
-  | { readonly kind: "idle" }
-  | { readonly kind: "running" }
-  | { readonly kind: "queued"; readonly queued: QueuedMessage };
+/** `busy`: Claude is working. `idle`: Claude waits for you. `unknown`: a status nook does not know. */
+export const PROCESS_STATUSES = ["busy", "idle", "unknown"] as const;
+export type ProcessStatus = (typeof PROCESS_STATUSES)[number];
 
-export interface QueuedMessage {
-  readonly id: MessageId;
-  readonly text: string;
+/** The `claude` process that has a session open, from Claude Code's live-session registry. */
+export interface SessionProcess {
+  readonly pid: number;
+  readonly status: ProcessStatus;
+  readonly startedAt: string;
+  /** Folder the process works in, for display. */
+  readonly folder: string;
+}
+
+export interface TokenCount {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+}
+
+/** Everything about a session that is not its conversation (Figma: session details). */
+export interface SessionFacts {
+  readonly startedAt: string | null;
+  readonly bytes: number;
+  readonly models: readonly string[];
+  readonly tokens: TokenCount;
+  /** Tokens in Claude's context at the newest reply. */
+  readonly contextTokens: number;
+  readonly compactions: number;
+  readonly toolCalls: number;
+  /** Tool calls that were stopped (by you, a rule, a hook, the sandbox, …). */
+  readonly blockedCalls: number;
+  readonly claudeVersion: string | null;
 }
 
 export interface SessionDetail {
   readonly summary: SessionSummary;
   readonly messages: readonly Message[];
-  readonly run: RunState;
+  /** Set while the session runs. */
+  readonly process: SessionProcess | null;
+  readonly facts: SessionFacts;
   /** Shell command that continues this session in a terminal. */
   readonly resumeCommand: string;
+  /** Archived sessions only: the command that puts the transcript back first. */
+  readonly restoreCommand: string | null;
 }
 
 // ---------- Messages ----------
 
-/**
- * Figma: Message (User, Assistant, Streaming, Error) and Background activity.
- * `approval` is a tool Claude Code waits to use until the user allows or denies it (#9, design in #35);
- * it is always the last message while it waits.
- */
+/** Figma: Message (User, Assistant, Error) and Background activity. */
 export type Message =
   | { readonly kind: "user"; readonly id: MessageId; readonly text: string }
-  | { readonly kind: "assistant"; readonly id: MessageId; readonly text: string; readonly streaming: boolean }
+  | { readonly kind: "assistant"; readonly id: MessageId; readonly text: string }
   | { readonly kind: "error"; readonly id: MessageId; readonly title: string; readonly detail: string }
-  | { readonly kind: "activity"; readonly id: MessageId; readonly steps: readonly ActivityStep[] }
-  | { readonly kind: "approval"; readonly id: MessageId; readonly title: string; readonly detail: string };
+  | { readonly kind: "activity"; readonly id: MessageId; readonly steps: readonly ActivityStep[] };
 
-export type AssistantMessage = Extract<Message, { readonly kind: "assistant" }>;
-
+/** `blocked` says in one line why a step did not run (or was cut short); null when nothing stopped it. */
 export type ActivityStep =
-  | { readonly kind: "read"; readonly path: string }
-  | { readonly kind: "edit"; readonly path: string; readonly diff: readonly DiffLine[] }
-  | { readonly kind: "command"; readonly command: string };
+  | { readonly kind: "read"; readonly path: string; readonly blocked: string | null }
+  | { readonly kind: "edit"; readonly path: string; readonly diff: readonly DiffLine[]; readonly blocked: string | null }
+  | {
+    readonly kind: "command"; readonly command: string; readonly blocked: string | null;
+    /** Null while the command has no result (yet). */
+    readonly exitCode: number | null;
+    /** The start of the output; `hiddenLines` more were cut. */
+    readonly output: string;
+    readonly hiddenLines: number;
+  }
+  /** Any other tool: search, web, skills, subagents, MCP. */
+  | { readonly kind: "tool"; readonly name: string; readonly detail: string; readonly blocked: string | null };
 
 export interface DiffLine {
   readonly kind: "context" | "add" | "remove";
   readonly text: string;
 }
 
-// ---------- Commands: everything the front end can ask for ----------
+// ---------- Context: what Claude reads and can use in this workspace ----------
 
-/**
- * Every user action that changes data or starts work. The front end sends these
- * through `dispatch()` and nowhere else. Visual-only actions (typing, opening the
- * activity panel, the dictation waveform) stay in the front end and are not here.
- */
-export type Command =
-  /** The front end picks the new session's id (a random UUID), so it can open the chat once it appears. */
-  | { readonly type: "session.create"; readonly sessionId: SessionId; readonly text: string }
-  | { readonly type: "message.send"; readonly sessionId: SessionId; readonly text: string }
-  | { readonly type: "run.stop"; readonly sessionId: SessionId }
-  | { readonly type: "message.queue"; readonly sessionId: SessionId; readonly text: string }
-  | { readonly type: "queue.sendNow"; readonly sessionId: SessionId; readonly queuedId: MessageId }
-  | { readonly type: "queue.drop"; readonly sessionId: SessionId; readonly queuedId: MessageId }
-  | { readonly type: "session.restore"; readonly sessionId: SessionId }
-  | { readonly type: "approval.answer"; readonly sessionId: SessionId; readonly approvalId: MessageId; readonly allow: boolean }
-  | { readonly type: "model.change"; readonly choice: ModelChoice }
-  | { readonly type: "dictation.start" }
-  | { readonly type: "dictation.stop"; readonly send: boolean }
-  | { readonly type: "actions.open" }
-  | { readonly type: "settings.open" };
+export const FILE_SCOPES = ["managed", "user", "parent", "project", "local", "rule", "import", "agents", "memory-index", "memory"] as const;
+export type FileScope = (typeof FILE_SCOPES)[number];
+/** `start`: read at every session start. `later`: read when Claude works in a subfolder or needs it. */
+export const FILE_STATUSES = ["start", "later", "skipped", "missing"] as const;
+export type FileStatus = (typeof FILE_STATUSES)[number];
 
-export type CommandType = Command["type"];
+export interface SessionRef { readonly id: SessionId; readonly title: string }
 
-export type CommandResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: string };
+/** One Markdown file Claude Code reads, could read, or skips. */
+export interface InstructionFile {
+  /** For display: relative inside the workspace, else with ~. */
+  readonly path: string;
+  readonly scope: FileScope;
+  readonly status: FileStatus;
+  /** Why it is (not) read, in one line. */
+  readonly note: string;
+  /** Empty for missing files; cut at 64 KB. */
+  readonly content: string;
+  readonly lines: number;
+  /** Characters Claude gets, without HTML comments. */
+  readonly chars: number;
+  /** The `type` of a memory. */
+  readonly memoryType: string | null;
+  readonly changedAt: string | null;
+  /** The session whose Edit or Write changed it last, as far as nook can see. */
+  readonly changedBy: SessionRef | null;
+  /** In how many sessions of this workspace Claude Code recorded loading it. */
+  readonly loadedIn: number;
+}
 
-// ---------- Events: what the back end reports ----------
+/** nook's expectation compared with what Claude Code recorded in the newest session. */
+export interface InstructionsCheck {
+  readonly session: SessionRef;
+  readonly at: string;
+  /** Files nook expects at the start that Claude Code did not load. */
+  readonly notLoaded: readonly string[];
+  /** Files Claude Code loaded that nook does not expect. */
+  readonly unexpected: readonly string[];
+  /** Files created or deleted after that session started: they explain a difference and prove nothing. */
+  readonly changedSince: readonly string[];
+}
+
+/** One part of what the newest session put into the context before the first prompt. */
+export interface ContextPart {
+  readonly label: string;
+  readonly count: number;
+  readonly chars: number;
+}
+
+export const CAPABILITY_KINDS = ["skill", "server", "tool", "agent", "hook"] as const;
+export type CapabilityKind = (typeof CAPABILITY_KINDS)[number];
+
+/** A skill, MCP server, built-in tool, subagent or hook: how often it is in context, how often it is used. */
+export interface Capability {
+  readonly kind: CapabilityKind;
+  readonly name: string;
+  readonly source: string;
+  /** MCP servers: how many tools it brings. */
+  readonly tools: number | null;
+  /** Sessions here that had it in context. */
+  readonly offeredIn: number;
+  /** Characters it adds to the context at start, in the newest session that had it. */
+  readonly chars: number;
+  readonly uses: number;
+  readonly usedIn: number;
+  readonly lastUsedAt: string | null;
+}
+
+/** What slowed Claude down: who or what stopped a tool call, or made it wait for you. */
+export const FRICTION_CAUSES = ["sandbox", "rule", "classifier", "safety", "hook", "you", "asked", "missing"] as const;
+export type FrictionCause = (typeof FRICTION_CAUSES)[number];
+
+export interface FrictionGroup {
+  readonly cause: FrictionCause;
+  /** What was stopped: a host, a path, a command, a tool. */
+  readonly subject: string;
+  readonly count: number;
+  readonly sessions: readonly SessionRef[];
+  readonly lastAt: string;
+  /** The newest call, shortened. */
+  readonly example: string;
+  /** A setting you could add to settings.json, or null when nook has no safe suggestion. */
+  readonly fix: string | null;
+}
+
+export interface WorkspaceContext {
+  /** How many transcripts the numbers come from, and since when. */
+  readonly sessions: number;
+  readonly since: string | null;
+  /** Claude Code's setting "Project instructions". */
+  readonly projectInstructions: string;
+  readonly files: readonly InstructionFile[];
+  /** Null when no session recorded what it loaded. */
+  readonly check: InstructionsCheck | null;
+  readonly atStart: readonly ContextPart[];
+  readonly capabilities: readonly Capability[];
+  readonly friction: readonly FrictionGroup[];
+  readonly hints: readonly string[];
+}
+
+// ---------- Events: what changed on disk ----------
 
 export type ServerEvent =
   | { readonly type: "sessions.changed"; readonly sessions: readonly SessionSummary[] }
-  | { readonly type: "session.changed"; readonly session: SessionDetail }
-  /** The reply Claude is writing right now, sent as it grows: replaces the message with the same id, or is appended. */
-  | { readonly type: "session.reply"; readonly sessionId: SessionId; readonly message: AssistantMessage }
-  | { readonly type: "workspace.changed"; readonly workspace: Workspace };
+  /** Something in this session changed: read it again if it is open. */
+  | { readonly type: "session.changed"; readonly id: SessionId };
 
 // ---------- The API ----------
 
@@ -167,7 +252,7 @@ export interface NookApi {
   getWorkspace(): Promise<Workspace>;
   listSessions(): Promise<readonly SessionSummary[]>;
   getSession(id: SessionId): Promise<SessionDetail>;
-  send(command: Command): Promise<CommandResult>;
-  /** Returns a function that stops listening. */
-  subscribe(listener: (event: ServerEvent) => void): () => void;
+  getContext(): Promise<WorkspaceContext>;
+  /** Returns a function that stops listening. `onReconnect` runs when a lost connection is back. */
+  subscribe(listener: (event: ServerEvent) => void, onReconnect?: () => void): () => void;
 }

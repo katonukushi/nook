@@ -3,13 +3,19 @@
  * this folder, and nothing from other folders.
  *
  * Claude Code keeps them in `<config>/projects/<encoded folder>/<session id>.jsonl`;
- * see docs/session-format.md. Files are parsed once and cached by size and mtime.
+ * see docs/session-format.md. Transcripts only grow, so nook reads each byte once.
+ *
+ * With a data folder, transcripts are also copied into nook's backup (#11, docs/backup.md),
+ * and a session whose transcript Claude Code deleted is listed as archived.
  */
-import { readdir, readFile, stat } from "node:fs/promises";
+import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { isSessionId, type SessionDetail, type SessionId, type SessionSummary } from "@nook/contract";
-import { parseSession, type ParsedSession } from "./parse.ts";
+import { isSessionId, type Message, type SessionDetail, type SessionId, type SessionProcess, type SessionSummary } from "@nook/contract";
+import { openBackup, type Backup, type Described } from "../backup/backup.ts";
+import type { Facts } from "./facts.ts";
+import { createSessionReader, parseSession, type ParsedSession, type SessionReader } from "./parse.ts";
+import type { Registry } from "./registry.ts";
 
 /** Claude Code's folder name for a project: every character but letters and digits becomes "-". */
 export function encodeProjectFolder(folder: string): string {
@@ -32,74 +38,253 @@ function titleOf(parsed: ParsedSession): string {
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line;
 }
 
+/** The searchable text of one message: what was said, and the files and commands Claude touched. */
+function searchText(message: Message): readonly string[] {
+  switch (message.kind) {
+    case "user": case "assistant": return [message.text];
+    case "error": return [];
+    case "activity": return message.steps.map((step) => {
+      switch (step.kind) {
+        case "command": return step.command;
+        case "tool": return `${step.name} ${step.detail}`;
+        case "read": case "edit": return step.path;
+      }
+    });
+  }
+}
+
+/** What nook's index keeps about a transcript. */
+export function describeTranscript(parsed: ParsedSession, fallbackTime: string): Described {
+  return { title: titleOf(parsed), updatedAt: parsed.updatedAt ?? fallbackTime, texts: parsed.messages.flatMap(searchText) };
+}
+
 /** Single-quotes a path for the shell when it needs it, keeping a leading ~ expandable. */
-function shellPath(path: string): string {
+export function shellPath(path: string): string {
   if (/^[A-Za-z0-9_./~-]+$/.test(path)) return path;
   const [head, rest] = path.startsWith("~/") ? ["~/", path.slice(2)] : ["", path];
   return `${head}'${rest.replace(/'/g, "'\\''")}'`;
 }
 
+/** One session as the context view needs it: its facts and those of its subagents. */
+export interface SessionRecord {
+  readonly summary: SessionSummary;
+  readonly facts: Facts;
+  readonly subagents: readonly Facts[];
+}
+
 export interface SessionStore {
+  /** Claude Code's folder with this workspace's transcripts. */
+  readonly projectFolder: string;
   list(): Promise<readonly SessionSummary[]>;
   /** Null when this workspace has no session with that id. */
   read(id: SessionId): Promise<SessionDetail | null>;
-  /** The shell command that continues a session in a terminal. */
-  resumeCommand(id: SessionId): string;
+  /** Every session that still has its transcript, newest first. */
+  records(): Promise<readonly SessionRecord[]>;
+  /** Changes whenever `read(id)` would answer something else. Knows the sessions of the last `list()`. */
+  stamps(): ReadonlyMap<SessionId, string>;
+  /** The backup, when the store has a data folder. */
+  readonly backup: Backup | null;
+  /** Brings the backup up to date and closes it. */
+  close(): Promise<void>;
 }
 
-interface Cached { readonly size: number; readonly mtimeMs: number; readonly parsed: ParsedSession }
+export interface SessionStoreOptions {
+  readonly folder: string;
+  readonly displayPath: string;
+  readonly configFolder: string;
+  /** nook's data folder for the backup and its index, or null for no backup. */
+  readonly dataFolder: string | null;
+  readonly registry: Registry;
+  /** The transcript of a running session is copied at most this often: every copy hashes and indexes all of it. */
+  readonly backupEveryMs?: number;
+}
 
-export function createSessionStore(options: { readonly folder: string; readonly displayPath: string; readonly configFolder: string }): SessionStore {
-  const dir = join(options.configFolder, "projects", encodeProjectFolder(options.folder));
-  const cache = new Map<SessionId, Cached>();
+interface Cached {
+  readonly ino: number;
+  readonly size: number;
+  readonly mtimeMs: number;
+  /** Bytes the reader has seen: up to the last complete line. */
+  readonly offset: number;
+  readonly reader: SessionReader;
+  readonly parsed: ParsedSession;
+}
 
-  const load = async (id: SessionId): Promise<{ parsed: ParsedSession; mtime: Date } | null> => {
-    const file = join(dir, `${id}.jsonl`);
+const NEWLINE = 0x0a;
+
+/** Reads a growing JSONL file, each byte once: looks at the same file wait for each other, because they feed one reader. */
+function createFileReader(folder: string): (file: string) => Promise<Cached | null> {
+  const cache = new Map<string, Cached>();
+  const latest = new Map<string, Promise<Cached | null>>();
+  const look = async (file: string): Promise<Cached | null> => {
     let info;
-    try { info = await stat(file); } catch { return null; }
+    try { info = await stat(file); } catch { cache.delete(file); return null; }
     if (!info.isFile()) return null;
-    const hit = cache.get(id);
-    if (hit?.size === info.size && hit.mtimeMs === info.mtimeMs) return { parsed: hit.parsed, mtime: info.mtime };
-    const parsed = parseSession(await readFile(file, "utf8"), options.folder);
-    cache.set(id, { size: info.size, mtimeMs: info.mtimeMs, parsed });
-    return { parsed, mtime: info.mtime };
-  };
+    const hit = cache.get(file);
+    if (hit?.ino === info.ino && hit.size === info.size && hit.mtimeMs === info.mtimeMs) return hit;
 
-  const summary = (id: SessionId, parsed: ParsedSession, mtime: Date): SessionSummary => ({
-    id,
-    title: titleOf(parsed),
-    // The runner marks running and failed sessions; archived ones come from the backup (#11).
-    state: "inactive",
-    updatedAt: parsed.updatedAt ?? mtime.toISOString(),
+    const grown = hit?.ino === info.ino && info.size > hit.size ? hit : null;
+    const reader = grown?.reader ?? createSessionReader(folder);
+    const from = grown?.offset ?? 0;
+    const handle = await open(file, "r");
+    let bytes: Buffer;
+    try {
+      const buffer = Buffer.alloc(info.size - from);
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, from);
+      bytes = buffer.subarray(0, bytesRead);
+    } finally { await handle.close(); }
+    // A line Claude Code is still writing waits for the next look.
+    const complete = bytes.lastIndexOf(NEWLINE) + 1;
+    reader.feed(bytes.toString("utf8", 0, complete));
+    const next: Cached = { ino: info.ino, size: info.size, mtimeMs: info.mtimeMs, offset: from + complete, reader, parsed: reader.read() };
+    cache.set(file, next);
+    return next;
+  };
+  return async (file) => {
+    const before = latest.get(file);
+    const mine = before === undefined ? look(file) : before.then(() => look(file), () => look(file));
+    latest.set(file, mine);
+    try { return await mine; } finally { if (latest.get(file) === mine) latest.delete(file); }
+  };
+}
+
+export function createSessionStore(options: SessionStoreOptions): SessionStore {
+  const dir = join(options.configFolder, "projects", encodeProjectFolder(options.folder));
+  const backupEveryMs = options.backupEveryMs ?? 30_000;
+  const readTranscript = createFileReader(options.folder);
+  const readSubagent = createFileReader(options.folder);
+  /** The version of each transcript that is in the backup, and when it was copied. A failed copy has no version. */
+  const copied = new Map<SessionId, { readonly version: string | null; readonly at: number }>();
+  let stamps: ReadonlyMap<SessionId, string> = new Map();
+  const backup = options.dataFolder === null ? null : openBackup({
+    dataFolder: options.dataFolder,
+    folder: options.folder,
+    describe: (bytes) => describeTranscript(parseSession(bytes.toString("utf8"), options.folder), new Date(0).toISOString()),
   });
 
-  const resumeCommand = (id: SessionId): string => `cd ${shellPath(options.displayPath)} && claude --resume ${id}`;
+  const versionOf = (loaded: Cached): string => `${String(loaded.ino)}:${String(loaded.size)}:${String(loaded.mtimeMs)}`;
+
+  /** Copies now, or later while the session is still growing. A failing backup must never hide a session: report it and go on. */
+  const backUp = async (id: SessionId, file: string, loaded: Cached, growing: boolean): Promise<void> => {
+    if (backup === null || loaded.parsed.messages.length === 0) return;
+    const last = copied.get(id);
+    const version = versionOf(loaded);
+    if (last?.version === version || ((growing || last?.version === null) && last !== undefined && Date.now() - last.at < backupEveryMs)) return;
+    copied.set(id, { version, at: Date.now() });
+    try { backup.save(id, await readFile(file)); } catch (error) {
+      copied.set(id, { version: null, at: Date.now() }); // Tried again later, not at every look.
+      console.error(`nook: could not back up ${id}:`, error);
+    }
+  };
+
+  const load = async (id: SessionId, growing: boolean): Promise<Cached | null> => {
+    const file = join(dir, `${id}.jsonl`);
+    const loaded = await readTranscript(file);
+    if (loaded !== null) await backUp(id, file, loaded, growing);
+    return loaded;
+  };
+
+  /** A session Claude Code deleted, as nook's backup has it. */
+  const archived = (id: SessionId): { readonly parsed: ParsedSession; readonly bytes: number } | null => {
+    const bytes = backup?.read(id) ?? null;
+    return bytes === null ? null : { parsed: parseSession(bytes.toString("utf8"), options.folder), bytes: bytes.length };
+  };
+
+  const summarize = (id: SessionId, loaded: Cached, process: SessionProcess | undefined): SessionSummary => ({
+    id,
+    title: titleOf(loaded.parsed),
+    state: process === undefined ? "ended" : "running",
+    endedWithError: process === undefined && loaded.parsed.endedWithError,
+    updatedAt: loaded.parsed.updatedAt ?? new Date(loaded.mtimeMs).toISOString(),
+  });
+
+  const detail = (summary: SessionSummary, parsed: ParsedSession, bytes: number, process: SessionProcess | null): SessionDetail => {
+    const { facts } = parsed;
+    return {
+      summary, messages: parsed.messages, process,
+      facts: {
+        startedAt: facts.startedAt, bytes, models: [...facts.models], tokens: facts.tokens, contextTokens: facts.contextTokens,
+        compactions: facts.compactions, toolCalls: facts.toolCalls, blockedCalls: facts.blockedCalls, claudeVersion: facts.claudeVersion,
+      },
+      resumeCommand: `cd ${shellPath(options.displayPath)} && claude --resume ${summary.id}`,
+      restoreCommand: summary.state === "archived" ? `nook restore ${summary.id}` : null,
+    };
+  };
+
+  /** Every transcript with a conversation: files without one (a cancelled start) are not sessions. */
+  const loadAll = async (growing: (id: SessionId) => boolean): Promise<readonly { readonly id: SessionId; readonly loaded: Cached }[]> => {
+    let names: string[];
+    try { names = await readdir(dir); } catch { names = []; }
+    const all: { id: SessionId; loaded: Cached }[] = [];
+    for (const name of names) {
+      const id = name.endsWith(".jsonl") ? name.slice(0, -".jsonl".length) : "";
+      if (!isSessionId(id)) continue;
+      const loaded = await load(id, growing(id));
+      if (loaded !== null && loaded.parsed.messages.length > 0) all.push({ id, loaded });
+    }
+    return all;
+  };
+
+  const newestFirst = (a: SessionSummary, b: SessionSummary): number => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
   return {
-    resumeCommand,
+    projectFolder: dir,
+    backup,
+    stamps: () => stamps,
+    async close() {
+      if (backup === null) return;
+      for (const [id, { version }] of copied) if (version === null) copied.delete(id); // One last try.
+      await loadAll(() => false); // What a running session wrote since its last copy.
+      backup.close();
+    },
     async list() {
-      let names: string[];
-      try { names = await readdir(dir); } catch { return []; }
+      const running = await options.registry.read();
+      const next = new Map<SessionId, string>();
       const sessions: SessionSummary[] = [];
-      for (const name of names) {
-        const id = name.endsWith(".jsonl") ? name.slice(0, -".jsonl".length) : "";
-        if (!isSessionId(id)) continue;
-        const loaded = await load(id);
-        // Files with no visible message (only settings or a cancelled start) are not chats.
-        if (loaded === null || loaded.parsed.messages.length === 0) continue;
-        sessions.push(summary(id, loaded.parsed, loaded.mtime));
+      for (const { id, loaded } of await loadAll((id) => running.has(id))) {
+        sessions.push(summarize(id, loaded, running.get(id)));
+        next.set(id, `${versionOf(loaded)} ${JSON.stringify(running.get(id) ?? null)}`);
       }
-      return sessions.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+      // Archived: in the backup, but Claude Code's transcript is gone.
+      for (const kept of backup?.list() ?? []) {
+        if (next.has(kept.id)) continue;
+        const still = await load(kept.id, false);
+        if (still !== null && still.size > 0) continue;
+        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt });
+        next.set(kept.id, "archived");
+      }
+      stamps = next;
+      return sessions.sort(newestFirst);
     },
     async read(id) {
-      const loaded = await load(id);
-      if (loaded === null) return null;
-      return {
-        summary: summary(id, loaded.parsed, loaded.mtime),
-        messages: loaded.parsed.messages,
-        run: { kind: "idle" },
-        resumeCommand: resumeCommand(id),
-      };
+      const process = (await options.registry.read()).get(id);
+      const loaded = await load(id, process !== undefined);
+      // A transcript cut to nothing is as good as gone.
+      const kept = loaded === null || loaded.size === 0 ? archived(id) : null;
+      if (loaded !== null && kept === null) {
+        return detail(summarize(id, loaded, process), loaded.parsed, loaded.size, process ?? null);
+      }
+      if (kept === null) return null;
+      const described = describeTranscript(kept.parsed, new Date(0).toISOString());
+      return detail(
+        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt },
+        kept.parsed, kept.bytes, null,
+      );
+    },
+    async records() {
+      const running = await options.registry.read();
+      const all: SessionRecord[] = [];
+      for (const { id, loaded } of await loadAll((id) => running.has(id))) {
+        const folder = join(dir, id, "subagents");
+        let names: string[];
+        try { names = await readdir(folder); } catch { names = []; }
+        const subagents: Facts[] = [];
+        for (const name of names.filter((n) => n.endsWith(".jsonl"))) {
+          const sub = await readSubagent(join(folder, name));
+          if (sub !== null) subagents.push(sub.parsed.facts);
+        }
+        all.push({ summary: summarize(id, loaded, running.get(id)), facts: loaded.parsed.facts, subagents });
+      }
+      return all.sort((a, b) => newestFirst(a.summary, b.summary));
     },
   };
 }

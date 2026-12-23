@@ -1,21 +1,19 @@
 /**
- * The nook server for one workspace folder (#4): the front end, the API from
+ * The nook server for one workspace folder (#4): the front end, the read-only API from
  * @nook/contract (docs/api.md) and the event stream, on 127.0.0.1 only.
- * Chats run the unmodified `claude` (#6, docs/headless.md); commands that are not
- * built yet answer with an error naming their issue.
+ * It answers GET requests and nothing else: nook never starts `claude` and changes nothing.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import {
-  decodeCommand, DecodeError, isSessionId,
-  type Command, type CommandResult, type ModelChoice, type ServerEvent, type SessionDetail, type SessionId,
-} from "@nook/contract";
-import { createRunner } from "./runs/runner.ts";
-import type { ClaudeCommand } from "./runs/turn.ts";
+import { isSessionId, type ServerEvent } from "@nook/contract";
+import { findFiles } from "./context/files.ts";
+import { describeContext } from "./context/report.ts";
+import { startLive } from "./live.ts";
 import { createGate } from "./security.ts";
-import { createSessionStore } from "./sessions/store.ts";
+import { createRegistry } from "./sessions/registry.ts";
+import { createSessionStore, encodeProjectFolder } from "./sessions/store.ts";
 import { readStatic } from "./static.ts";
-import { DEFAULT_MODEL, describeWorkspace, displayPath } from "./workspace.ts";
+import { describeWorkspace, displayPath } from "./workspace.ts";
 
 export interface NookOptions {
   /** Absolute, resolved path of the workspace folder. */
@@ -27,8 +25,8 @@ export interface NookOptions {
   readonly webRoot: string;
   /** Claude Code's config folder, which holds the session files (`~/.claude`). */
   readonly configFolder: string;
-  /** How to start Claude Code: `claude` itself, or a stand-in for tests. */
-  readonly claude: ClaudeCommand;
+  /** nook's own data folder for the session backup and its index (#11), or null for none. */
+  readonly dataFolder: string | null;
 }
 
 export interface Nook {
@@ -37,8 +35,6 @@ export interface Nook {
   readonly url: string;
   close(): Promise<void>;
 }
-
-const MAX_BODY = 1 << 20;
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy":
@@ -57,89 +53,38 @@ function sendJson(response: ServerResponse, status: number, value: unknown): voi
   send(response, status, "application/json", JSON.stringify(value));
 }
 
-async function readBody(request: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    if (!(chunk instanceof Buffer)) throw new Error("unexpected body chunk");
-    size += chunk.length;
-    if (size > MAX_BODY) throw new RangeError("body too large");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-type Built = "model.change" | "session.create" | "message.send" | "run.stop" | "approval.answer";
-
-const NOT_YET: Readonly<Record<Exclude<Command["type"], Built>, string>> = {
-  "message.queue": "the queue arrives with #19",
-  "queue.sendNow": "the queue arrives with #19",
-  "queue.drop": "the queue arrives with #19",
-  "session.restore": "restoring arrives with #17",
-  "dictation.start": "dictation arrives with #20",
-  "dictation.stop": "dictation arrives with #20",
-  "actions.open": "the + menu is not defined yet",
-  "settings.open": "settings are not defined yet",
-};
-
 export async function startNook(options: NookOptions): Promise<Nook> {
-  let model: ModelChoice = DEFAULT_MODEL;
   const streams = new Set<ServerResponse>();
-  const sessions = createSessionStore({ folder: options.folder, displayPath: displayPath(options.folder), configFolder: options.configFolder });
+  const display = (path: string): string => {
+    const inside = `${options.folder}/`;
+    return path.startsWith(inside) ? path.slice(inside.length) : displayPath(path);
+  };
+  const store = createSessionStore({
+    folder: options.folder, displayPath: displayPath(options.folder), configFolder: options.configFolder, dataFolder: options.dataFolder,
+    registry: createRegistry(options.configFolder, displayPath),
+  });
 
   const broadcast = (event: ServerEvent): void => {
     const frame = `data: ${JSON.stringify(event)}\n\n`;
     for (const stream of streams) stream.write(frame);
   };
 
-  const detail = async (id: SessionId): Promise<SessionDetail | null> =>
-    runner.overlay(id, await sessions.read(id), sessions.resumeCommand(id));
-  const list = async (): Promise<ReturnType<typeof runner.overlayList>> => runner.overlayList(await sessions.list());
-  const report = (task: Promise<void>): void => { task.catch((error: unknown) => { console.error("nook:", error); }); };
-
-  const runner = createRunner({
-    folder: options.folder,
-    claude: options.claude,
-    hooks: {
-      changed: (id) => { report(detail(id).then((session) => { if (session !== null) broadcast({ type: "session.changed", session }); })); },
-      listChanged: () => { report(list().then((all) => { broadcast({ type: "sessions.changed", sessions: all }); })); },
-      reply: (sessionId, message) => { broadcast({ type: "session.reply", sessionId, message }); },
-    },
-  });
-
-  const run = async (command: Command): Promise<CommandResult> => {
-    switch (command.type) {
-      case "model.change":
-        model = command.choice;
-        broadcast({ type: "workspace.changed", workspace: describeWorkspace(options.folder, model) });
-        return { ok: true };
-      case "session.create":
-        if (runner.running(command.sessionId) || await sessions.read(command.sessionId) !== null) {
-          return { ok: false, error: "A chat with this id exists already." };
-        }
-        return runner.start(command.sessionId, command.text, false, model);
-      case "message.send":
-        if (!runner.running(command.sessionId) && await sessions.read(command.sessionId) === null) {
-          return { ok: false, error: "There is no such chat in this workspace." };
-        }
-        return runner.start(command.sessionId, command.text, true, model);
-      case "run.stop": return runner.stop(command.sessionId);
-      case "approval.answer": return runner.answer(command.sessionId, command.approvalId, command.allow);
-      case "message.queue": case "queue.sendNow": case "queue.drop": case "session.restore":
-      case "dictation.start": case "dictation.stop": case "actions.open": case "settings.open":
-        return { ok: false, error: NOT_YET[command.type] };
-    }
-  };
-
   const server = createServer();
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(options.port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(options.port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
+    });
+  } catch (error) {
+    await store.close();
+    throw error;
+  }
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("nook: no TCP address");
   const port = (address satisfies AddressInfo).port;
   const gate = createGate(options.token, port);
+  // The first look backs up every transcript, even before a browser opens nook: nook can only keep what it has seen.
+  const live = startLive({ store, broadcast, watched: () => streams.size > 0 });
 
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     if (!gate.hostAllowed(request)) {
@@ -165,44 +110,24 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     }
 
     const path = url.pathname;
-    if (request.method === "POST") {
-      if (!gate.originAllowed(request)) {
-        sendJson(response, 403, { ok: false, error: "wrong origin" });
-        return;
-      }
-      if (path !== "/api/commands") {
-        sendJson(response, 404, { ok: false, error: "not found" });
-        return;
-      }
-      if (!(request.headers["content-type"] ?? "").startsWith("application/json")) {
-        sendJson(response, 415, { ok: false, error: "expected application/json" });
-        return;
-      }
-      let command: Command;
-      try {
-        const raw: unknown = JSON.parse(await readBody(request));
-        command = decodeCommand(raw);
-      } catch (error) {
-        const message = error instanceof DecodeError || error instanceof SyntaxError || error instanceof RangeError ? error.message : "bad request";
-        sendJson(response, 400, { ok: false, error: message });
-        return;
-      }
-      sendJson(response, 200, await run(command));
-      return;
-    }
-
     if (request.method !== "GET" && request.method !== "HEAD") {
-      send(response, 405, "text/plain; charset=utf-8", "method not allowed\n", { allow: "GET, HEAD, POST" });
+      send(response, 405, "text/plain; charset=utf-8", "method not allowed\n", { allow: "GET, HEAD" });
       return;
     }
 
-    if (path === "/api/workspace") { sendJson(response, 200, describeWorkspace(options.folder, model)); return; }
-    if (path === "/api/sessions") { sendJson(response, 200, await list()); return; }
+    if (path === "/api/workspace") { sendJson(response, 200, describeWorkspace(options.folder)); return; }
+    if (path === "/api/sessions") { sendJson(response, 200, await store.list()); return; }
     if (path.startsWith("/api/sessions/")) {
       const id = path.slice("/api/sessions/".length);
-      const session = isSessionId(id) ? await detail(id) : null;
+      const session = isSessionId(id) ? await store.read(id) : null;
       if (session === null) sendJson(response, 404, { error: "no such session in this workspace" });
       else sendJson(response, 200, session);
+      return;
+    }
+    if (path === "/api/context") {
+      const { folder, configFolder } = options;
+      const [records, found] = await Promise.all([store.records(), findFiles({ folder, configFolder, encode: encodeProjectFolder })]);
+      sendJson(response, 200, await describeContext({ folder, configFolder, records, found, display }));
       return;
     }
     if (path === "/api/events") {
@@ -237,12 +162,15 @@ export async function startNook(options: NookOptions): Promise<Nook> {
   return {
     port,
     url: `http://127.0.0.1:${String(port)}/?token=${options.token}`,
-    close: () => new Promise<void>((resolve, reject) => {
+    close: async () => {
       clearInterval(ping);
-      runner.stopAll();
       for (const stream of streams) stream.end();
-      server.close((error) => { if (error) reject(error); else resolve(); });
-      server.closeAllConnections();
-    }),
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => { if (error) reject(error); else resolve(); });
+        server.closeAllConnections();
+      });
+      await live.stop();
+      await store.close();
+    },
   };
 }

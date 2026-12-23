@@ -23,6 +23,8 @@ talks to Claude. You work with Claude in the terminal; nook keeps the overview.
 **nook data folder**
 : Where nook keeps its own data: the backup of every session it has seen, and the search index (#11).
   nook writes only here, never into Claude Code's folders (one exception: `nook restore`, below).
+  `NOOK_DATA_DIR`, else `$XDG_DATA_HOME/nook`, else `~/Library/Application Support/nook` on macOS
+  or `~/.local/share/nook`. Details: [backup.md](backup.md).
 
 ## Sessions
 
@@ -52,7 +54,7 @@ Every session is in exactly one state.
 
 | State | What it means | How nook knows | Shown as | To continue it |
 |---|---|---|---|---|
-| **Running** | A `claude` process has the session open right now, in a terminal or anywhere else. | Claude Code's live-session registry, `<config>/sessions/<PID>.json`, names the session, and that process still exists. *To verify (#38).* | Group "Running", green dot; tag `running` | Go to the terminal it runs in. Resuming it a second time would make two writers. |
+| **Running** | A `claude` process has the session open right now, in a terminal or anywhere else. | Claude Code's live-session registry, `<config>/sessions/<PID>.json`, names the session, and that process still exists. See [registry.md](registry.md). | Group "Running", green dot; tag `running` | Go to the terminal it runs in. Resuming it a second time would make two writers. |
 | **Ended** | The session stopped (`/exit`, terminal closed, crash) and its transcript is still there. This is where almost every session is. | The transcript exists, no process has it open. | Group "Earlier", grey ring; tag `ended` | `claude --resume <ID>` in the workspace |
 | **Archived** | Claude Code deleted the transcript, but nook kept a copy. | The transcript is gone; nook's backup has it. | Group "Archived from backup", dark grey square | `nook restore <ID>`, then `claude --resume <ID>` |
 
@@ -80,9 +82,9 @@ A marker can apply on top of a state.
   Shown in terracotta, with a `failed` tag, instead of the grey ring. A session that was interrupted
   (Ctrl+C) or crashed without writing an error is simply **ended**.
 
-**Busy / waiting** *(planned, to verify in #38)*
+**Busy / waiting**
 : For a running session: Claude is working, or it is waiting for you. The live-session registry
-  reports a status that may tell these apart.
+  tells these apart (`busy`, `idle`). Shown in the session details.
 
 ## Inside a session
 
@@ -92,7 +94,7 @@ A marker can apply on top of a state.
 
 **Background activity**
 : The steps Claude took between messages: files it **read**, files it **edited** (with a diff), and
-  **commands** it ran. Collapsed to one line by default; open it to see the steps.
+  **commands** it ran (with their output), and other **tools** it used. A step that was stopped says why. Collapsed to one line by default; open it to see the steps.
 
 **Diff**
 : The lines an edit removed and added, as Claude Code recorded them.
@@ -101,6 +103,17 @@ A marker can apply on top of a state.
 : Rewinding or editing a prompt in the terminal starts a new branch; the old one stays in the file.
   nook shows the branch you are on now: the chain from the newest line back to the start.
   A compaction (`/compact`) does not cut the history: nook shows what came before it too.
+
+## Context
+
+**Instruction file**
+: A Markdown file Claude Code puts into the context: `CLAUDE.md`, `AGENTS.md`, rules, memory. Details: [context.md](context.md).
+
+**Offered / used**
+: A skill, server or tool is **offered** when it is in a session's context, and **used** when Claude called it.
+
+**Interruption**
+: Something stopped a tool call or made Claude wait: the sandbox, a rule, auto mode, a hook, you, or a missing program.
 
 ## Actions
 

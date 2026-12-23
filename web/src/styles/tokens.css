@@ -42,6 +42,9 @@
   --radius-8: 8px;
   --radius-12: 12px;
   --radius-999: 999px;
+  /* In the v2 frames, but not a Figma variable yet: the sidebar and its edge. */
+  --surface-sidebar: #f7f7f5;
+  --border-sidebar: #e6e5e1;
   /* Not in Figma yet: removed lines in diffs reuse the failed colours. */
   --diff-removal: var(--status-failed);
   --diff-removal-surface: var(--status-failed-surface);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace } from "@nook/contract";
+import { decodeSessionDetail, decodeSessionList, decodeWorkspace, decodeWorkspaceContext } from "@nook/contract";
 import { SCENARIOS, createMockApi } from "./mock";
 
 const roundTrip = (value: object): unknown => {
@@ -8,17 +8,15 @@ const roundTrip = (value: object): unknown => {
 };
 
 describe("decoders accept everything the mock back end produces", () => {
-  for (const scenario of SCENARIOS) {
-    it(`scenario ${scenario.id}`, async () => {
-      const api = createMockApi(scenario.id, 0);
-      expect(decodeWorkspace(roundTrip(await api.getWorkspace()))).toEqual(await api.getWorkspace());
-      const sessions = await api.listSessions();
-      expect(decodeSessionList(roundTrip(sessions))).toEqual(sessions);
-      for (const s of sessions) {
-        const detail = await api.getSession(s.id);
-        expect(decodeSessionDetail(roundTrip(detail))).toEqual(detail);
-        expect(decodeServerEvent(roundTrip({ type: "session.changed", session: detail }))).toEqual({ type: "session.changed", session: detail });
-      }
-    });
-  }
+  it.each(SCENARIOS.map((s) => s.id))("scenario %s", async (scenario) => {
+    const api = createMockApi(scenario, 0);
+    const [workspace, sessions, context] = await Promise.all([api.getWorkspace(), api.listSessions(), api.getContext()]);
+    expect(decodeWorkspace(roundTrip(workspace))).toEqual(workspace);
+    expect(decodeSessionList(roundTrip(sessions))).toEqual(sessions);
+    expect(decodeWorkspaceContext(roundTrip(context))).toEqual(context);
+    for (const s of sessions) {
+      const detail = await api.getSession(s.id);
+      expect(decodeSessionDetail(roundTrip(detail))).toEqual(detail);
+    }
+  });
 });

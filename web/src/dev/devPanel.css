@@ -1,27 +1,9 @@
-/* Top right, under the header: clear of the composer and the model picker. */
-.dev { position: fixed; right: 16px; top: 68px; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 8px; z-index: 10; }
-.dev__toggle {
+/* Bottom left, above the sidebar footer: clear of everything the app shows itself. */
+.dev {
+  position: fixed; left: 10px; bottom: 72px; width: 249px; z-index: 10;
+  display: flex; align-items: center; gap: 8px;
   padding: 6px 10px;
-  border-radius: var(--radius-999);
-  border: 1px dashed var(--status-saved-outline);
-  background: var(--surface-base);
-  color: var(--text-secondary);
+  border: 1px dashed var(--status-saved-outline); border-radius: var(--radius-8);
+  background: var(--surface-base); color: var(--text-secondary);
 }
-.dev__panel {
-  width: min(420px, calc(100vw - 32px));
-  max-height: 60vh;
-  display: flex; flex-direction: column;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-12);
-  background: var(--surface-base);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
-}
-.dev__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
-.dev__head select { font: inherit; }
-.dev__hint { margin: 8px 12px 4px; color: var(--text-secondary); }
-.dev__log { list-style: none; margin: 0; padding: 4px 12px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-.dev__log li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; }
-.dev__type { color: var(--status-running); }
-.dev__payload { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dev__result { color: var(--text-secondary); }
-.dev__empty { color: var(--text-secondary); display: block !important; }
+.dev select { flex: 1; min-width: 0; font: inherit; border: 0; background: none; }

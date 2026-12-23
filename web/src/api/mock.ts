@@ -1,16 +1,14 @@
 /**
- * Mock adapter: the stand-in back end. Queries answer with the sample data from
- * the Figma prototype. Commands are accepted and change nothing: the front end
- * is "dead" by design, and the dispatcher's log shows what would have been sent.
- *
- * Scenarios reproduce the prototype screens and the server-owned composer states
- * (running, queued), so every state in Figma can be reached without a back end.
+ * Mock adapter: the stand-in back end with the sample data from the Figma prototype.
+ * Scenarios reproduce the prototype screens and the states around them, so the whole
+ * interface can be seen without a server.
  */
 import {
   parseMessageId, parseSessionId,
-  type CommandResult, type Message, type NookApi, type RunState,
-  type ServerEvent, type SessionDetail, type SessionId, type SessionSummary, type Workspace,
+  type Message, type NookApi, type ServerEvent, type SessionDetail, type SessionId, type SessionSummary, type Workspace,
 } from "@nook/contract";
+import type { View } from "../core/view.ts";
+import { sampleContext } from "./mockContext.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -19,7 +17,7 @@ const DAY = 24 * HOUR;
 const ids = {
   lisbon: parseSessionId("7f3a91c2-4b6e-4d1a-9c3e-2f8b5a6d1e07"),
   rail: parseSessionId("b20e5d44-8a1f-4c37-b2d9-6e0f3a7c5b18"),
-  packing: parseSessionId("c9a1e017-3d5b-4f82-a6c4-9b1e7d2f8a30"),
+  packing: parseSessionId("c3e81f04-6a29-4d5b-b7e2-91f0a4c6d358"),
   budget: parseSessionId("d4f8b6aa-1c7e-4a95-8d3b-5f2a9e6c0b41"),
   hotel: parseSessionId("e17c3b90-6a2d-4e18-b7f5-0c9d4a3e1f52"),
   barcelona: parseSessionId("0a9be3d1-9f4c-4b26-a8e1-7d3c5b0f2e63"),
@@ -27,33 +25,15 @@ const ids = {
 
 const m = parseMessageId;
 
-export const workspace: Workspace = {
-  name: "traveling",
-  path: "~/workspaces/traveling",
-  color: "#3f8a5f",
-  model: { model: "opus-5.5", effort: "high", approval: "auto" },
-};
+const workspace: Workspace = { name: "traveling", path: "~/workspaces/traveling", color: "#3f8a5f" };
 
-function summaries(now: number): readonly SessionSummary[] {
-  const at = (ago: number): string => new Date(now - ago).toISOString();
-  return [
-    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "active", updatedAt: at(0) },
-    { id: ids.rail, title: "Rail passes Germany to Portugal", state: "error", updatedAt: at(2 * HOUR) },
-    { id: ids.packing, title: "Packing list, carry-on only", state: "inactive", updatedAt: at(26 * HOUR) },
-    { id: ids.budget, title: "Daily budget, Lisbon vs Porto", state: "inactive", updatedAt: at(3 * DAY) },
-    { id: ids.hotel, title: "Hotel shortlist, Alfama", state: "inactive", updatedAt: at(9 * DAY) },
-    { id: ids.barcelona, title: "Barcelona trip notes (Oct)", state: "archived", updatedAt: at(47 * DAY) },
-  ];
-}
-
-const lisbonActivity: Message = {
+const activity: Message = {
   kind: "activity",
   id: m("a1"),
   steps: [
-    { kind: "read", path: "notes/preferences.md" },
+    { kind: "read", path: "notes/preferences.md", blocked: null },
     {
-      kind: "edit",
-      path: "plans/lisbon.md",
+      kind: "edit", path: "plans/lisbon.md", blocked: null,
       diff: [
         { kind: "context", text: "## Day 4: Príncipe Real and LX Factory" },
         { kind: "remove", text: "## Day 5: Free day, buffer for rain" },
@@ -61,135 +41,134 @@ const lisbonActivity: Message = {
         { kind: "add", text: "Rain fallback: Gulbenkian museum" },
       ],
     },
+    {
+      kind: "command", command: "python3 scripts/train_times.py --from Rossio --to Sintra", blocked: null, exitCode: 0, hiddenLines: 0,
+      output: "Rossio to Sintra   every 20 min   40 min   2.40 EUR\nlast train back   23:40\n06:01\n06:21\n06:41\n07:01",
+    },
+    { kind: "command", command: "curl https://api.example-rail.eu/v1/fares", blocked: "Sandbox blocked the network: api.example-rail.eu", exitCode: 56, hiddenLines: 0, output: "curl: (56) CONNECT tunnel failed, response 403" },
+    { kind: "tool", name: "maps · walking_time", detail: "Rossio, Lisbon", blocked: null },
   ],
 };
 
 const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, readonly Message[]>([
   [ids.lisbon, [
     { kind: "user", id: m("u1"), text: "Plan 5 days in Lisbon in late March. I like walking and food markets, no guided tours." },
-    lisbonActivity,
+    activity,
     {
-      kind: "assistant", id: m("r1"), streaming: false,
+      kind: "assistant", id: m("r1"),
       text: "Here's a walking-first plan built around your notes:\n\n- **Day 1**: Baixa and Chiado, sunset at a viewpoint\n- **Day 2**: Alfama on foot, lunch at a market hall\n- **Day 3**: Belém along the river\n- **Day 4**: Príncipe Real and LX Factory\n- **Day 5**: Free day, buffer for rain\n\nI saved it to `plans/lisbon.md`.",
     },
     { kind: "user", id: m("u2"), text: "Swap day 5 for a day trip." },
-    { kind: "assistant", id: m("r2"), streaming: false, text: "Sintra works well by train from Rossio. I've updated day 5 in `plans/lisbon.md` and kept a rain fallback." },
+    { kind: "assistant", id: m("r2"), text: "Sintra works well by train from Rossio. I'm updating day 5 in" },
   ]],
   [ids.rail, [
     { kind: "user", id: m("u1"), text: "Compare a rail pass against single tickets from Mannheim to Lisbon." },
-    { kind: "activity", id: m("a1"), steps: [{ kind: "read", path: "notes/rail.md" }, { kind: "command", command: "ls plans" }] },
-    { kind: "error", id: m("e1"), title: "Claude Code stopped before finishing", detail: "The run ended with an error. Send your message again to retry." },
+    { kind: "activity", id: m("a1"), steps: [{ kind: "read", path: "notes/rail.md", blocked: null }, { kind: "command", command: "ls plans", blocked: null, exitCode: 0, output: "lisbon.md", hiddenLines: 0 }] },
+    { kind: "error", id: m("e1"), title: "Claude Code reported an error", detail: "API Error: 529 overloaded" },
   ]],
   [ids.packing, [
     { kind: "user", id: m("u1"), text: "Make a carry-on packing list for 6 days, mild weather." },
-    { kind: "assistant", id: m("r1"), streaming: false, text: "Done: `lists/carry-on.md`, grouped by clothes, toiletries and tech." },
+    { kind: "assistant", id: m("r1"), text: "## Carry-on, 6 days\n\nLayers for 12 to 18 °C. Everything fits a 40-litre bag:\n\n| What | How many | Weight |\n|---|---:|---:|\n| Shirts | 4 | 0.8 kg |\n| Light jacket | 1 | 0.4 kg |\n| Shoes, *already broken in* | 1 | 0.7 kg |\n\n1. Roll the shirts\n2. Put chargers on top\n   - one for the phone\n   - one adapter\n\n```sh\ncat lists/carry-on.md | grep \"[ ]\"\n```\n\n> Liquids: 100 ml each, see [the EU rules](https://europa.eu/youreurope/).\n\nThe list is in `lists/carry-on.md`." },
   ]],
   [ids.budget, [
     { kind: "user", id: m("u1"), text: "Rough daily budget for Lisbon vs Porto, mid-range." },
-    { kind: "assistant", id: m("r1"), streaming: false, text: "I kept the estimate in `notes/budget.md` with your own numbers as inputs." },
+    { kind: "assistant", id: m("r1"), text: "I kept the estimate in `notes/budget.md` with your own numbers as inputs." },
   ]],
   [ids.hotel, [
     { kind: "user", id: m("u1"), text: "Shortlist quiet places to stay in Alfama." },
-    { kind: "assistant", id: m("r1"), streaming: false, text: "Three options are in `notes/stays.md`, each with walking time to the river." },
+    { kind: "assistant", id: m("r1"), text: "Three options are in `notes/stays.md`, each with walking time to the river." },
   ]],
   [ids.barcelona, [
     { kind: "user", id: m("u1"), text: "Summarise what worked on the Barcelona trip." },
-    { kind: "assistant", id: m("r1"), streaming: false, text: "Walking days and market lunches worked best; the museum day felt rushed. I noted this for future plans in `CLAUDE.md`." },
+    { kind: "assistant", id: m("r1"), text: "Walking days and market lunches worked best; the museum day felt rushed. I noted this for future plans in `CLAUDE.md`." },
   ]],
 ]);
 
 // ---------- Scenarios ----------
 
-export const SCENARIOS = [
-  { id: "conversation", label: "Conversation", open: ids.lisbon },
-  { id: "running", label: "Claude running", open: ids.lisbon },
-  { id: "queued", label: "Message queued", open: ids.lisbon },
-  { id: "approval", label: "Approval needed", open: ids.lisbon },
-  { id: "new-chat", label: "New chat", open: null },
-  { id: "archived", label: "Archived chat", open: ids.barcelona },
-  { id: "failed", label: "Failed run", open: ids.rail },
-] as const satisfies readonly { id: string; label: string; open: SessionId | null }[];
+const session = (id: SessionId): View => ({ kind: "session", id });
 
-export type Scenario = (typeof SCENARIOS)[number];
-export type ScenarioId = Scenario["id"];
+export const SCENARIOS = [
+  { id: "running", label: "Running session", view: session(ids.lisbon) },
+  { id: "ended", label: "Ended session", view: session(ids.packing) },
+  { id: "failed", label: "Ended with an error", view: session(ids.rail) },
+  { id: "archived", label: "Archived session", view: session(ids.barcelona) },
+  { id: "many", label: "Many sessions", view: session(ids.packing) },
+  { id: "empty", label: "No sessions yet", view: null },
+  { id: "instructions", label: "Context: instructions", view: { kind: "context", tab: "instructions" } },
+  { id: "tools", label: "Context: skills & tools", view: { kind: "context", tab: "tools" } },
+  { id: "permissions", label: "Context: permissions & sandbox", view: { kind: "context", tab: "permissions" } },
+] as const satisfies readonly { id: string; label: string; view: View | null }[];
+
+export type ScenarioId = (typeof SCENARIOS)[number]["id"];
+export interface Scenario { readonly id: ScenarioId; readonly label: string; readonly view: View | null }
 
 export function findScenario(id: string): Scenario | undefined {
   return SCENARIOS.find((s) => s.id === id);
 }
 
-function runFor(scenario: ScenarioId, id: SessionId): RunState {
-  if (id !== ids.lisbon) return { kind: "idle" };
-  switch (scenario) {
-    case "running": case "approval": return { kind: "running" };
-    case "queued": return { kind: "queued", queued: { id: m("q1"), text: "Also check train times back on Sunday." } };
-    case "conversation": case "new-chat": case "archived": case "failed": return { kind: "idle" };
-  }
-}
-
-function messagesFor(scenario: ScenarioId, id: SessionId): readonly Message[] {
-  const base = messages.get(id) ?? [];
-  if (id !== ids.lisbon) return base;
-  if (scenario === "approval") {
-    return [
-      ...base,
-      { kind: "user", id: m("u3"), text: "Add the train times from Rossio to the plan." },
-      { kind: "approval", id: m("p1"), title: "Edit a file", detail: "plans/lisbon.md" },
-    ];
-  }
-  if (scenario !== "running" && scenario !== "queued") return base;
-  return [
-    ...base.slice(0, -1),
-    { kind: "assistant", id: m("r2"), streaming: true, text: "Sintra works well by train from Rossio. I'm updating day 5 in" },
+function summaries(scenario: ScenarioId, now: number): readonly SessionSummary[] {
+  if (scenario === "empty") return [];
+  const at = (ago: number): string => new Date(now - ago).toISOString();
+  const ended = { state: "ended", endedWithError: false } as const;
+  const base: readonly SessionSummary[] = [
+    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, updatedAt: at(0) },
+    { id: ids.rail, title: "Rail passes Germany to Portugal", state: "ended", endedWithError: true, updatedAt: at(2 * HOUR) },
+    { id: ids.packing, title: "Packing list, carry-on only", ...ended, updatedAt: at(26 * HOUR) },
+    { id: ids.budget, title: "Daily budget, Lisbon vs Porto", ...ended, updatedAt: at(3 * DAY) },
+    { id: ids.hotel, title: "Hotel shortlist, Alfama", ...ended, updatedAt: at(9 * DAY) },
   ];
+  const more = scenario !== "many" ? [] : Array.from({ length: 40 }, (_, i): SessionSummary => ({
+    id: parseSessionId(`5a5a5a5a-0000-4000-8000-${String(i).padStart(12, "0")}`),
+    title: `Day trip idea ${String(i + 1)}`, ...ended, updatedAt: at((10 + i) * DAY),
+  }));
+  return [...base, ...more, { id: ids.barcelona, title: "Barcelona trip notes (Oct)", state: "archived", endedWithError: false, updatedAt: at(57 * DAY) }];
 }
 
 // ---------- The adapter ----------
 
 export interface MockApi extends NookApi {
-  /** Dev only: switch the sample data to one of the prototype scenarios. */
+  /** Dev only: switch the sample data to one of the scenarios. */
   applyScenario(id: ScenarioId): void;
   readonly scenario: () => ScenarioId;
 }
 
-export function createMockApi(initial: ScenarioId = "conversation", latencyMs = 120): MockApi {
+export function createMockApi(initial: ScenarioId = "running", latencyMs = 120): MockApi {
   let scenario: ScenarioId = initial;
   const now = Date.now();
   const listeners = new Set<(event: ServerEvent) => void>();
   const wait = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, latencyMs));
-  const list = summaries(now);
 
   const detail = (id: SessionId): SessionDetail => {
-    const summary = list.find((s) => s.id === id);
-    if (!summary) throw new Error(`Unknown session ${id}`);
+    const summary = summaries(scenario, now).find((s) => s.id === id);
+    if (summary === undefined) throw new Error(`Unknown session ${id}`);
+    const startedAt = new Date(Date.parse(summary.updatedAt) - 38 * MINUTE).toISOString();
     return {
       summary,
-      messages: messagesFor(scenario, id),
-      run: runFor(scenario, id),
+      messages: messages.get(id) ?? [{ kind: "user", id: m("u1"), text: summary.title }],
+      process: summary.state === "running" ? { pid: 48213, status: "busy", startedAt, folder: workspace.path } : null,
+      facts: {
+        startedAt, bytes: 86_016, models: ["claude-opus-5-6"], tokens: { input: 3_000, output: 3_200, cacheRead: 380_000, cacheWrite: 38_000 },
+        contextTokens: 41_000, compactions: 0, toolCalls: id === ids.lisbon ? 5 : 2, blockedCalls: id === ids.lisbon ? 1 : 0, claudeVersion: "2.1.357",
+      },
       resumeCommand: `cd ${workspace.path} && claude --resume ${id}`,
+      restoreCommand: summary.state === "archived" ? `nook restore ${id}` : null,
     };
   };
 
   return {
     scenario: () => scenario,
-    // Claude only asks for approval in Ask mode, so that scenario shows it.
-    async getWorkspace() {
-      await wait();
-      return scenario === "approval" ? { ...workspace, model: { ...workspace.model, approval: "ask" } } : workspace;
-    },
-    async listSessions() { await wait(); return list; },
+    async getWorkspace() { await wait(); return workspace; },
+    async listSessions() { await wait(); return summaries(scenario, now); },
     async getSession(id) { await wait(); return detail(id); },
-    // Accepted, intentionally without effect: the front end is dead by design.
-    async send(): Promise<CommandResult> {
-      await wait();
-      return { ok: true };
-    },
+    async getContext() { await wait(); return sampleContext(now, { hotel: ids.hotel, lisbon: ids.lisbon, rail: ids.rail }); },
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
     applyScenario(id) {
       scenario = id;
-      for (const s of list) for (const l of listeners) l({ type: "session.changed", session: detail(s.id) });
+      for (const listener of listeners) listener({ type: "sessions.changed", sessions: summaries(scenario, now) });
     },
   };
 }

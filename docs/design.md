@@ -7,7 +7,7 @@ feature, and its states are the behaviour the code has to implement.
 |---|---|
 | Figma file | [nook wireframes](https://www.figma.com/design/0w81gqYYSHGjk6naP4J1sD/nook-wireframes) |
 | Clickable prototype | [Open prototype](https://www.figma.com/proto/0w81gqYYSHGjk6naP4J1sD/nook-wireframes?node-id=10-57&starting-point-node-id=10%3A57) |
-| Front end (code) | [`web/`](../web/), built from **v1 spec (frozen)**; moves to **v2 spec (frozen)** in [#40](https://github.com/katonukushi/nook/issues/40). Tokens in `web/src/styles/tokens.css` |
+| Front end (code) | [`web/`](../web/), built from **v2 spec (frozen)**. Tokens in `web/src/styles/tokens.css` |
 | Words | [`glossary.md`](glossary.md): every state and action below uses its terms |
 
 ## Versions in the Figma file
@@ -40,10 +40,23 @@ feature, and its states are the behaviour the code has to implement.
 | Command bar | Ended · Copied · Running · Archived | Replaces the composer, at the bottom of the pane. Ended: the resume command with Copy. Running: no command, "Running in a terminal. Continue it there." Archived: `nook restore <ID>` and the resume command, copied together. Commands wrap; the session ID never breaks across lines. | #7, #17, #40 |
 | Copy button | Default · Copied | Inside the command bar; Copied returns to Default after 1.5 s. | #7 |
 | Sidebar controls | Workspace chip · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer); search filters this workspace by title. No New chat: sessions start in the terminal. | #4, #7 |
-| Sidebar footer | — | Pinned to the bottom of the sidebar: nook, the workspace's folder path, and a settings gear (settings not defined yet). | #7 |
+| Sidebar footer | — | Pinned to the bottom of the sidebar: nook and the workspace's folder path. The gear is not in the code until there are settings (#48): no button without a function. | #7 |
 | Empty and loading | No sessions yet · No match · Loading · Back end unreachable | "No sessions yet. Run claude in this folder and its sessions appear here." / "No sessions match." / "Loading…" / the server error in terracotta. | #7 |
 
-Retired in v2 (still in the code until #40): composer, composer buttons, model picker, approval card, New chat button, the copy button in the header.
+### Built from the explorations, not in the frozen spec yet
+
+| Element | From | In the code |
+|---|---|---|
+| Workspace context: Instructions | X1, X2 (#47) | As drawn, plus the "Checked" line |
+| Workspace context: Skills & tools | X6 (#53) | "Offered in" replaces "Who starts it"; "What fills the context at the start" is new |
+| Workspace context: Permissions & sandbox | new | Same style as X6; needs a frame in Figma |
+| Session details | X4, X5 (#49) | Opened by the status tag; without the cleanup date (#10) |
+| Commands with output | X5 (#50) | Without the duration |
+
+The sidebar's grey and its edge are plain colours in the v2 frames: they should become variables in Figma.
+Times under an hour show minutes ("12 min"), where v2 shows "now".
+
+Retired in v2: composer, composer buttons, model picker, approval card, New chat button, the copy button in the header.
 
 ## Core behaviour (HTA)
 
