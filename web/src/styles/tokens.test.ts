@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+const doc = Object.values(import.meta.glob<string>("../../../docs/design-1.0.md", { query: "?raw", import: "default", eager: true })).join("");
 const files = import.meta.glob<string>("../**/*.css", { query: "?raw", import: "default", eager: true });
 const tokens = files["./tokens.css"] ?? "";
 const others = Object.entries(files).filter(([path]) => path !== "./tokens.css");
@@ -23,9 +24,19 @@ function contrast(a: string, b: string): number {
 }
 
 describe("tokens", () => {
-  it("has every colour in light and dark", () => {
-    expect(light.size).toBe(19);
-    expect([...dark.keys()]).toEqual([...light.keys()]);
+  it("has the colours of docs/design-1.0.md, light and dark", () => {
+    const rows = [...doc.toLowerCase().matchAll(/\| `--([\w-]+)` \| `(#[0-9a-f]{6})` \| `(#[0-9a-f]{6})` \|/g)];
+    expect(rows).toHaveLength(19);
+    expect([...light]).toEqual(rows.map(([, name, hex]) => [name, hex]));
+    expect([...dark]).toEqual(rows.map(([, name, , hex]) => [name, hex]));
+  });
+
+  it("keeps the selected look under the pointer", () => {
+    const css = Object.values(files).join("\n");
+    const open = [...css.matchAll(/\.([\w-]+)--open\b[^{}]*\{[^}]*background/g)].map(([, name = ""]) => name);
+    const hovered = open.filter((name) => css.includes(`.${name}:hover {`));
+    expect(hovered.length).toBeGreaterThan(0);
+    expect(hovered.filter((name) => !css.includes(`.${name}--open:hover`))).toEqual([]);
   });
 
   it("is the only place with colour values", () => {

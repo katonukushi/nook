@@ -53,7 +53,7 @@
 .activity__summary:hover { color: var(--text-primary); }
 .activity__steps { list-style: none; margin: 0; padding: 0 0 8px; }
 .step { display: flex; align-items: baseline; gap: 4px; width: 100%; padding: 3px 12px; text-align: left; }
-.step--button:hover { background: var(--surface-hover); }
+.step--button:hover { background: var(--surface-selected); }
 .step__verb { width: 52px; flex: none; color: var(--text-secondary); }
 .step__target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step__extra { flex: none; margin-left: 8px; color: var(--text-secondary); }
@@ -65,8 +65,8 @@
 
 .output { margin: 4px 12px 8px; padding: 8px 12px; border: 1px solid var(--line-subtle); border-radius: var(--radius-control); background: var(--surface-window); color: var(--text-secondary); max-height: 420px; overflow: auto; }
 .output pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.output__more, .output__cut { color: var(--text-secondary); opacity: 0.75; text-align: left; }
-.output__more:hover { opacity: 1; }
+.output__more, .output__cut { color: var(--text-tertiary); text-align: left; }
+.output__more:hover { color: var(--text-primary); }
 
 .diff { margin: 4px 12px 8px; border: 1px solid var(--line-subtle); border-radius: var(--radius-control); background: var(--surface-window); white-space: pre-wrap; overflow-wrap: anywhere; display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; }
 .diff__line { padding: 2px 12px; }
