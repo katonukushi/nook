@@ -108,7 +108,7 @@ describe("session store (#5)", () => {
   it("lists only this folder's chats, newest first", async () => {
     const sessions = decodeSessionList(JSON.parse(JSON.stringify(await store().list())));
     expect(sessions.map((s) => s.id)).toEqual([OTHER, ID]);
-    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z", folder: null, headless: false });
+    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z", folder: null, headless: false, status: null });
   });
   it("names an untitled chat after its first prompt, on one short line", async () => {
     const [first] = await store().list();
@@ -151,6 +151,8 @@ describe("session store (#5)", () => {
     const running = await store().read(OTHER);
     expect(running?.summary.state).toBe("running");
     expect(running?.process).toMatchObject({ pid: process.pid, status: "busy", folder: FOLDER });
+    await writeFile(file, JSON.stringify({ ...entry, status: "waiting" }));
+    expect((await store().read(OTHER))?.process?.status).toBe("waiting");
     // The same pid, but started at another time: a crash left the file, and the pid is someone else's now.
     await writeFile(file, JSON.stringify({ ...entry, procStart: "Mon Jan  5 05:54:36 2015" }));
     expect((await store().read(OTHER))?.summary.state).toBe("ended");

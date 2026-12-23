@@ -101,6 +101,7 @@ export function decodeSessionSummary(value: unknown, at = "session"): SessionSum
     updatedAt: date(obj, "updatedAt", at),
     folder: nullable(obj, "folder", at, str),
     headless: bool(obj, "headless", at),
+    status: nullable(obj, "status", at, (o, key, where) => oneOf(PROCESS_STATUSES, o[key], `${where}.${key}`)),
   };
 }
 

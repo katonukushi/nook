@@ -9,6 +9,7 @@ import "./details.css";
 
 const STATUS: Readonly<Record<SessionProcess["status"], string>> = {
   busy: "Claude is working",
+  waiting: "Claude needs an answer",
   idle: "Claude waits for you",
   unknown: "unknown",
 };

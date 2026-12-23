@@ -5,6 +5,9 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .header__title { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The note gives way first, then the title. */
+.header__title:has(+ .header__note) { flex: 1 1 auto; }
+.header__title + .header__note { flex-shrink: 1000; }
 .header__note { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .conversation { flex: 1; overflow-y: auto; padding: 24px 16px; min-height: 0; }

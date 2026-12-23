@@ -13,6 +13,7 @@ import { hashOf, viewFromHash, type View } from "../core/view";
 import { DevPanel } from "../dev/devPanel";
 import { CommandBar } from "../ui/commandBar";
 import { ContextView } from "../ui/contextView";
+import { useTabTitle } from "../core/waiting";
 import { Conversation } from "../ui/conversation";
 import { StatusTag } from "../ui/details";
 import { Settings } from "../ui/settings";
@@ -62,6 +63,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [viewError, setViewError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
   const now = useNow();
+  useTabTitle(workspace?.name ?? null, sessions);
 
   const newest = sessions === null ? undefined
     : firstToOpen(arrange(sessions, { ...preferences, query: "", openId: null }).visible) ?? firstToOpen(sessions);
@@ -119,6 +121,9 @@ export function App({ api, mock }: AppProps): JSX.Element {
     next.run();
     return () => { live = false; next.stop(); refresher.current = null; };
   }, [api, openId, contextOpen, settingsOpen, scenario]);
+
+  // A backup copy can fail or recover without any session changing.
+  useEffect(() => { if (settingsOpen) refresher.current?.run(); }, [now, settingsOpen]);
 
   const chooseScenario = (id: ScenarioId): void => {
     if (mock === undefined) return;

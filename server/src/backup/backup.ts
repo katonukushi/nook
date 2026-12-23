@@ -203,17 +203,23 @@ export function isSubagentFile(name: string): boolean {
   return /^agent-.+(?:\.jsonl|\.meta\.json)$/.test(name);
 }
 
-/** The end of the text before the first match: a long path there must not push the match out of sight. */
-function lastOf(text: string): string {
-  const chars = Array.from(new Intl.Segmenter().segment(text), (part) => part.segment);
-  return chars.length <= 41 ? text : `…${chars.slice(-40).join("")}`;
+/** Snippets are two short lines: a long path or word must not push the match out of sight, nor be sent whole. */
+const [BEFORE, AFTER] = [24, 120];
+const charsOf = (text: string): readonly string[] => Array.from(new Intl.Segmenter().segment(text), (part) => part.segment);
+function endOf(text: string): string {
+  const chars = charsOf(text.slice(-1000)); // Splitting a word of a megabyte takes long.
+  return chars.length <= BEFORE + 1 ? text : `…${chars.slice(-BEFORE).join("")}`;
+}
+function startOf(text: string): string {
+  const chars = charsOf(text.slice(0, 1000));
+  return chars.length <= AFTER + 1 ? text : `${chars.slice(0, AFTER).join("")}…`;
 }
 
 /** SQLite marks each match with \u0002 and \u0003, which no conversation contains. */
 function snippetParts(marked: string): SearchHit["snippet"] {
   return marked.split("\u0002").flatMap((piece, i) => {
-    const [match = "", ...after] = i === 0 ? ["", lastOf(piece)] : piece.split("\u0003");
-    return [{ text: match, hit: true }, { text: after.join(""), hit: false }].filter((part) => part.text !== "");
+    const [match = "", ...after] = i === 0 ? ["", endOf(piece)] : piece.split("\u0003");
+    return [{ text: match, hit: true }, { text: i === 0 ? after.join("") : startOf(after.join("")), hit: false }].filter((part) => part.text !== "");
   });
 }
 

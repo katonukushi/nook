@@ -127,6 +127,7 @@ describe("subagents (#56)", () => {
     const store = open();
     expect(await store.list()).toHaveLength(1);
     expect(store.behind().failed).toBe(1);
+    expect(await store.records()).toHaveLength(1); // The settings and the context view still work.
     log.mockRestore();
     await chmod(file, 0o600);
     await store.list();

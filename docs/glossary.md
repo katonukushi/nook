@@ -87,7 +87,8 @@ A marker can apply on top of a state.
 
 **Busy / waiting**
 : For a running session: Claude is working, or it is waiting for you. The live-session registry
-  tells these apart (`busy`, `idle`). Shown in the session details.
+  tells these apart (`busy`; `waiting` for a permission or an answer; `idle`). Shown in the session details,
+  and as a count in the title of a browser tab you are not looking at.
 
 ## Inside a session
 

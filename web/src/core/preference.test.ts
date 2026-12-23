@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { h, render } from "preact";
+import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import { readPreferences, usePreferences, withFlags, type Preferences } from "./preference";
 
@@ -19,8 +20,7 @@ it("keeps what another tab changed in the meantime", async () => {
   type Change = (part: Partial<Preferences>) => void;
   const open = async (): Promise<{ now: () => Preferences; change: Change }> => {
     let latest: readonly [Preferences, Change] | null = null;
-    render(h(function Tab() { latest = usePreferences(); return null; }, null), document.createElement("div"));
-    await new Promise((resolve) => { setTimeout(resolve, 30); }); // Effects run after the first paint.
+    await act(() => { render(h(function Tab() { latest = usePreferences(); return null; }, null), document.createElement("div")); });
     const get = (): readonly [Preferences, Change] => { if (latest === null) throw new Error("not rendered"); return latest; };
     return { now: () => get()[0], change: (part) => { get()[1](part); } };
   };
