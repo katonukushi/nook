@@ -20,4 +20,13 @@ Only when both are known and differ is the session treated as ended.
 
 The `.key` files in the same folder are not read.
 
-Not tested: `kill -9`, and `/clear` while nook is open.
+What happens to the file, tried with an idle session in a terminal:
+
+| Event | File |
+|---|---|
+| `/clear` | stays, with the id of the new session |
+| `/exit` | removed |
+| Terminal closed | removed |
+| `kill -9` | stays, still `idle`; the process is gone, so nook shows the session as ended. It was gone after the next `claude` had started |
+
+Not tested: `/resume` inside a running session.

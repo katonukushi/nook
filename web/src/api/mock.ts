@@ -5,7 +5,7 @@
  */
 import {
   parseMessageId, parseSessionId,
-  type Message, type NookApi, type ServerEvent, type SessionDetail, type SessionId, type SessionSummary, type Workspace,
+  type Message, type NookApi, type NookSettings, type ServerEvent, type SessionDetail, type SessionId, type SessionSummary, type Workspace,
 } from "@nook/contract";
 import type { View } from "../core/view.ts";
 import { sampleContext } from "./mockContext.ts";
@@ -84,6 +84,14 @@ const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, 
   ]],
 ]);
 
+const sampleSettings: NookSettings = {
+  configFolder: "~/.claude", configured: false, projectFolder: "~/.claude/projects/-Users-demo-workspaces-traveling", transcripts: 4,
+  registryFolder: "~/.claude/sessions",
+  backup: { folder: "~/Library/Application Support/nook", bytes: 42_991_616, workspaces: 3, sessions: 6 },
+  cleanup: { days: 30, source: null },
+  health: { claudeVersion: "2.1.357", lines: 17, sessions: 3, kinds: [{ kind: "session-note", count: 14 }, { kind: "not JSON", count: 3 }] },
+};
+
 // ---------- Scenarios ----------
 
 const session = (id: SessionId): View => ({ kind: "session", id });
@@ -98,6 +106,7 @@ export const SCENARIOS = [
   { id: "instructions", label: "Context: instructions", view: { kind: "context", tab: "instructions" } },
   { id: "tools", label: "Context: skills & tools", view: { kind: "context", tab: "tools" } },
   { id: "permissions", label: "Context: permissions & sandbox", view: { kind: "context", tab: "permissions" } },
+  { id: "settings", label: "Settings", view: { kind: "settings" } },
 ] as const satisfies readonly { id: string; label: string; view: View | null }[];
 
 export type ScenarioId = (typeof SCENARIOS)[number]["id"];
@@ -163,6 +172,7 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
     async listSessions() { await wait(); return summaries(scenario, now); },
     async getSession(id) { await wait(); return detail(id); },
     async getContext() { await wait(); return sampleContext(now, { hotel: ids.hotel, lisbon: ids.lisbon, rail: ids.rail }); },
+    async getSettings() { await wait(); return sampleSettings; },
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

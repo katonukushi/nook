@@ -29,6 +29,8 @@ export interface Facts {
   claudeVersion: string | null;
   /** Null until a line says how `claude` was started; true while it was only ever `claude -p` or the Agent SDK. */
   headless: boolean | null;
+  /** Lines nook did not understand, by kind. */
+  readonly unknown: Map<string, number>;
   readonly models: Set<string>;
   tokens: TokenCount;
   contextTokens: number;
@@ -57,6 +59,17 @@ export interface Facts {
 const NONE: Part = { count: 0, chars: 0 };
 const EXAMPLE_LENGTH = 200;
 
+/**
+ * Every kind of line seen with Claude Code 2.1.357 (docs/session-format.md), whether nook uses it or not.
+ * Anything else is counted for the settings screen: a new kind may carry something nook should show.
+ */
+const KNOWN_KINDS = new Set([
+  "agent-name", "agent-setting", "ai-title", "api-request", "api-request-blob", "api-request-route", "api-request-shape", "artifact-autoreact-ledger",
+  "artifact-comment-monitor", "assistant", "atis-latch", "attachment", "bridge-session", "call-started", "continued-in", "cost-state", "custom-title",
+  "data-flow-records", "derived-from", "file-history-delta", "file-history-snapshot", "frame-link", "last-prompt", "mode", "permission-mode", "pr-link",
+  "progress", "queue-operation", "session-owner", "summary", "system", "tools-used", "user", "worktree-state",
+]);
+
 function sum(values: Iterable<number>): number {
   let total = 0;
   for (const value of values) total += value;
@@ -82,6 +95,8 @@ export interface FactsCollector {
   /** Tool calls seen so far, for the lines with their results. */
   readonly calls: ReadonlyMap<string, ToolCall>;
   add(line: Json): void;
+  /** A line that is not a JSON object. */
+  broken(): void;
 }
 
 export function collectFacts(): FactsCollector {
@@ -90,7 +105,7 @@ export function collectFacts(): FactsCollector {
   const usage = new Map<string, TokenCount>();
   let replied = false;
   const facts: Facts = {
-    startedAt: null, cwd: null, claudeVersion: null, headless: null, models: new Set(),
+    startedAt: null, cwd: null, claudeVersion: null, headless: null, unknown: new Map(), models: new Set(),
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextTokens: 0, compactions: 0, toolCalls: 0, blockedCalls: 0,
     instructions: null, loaded: new Set(),
@@ -218,7 +233,10 @@ export function collectFacts(): FactsCollector {
   return {
     facts,
     calls,
+    broken() { facts.unknown.set("not JSON", (facts.unknown.get("not JSON") ?? 0) + 1); },
     add(line) {
+      const kind = text(line, "type") ?? "no type";
+      if (!KNOWN_KINDS.has(kind)) facts.unknown.set(kind.slice(0, 60), (facts.unknown.get(kind.slice(0, 60)) ?? 0) + 1);
       const type = text(line, "type");
       const at = text(line, "timestamp") ?? facts.startedAt ?? new Date(0).toISOString();
       if (text(line, "uuid") !== undefined) {

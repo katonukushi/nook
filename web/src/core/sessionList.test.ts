@@ -15,18 +15,24 @@ const titles = (list: readonly SessionSummary[]): readonly string[] => list.map(
 
 describe("arrange", () => {
   it("hides headless sessions and says how many", () => {
-    const { visible, hidden } = arrange(all, { query: "", showHeadless: false, openId: null });
+    const { visible, hidden } = arrange(all, { query: "", showHeadless: false, showSubfolders: true, openId: null });
     expect(titles(visible)).toEqual(["Mine", "Script at work", "Plans"]);
     expect(hidden).toBe(1);
   });
   it("shows them on demand, and always the one you are reading", () => {
-    expect(arrange(all, { query: "", showHeadless: true, openId: null })).toEqual({ visible: all, hidden: 0 });
-    expect(titles(arrange(all, { query: "", showHeadless: false, openId: script.id }).visible)).toContain("Nightly script");
+    expect(arrange(all, { query: "", showHeadless: true, showSubfolders: true, openId: null })).toEqual({ visible: all, hidden: 0 });
+    expect(titles(arrange(all, { query: "", showHeadless: false, showSubfolders: true, openId: script.id }).visible)).toContain("Nightly script");
   });
   it("searches title and folder, and counts only hidden matches", () => {
-    expect(titles(arrange(all, { query: " PLANS ", showHeadless: false, openId: null }).visible)).toEqual(["Plans"]);
-    expect(arrange(all, { query: "nightly", showHeadless: false, openId: null })).toEqual({ visible: [], hidden: 1 });
+    expect(titles(arrange(all, { query: " PLANS ", showHeadless: false, showSubfolders: true, openId: null }).visible)).toEqual(["Plans"]);
+    expect(arrange(all, { query: "nightly", showHeadless: false, showSubfolders: true, openId: null })).toEqual({ visible: [], hidden: 1 });
   });
+});
+
+it("leaves out subfolders when you turned them off", () => {
+  const off = { query: "", showHeadless: false, showSubfolders: false };
+  expect(titles(arrange(all, { ...off, openId: null }).visible)).toEqual(["Mine", "Script at work"]);
+  expect(titles(arrange(all, { ...off, openId: sub.id }).visible)).toContain("Plans");
 });
 
 describe("firstToOpen", () => {

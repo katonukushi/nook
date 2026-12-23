@@ -3,7 +3,7 @@
  * Every response is decoded before it reaches the app.
  */
 import {
-  decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace, decodeWorkspaceContext, type NookApi,
+  decodeNookSettings, decodeServerEvent, decodeSessionDetail, decodeSessionList, decodeWorkspace, decodeWorkspaceContext, type NookApi,
 } from "@nook/contract";
 
 export function createHttpApi(baseUrl: string): NookApi {
@@ -21,6 +21,7 @@ export function createHttpApi(baseUrl: string): NookApi {
     async listSessions() { return decodeSessionList(await read("/api/sessions")); },
     async getSession(id) { return decodeSessionDetail(await read(`/api/sessions/${encodeURIComponent(id)}`)); },
     async getContext() { return decodeWorkspaceContext(await read("/api/context")); },
+    async getSettings() { return decodeNookSettings(await read("/api/settings")); },
     subscribe(listener, onReconnect) {
       const source = new EventSource(url("/api/events"));
       let lost = false;

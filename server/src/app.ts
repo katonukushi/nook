@@ -11,6 +11,7 @@ import { describeContext } from "./context/report.ts";
 import { startLive } from "./live.ts";
 import { createGate } from "./security.ts";
 import { createRegistry } from "./sessions/registry.ts";
+import { describeSettings } from "./settings.ts";
 import { encodeProjectFolder } from "./sessions/store.ts";
 import { createWorkspaceStore } from "./sessions/workspaceStore.ts";
 import { readStatic } from "./static.ts";
@@ -129,6 +130,11 @@ export async function startNook(options: NookOptions): Promise<Nook> {
       const { folder, configFolder } = options;
       const [records, found] = await Promise.all([store.records(), findFiles({ folder, configFolder, encode: encodeProjectFolder })]);
       sendJson(response, 200, await describeContext({ folder, configFolder, records, found, display }));
+      return;
+    }
+    if (path === "/api/settings") {
+      const { folder, configFolder, dataFolder } = options;
+      sendJson(response, 200, await describeSettings({ folder, configFolder, configured: (process.env["CLAUDE_CONFIG_DIR"] ?? "") !== "", dataFolder, store, display: displayPath }));
       return;
     }
     if (path === "/api/events") {

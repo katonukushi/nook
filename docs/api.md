@@ -19,6 +19,7 @@ UI components ◀──state── app ◀── queries + events ── NookApi
 | `listSessions()` | `GET /api/sessions` | `SessionSummary[]`: id, title, state, ended with an error, updatedAt, start folder, headless; newest first |
 | `getSession(id)` | `GET /api/sessions/:id` | `SessionDetail`: messages, the running process, facts (tokens, model, tool calls), resume and restore command |
 | `getContext()` | `GET /api/context` | `WorkspaceContext`: instruction files, skills and tools, friction ([context.md](context.md)) |
+| `getSettings()` | `GET /api/settings` | `NookSettings`: where nook reads, backup, Claude Code's cleanup, lines nook did not understand |
 
 ## Events
 
@@ -46,4 +47,4 @@ A build with `VITE_NOOK_BACKEND=mock` (`npm run dev` and `build:preview` in `web
 `server` talks to the nook server that served the page, or to `VITE_NOOK_API_URL` if set.
 There is no default: a build without a valid value stops at startup.
 The mock returns the sample data from the Figma files.
-Its scenarios show every state, also via `?scenario=running|ended|failed|archived|many|empty|instructions|tools|permissions`.
+Its scenarios show every state, also via `?scenario=running|ended|failed|archived|many|empty|instructions|tools|permissions|settings`.

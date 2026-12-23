@@ -40,7 +40,7 @@ feature, and its states are the behaviour the code has to implement.
 | Command bar | Ended · Copied · Running · Archived | Replaces the composer, at the bottom of the pane. Ended: the resume command with Copy. Running: no command, "Running in a terminal. Continue it there." Archived: `nook restore <ID>` and the resume command, copied together. Commands wrap; the session ID never breaks across lines. | #7, #17, #40 |
 | Copy button | Default · Copied | Inside the command bar; Copied returns to Default after 1.5 s. | #7 |
 | Sidebar controls | Workspace chip · Search (Empty, Typing) | The chip shows only the workspace name (the folder path is in the footer); search filters this workspace by title. No New chat: sessions start in the terminal. | #4, #7 |
-| Sidebar footer | — | Pinned to the bottom of the sidebar: nook and the workspace's folder path. The gear is not in the code until there are settings (#48): no button without a function. | #7 |
+| Sidebar footer | — | Pinned to the bottom of the sidebar: nook, the workspace's folder path (a click copies it) and the gear, which opens the settings. | #7, #51 |
 | Empty and loading | No sessions yet · No match · Loading · Back end unreachable | "No sessions yet. Run claude in this folder and its sessions appear here." / "No sessions match." / "Loading…" / the server error in terracotta. | #7 |
 
 ### Built from the explorations, not in the frozen spec yet
@@ -51,6 +51,7 @@ feature, and its states are the behaviour the code has to implement.
 | Workspace context: Skills & tools | X6 (#53) | "Offered in" replaces "Who starts it"; "What fills the context at the start" is new |
 | Workspace context: Permissions & sandbox | new | Same style as X6; needs a frame in Figma |
 | Session details | X4, X5 (#49) | Opened by the status tag; without the cleanup date (#10) |
+| Settings | X3 (#48) | Resume command as flags with a preview. Without "Keep backups", "Next to go" (#10) and "Claude Code's notes"; the health summary is copied, there is no `nook report` |
 | Commands with output | X5 (#50) | Without the duration |
 
 The sidebar's grey and its edge are plain colours in the v2 frames: they should become variables in Figma.

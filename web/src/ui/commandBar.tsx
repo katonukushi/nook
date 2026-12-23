@@ -1,6 +1,7 @@
 /** Figma: Command bar (Ended, Running, Archived). What to type in the terminal to go on. */
 import type { JSX } from "preact";
 import type { SessionDetail, SessionId } from "@nook/contract";
+import { withFlags } from "../core/preference";
 import { CopyButton } from "./copyButton";
 import { StatusMarker } from "./sidebar";
 import "./commandBar.css";
@@ -15,8 +16,9 @@ function Command({ text, id }: { readonly text: string; readonly id: SessionId }
   );
 }
 
-export function CommandBar({ session }: { readonly session: SessionDetail }): JSX.Element {
-  const { summary, resumeCommand, restoreCommand } = session;
+export function CommandBar({ session, resumeFlags }: { readonly session: SessionDetail; readonly resumeFlags: string }): JSX.Element {
+  const { summary, restoreCommand } = session;
+  const resumeCommand = withFlags(session.resumeCommand, resumeFlags);
   if (summary.state === "running") {
     return (
       <section class="bar bar--running" aria-label="Continue this session">

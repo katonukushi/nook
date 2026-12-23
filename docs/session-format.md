@@ -47,6 +47,8 @@ Most of them are Claude Code's own bookkeeping, and nook ignores them.
 - `last-prompt.leafUuid` is not the leaf: it is written when the prompt is sent, before the reply.
 - Compaction writes a `system` line with `subtype: "compact_boundary"`, `parentUuid: null` and `logicalParentUuid` pointing at the line before it.
   nook follows `logicalParentUuid`, so the whole history stays visible.
+- Every known kind of line is listed in `KNOWN_KINDS` (`facts.ts`). The settings screen counts all others under "Reading health":
+  when one shows up, look at what it carries, then use it or add it to the list.
 - Lines with `isSidechain: true` belong to subagents and are skipped.
 
 ## What nook shows
