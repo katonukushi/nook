@@ -128,13 +128,14 @@ function Activity({ steps }: { readonly steps: readonly ActivityStep[] }): JSX.E
 
 /** Longer prompts are cut to six lines, so the heading that stays on top never fills the window. */
 function PromptView({ prompt, now }: { readonly prompt: Prompt; readonly now: number }): JSX.Element {
-  const [cut, setCut] = useState(false);
   const [all, setAll] = useState(false);
   const text = useRef<HTMLHeadingElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  // Not a state: the button has to be there (or not) before the conversation scrolls to its end.
   useLayoutEffect(() => {
-    const el = text.current;
-    if (el === null || all) return undefined;
-    const measure = (): void => { setCut(el.scrollHeight > el.clientHeight + 1); };
+    const measure = (): void => {
+      if (text.current !== null && more.current !== null) more.current.hidden = !all && text.current.scrollHeight <= text.current.clientHeight + 1;
+    };
     measure();
     window.addEventListener("resize", measure);
     return () => { window.removeEventListener("resize", measure); };
@@ -143,7 +144,7 @@ function PromptView({ prompt, now }: { readonly prompt: Prompt; readonly now: nu
     <div class={`prompt${all ? " prompt--all" : ""}`}>
       {prompt.at !== null && <time class="prompt__time type-caption" dateTime={prompt.at} title={clock(prompt.at, now)}>{timeOfDay(prompt.at)}</time>}
       <h2 ref={text} class="prompt__text type-reading-strong">{prompt.text}</h2>
-      {(cut || all) && <button type="button" class="prompt__more type-interface" onClick={() => { setAll(!all); }}>{all ? "Show less" : "Show all"}</button>}
+      <button ref={more} type="button" class="prompt__more type-interface" onClick={() => { setAll(!all); }}>{all ? "Show less" : "Show all"}</button>
     </div>
   );
 }
@@ -172,6 +173,17 @@ function NewSince(): JSX.Element {
   return <p class="new-since type-caption">New since you last looked</p>;
 }
 
+/** The browser scrolls to what gets the focus, but does not know that the prompt covers the top. */
+function uncover(scroller: HTMLElement, focused: EventTarget | null): void {
+  if (!(focused instanceof HTMLElement) || !focused.matches(":focus-visible")) return;
+  const prompt = focused.closest(".turn")?.querySelector(".prompt");
+  if (prompt == null || prompt.contains(focused)) return;
+  const covered = prompt.getBoundingClientRect().bottom - focused.getBoundingClientRect().top;
+  if (covered > 0) scroller.scrollTop -= covered + FOCUS_GAP;
+}
+
+/** Room for the focus ring. */
+const FOCUS_GAP = 8;
 /** How close to the bottom (px) still counts as "reading the newest message". */
 const STICK = 48;
 /** Long sessions open with their newest messages; older ones follow on demand. */
@@ -186,8 +198,12 @@ export function Conversation({ session, now }: { readonly session: SessionDetail
   const newSince = useNewSince(summary.id, messages);
   const scroller = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-  /** Index of the first message shown; fixed from the start, so new messages never push old ones out. */
-  const [first, setFirst] = useState(() => startOfPage(messages, messages.length, PAGE));
+  /** Index of the first message shown, early enough for everything that is new; fixed from the start, so new messages never push old ones out. */
+  const [first, setFirst] = useState(() => {
+    const page = startOfPage(messages, messages.length, PAGE);
+    const unseen = messages.findIndex((m) => m.id === newSince);
+    return unseen === -1 ? page : Math.min(page, startOfPage(messages, unseen + PAGE, PAGE));
+  });
   /** Distance to the end before older messages were added on top. */
   const keep = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -202,6 +218,7 @@ export function Conversation({ session, now }: { readonly session: SessionDetail
     <div
       class="conversation"
       ref={scroller}
+      onFocusCapture={(e) => { const [el, target] = [e.currentTarget, e.target]; requestAnimationFrame(() => { uncover(el, target); }); }}
       onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK; }}
     >
       <div class="conversation__column">

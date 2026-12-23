@@ -40,6 +40,13 @@ describe("the log", () => {
     expect(texts(root, ".step__result")).toEqual(["+2 −1", "exit 0", "stopped"]);
     expect(texts(root, ".step__reason")).toEqual(["Sandbox blocked the network: api.example-rail.eu"]);
   });
+  it("loads as far back as the first new message, however many there are", async () => {
+    const reply = (n: number): Message => ({ kind: "assistant", id: parseMessageId(`r${String(n)}`), text: `reply ${String(n)}` });
+    const old = Array.from({ length: 200 }, (_, i) => reply(i));
+    await sample("running", old);
+    const root = await sample("running", [...old, ...Array.from({ length: 260 }, (_, i) => reply(200 + i))]);
+    expect(root.querySelector(".new-since")?.nextElementSibling?.textContent).toBe("reply 200");
+  });
   it("shows an error as a notice", async () => {
     expect(texts(await sample("failed"), ".notice--problem")).toEqual(["Claude Code reported an errorAPI Error: 529 overloadedResume the session in your terminal to try again."]);
   });

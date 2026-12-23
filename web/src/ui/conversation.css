@@ -25,7 +25,8 @@
 .prompt__time { position: absolute; left: 0; top: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 .prompt__text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .prompt--all .prompt__text { display: block; }
-.prompt--all { position: relative; }
+/* Still on top: dropping the stickiness would move the text out of sight. */
+.prompt--all { max-height: 60vh; overflow-y: auto; }
 .prompt__more { color: var(--text-secondary); }
 .prompt__more:hover { color: var(--text-primary); }
 
