@@ -3,7 +3,7 @@ import { isSessionId, parseSessionId } from "./contract.ts";
 import { DecodeError, decodeMessage, decodeServerEvent, decodeSessionList, decodeWorkspace } from "./decode.ts";
 
 const ID = "7f3a91c2-4b6e-4d1a-9c3e-2f8b5a6d1e07";
-const summary = { id: ID, title: "x", state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false, status: null };
+const summary = { id: ID, title: "x", state: "ended", endedWithError: false, updatedAt: "2026-12-20T00:00:00Z", folder: null, headless: false, status: null, doing: null };
 
 describe("contract ids", () => {
   it("accepts UUID session ids and rejects others", () => {
@@ -20,8 +20,8 @@ describe("decoders reject bad data", () => {
       expect(() => decodeSessionList([{ ...summary, state }])).toThrow(DecodeError);
     }
   });
-  it("rejects a malformed colour and a malformed date", () => {
-    expect(() => decodeWorkspace({ name: "a", path: "b", color: "green" })).toThrow(DecodeError);
+  it("rejects a nameless workspace and a malformed date", () => {
+    expect(() => decodeWorkspace({ path: "b" })).toThrow(DecodeError);
     expect(() => decodeSessionList([{ ...summary, updatedAt: "yesterday" }])).toThrow(DecodeError);
   });
   it("tells a missing field from null", () => {

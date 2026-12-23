@@ -41,8 +41,6 @@ export interface Workspace {
   readonly name: string;
   /** Folder on disk, e.g. "~/workspaces/traveling". */
   readonly path: string;
-  /** Workspace colour as #rrggbb, shown in the chip and the footer mark. */
-  readonly color: string;
 }
 
 // ---------- Sessions ----------
@@ -65,6 +63,8 @@ export interface SessionSummary {
   readonly headless: boolean;
   /** What its process does while it runs, or null. */
   readonly status: ProcessStatus | null;
+  /** The step Claude is at in a few words ("Editing plans/lisbon.md"), or null: not busy, or between two steps. */
+  readonly doing: string | null;
 }
 
 /** `busy`: Claude is working. `waiting`: Claude asks for a permission or an answer. `idle`: Claude is done and waits for you. `unknown`: a status nook does not know. */

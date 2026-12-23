@@ -20,12 +20,13 @@ const ids = {
   packing: parseSessionId("c3e81f04-6a29-4d5b-b7e2-91f0a4c6d358"),
   budget: parseSessionId("d4f8b6aa-1c7e-4a95-8d3b-5f2a9e6c0b41"),
   hotel: parseSessionId("e17c3b90-6a2d-4e18-b7f5-0c9d4a3e1f52"),
+  ferry: parseSessionId("f2a6c7d8-3b1e-4f90-a5c4-8e7d6b5a4c32"),
   barcelona: parseSessionId("0a9be3d1-9f4c-4b26-a8e1-7d3c5b0f2e63"),
 } as const;
 
 const m = parseMessageId;
 
-const workspace: Workspace = { name: "traveling", path: "~/workspaces/traveling", color: "#3f8a5f" };
+const workspace: Workspace = { name: "traveling", path: "~/workspaces/traveling" };
 
 const activity: Message = {
   kind: "activity",
@@ -60,6 +61,10 @@ const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, 
     },
     { kind: "user", id: m("u2"), text: "Swap day 5 for a day trip." },
     { kind: "assistant", id: m("r2"), text: "Sintra works well by train from Rossio. I'm updating day 5 in" },
+  ]],
+  [ids.ferry, [
+    { kind: "user", id: m("u1"), text: "Find the ferry times from Cais do Sodré to Cacilhas for Tuesday." },
+    { kind: "assistant", id: m("r1"), text: "There are two timetables, one for working days and one for public holidays, and that Tuesday is a holiday in Lisbon only.\n\nWhich one should I use for the plan?" },
   ]],
   [ids.rail, [
     { kind: "user", id: m("u1"), text: "Compare a rail pass against single tickets from Mannheim to Lisbon." },
@@ -98,6 +103,7 @@ const session = (id: SessionId): View => ({ kind: "session", id });
 
 export const SCENARIOS = [
   { id: "running", label: "Running session", view: session(ids.lisbon) },
+  { id: "waiting", label: "Waits for you", view: session(ids.ferry) },
   { id: "ended", label: "Ended session", view: session(ids.packing) },
   { id: "failed", label: "Ended with an error", view: session(ids.rail) },
   { id: "archived", label: "Archived session", view: session(ids.barcelona) },
@@ -119,10 +125,11 @@ export function findScenario(id: string): Scenario | undefined {
 function summaries(scenario: ScenarioId, now: number): readonly SessionSummary[] {
   if (scenario === "empty") return [];
   const at = (ago: number): string => new Date(now - ago).toISOString();
-  const here = { folder: null, headless: false, status: null } as const;
+  const here = { folder: null, headless: false, status: null, doing: null } as const;
   const ended = { state: "ended", endedWithError: false, ...here } as const;
   const base: readonly SessionSummary[] = [
-    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, ...here, status: "busy", updatedAt: at(0) },
+    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, ...here, status: "busy", doing: "Editing plans/lisbon.md", updatedAt: at(0) },
+    { id: ids.ferry, title: "Ferry times to Cacilhas", state: "running", endedWithError: false, ...here, status: "idle", updatedAt: at(4 * MINUTE) },
     { id: ids.rail, title: "Rail passes Germany to Portugal", state: "ended", endedWithError: true, ...here, updatedAt: at(2 * HOUR) },
     { id: ids.packing, title: "Packing list, carry-on only", ...ended, updatedAt: at(26 * HOUR) },
     { id: ids.budget, title: "Daily budget, Lisbon vs Porto", ...ended, folder: "plans", updatedAt: at(3 * DAY) },
@@ -156,7 +163,7 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
     return {
       summary,
       messages: messages.get(id) ?? [{ kind: "user", id: m("u1"), text: summary.title }],
-      process: summary.state === "running" ? { pid: 48213, status: "busy", startedAt, folder: workspace.path } : null,
+      process: summary.status !== null ? { pid: id === ids.lisbon ? 48213 : 47902, status: summary.status, startedAt, folder: workspace.path } : null,
       facts: {
         startedAt, bytes: 86_016, models: ["claude-opus-5-6"], tokens: { input: 3_000, output: 3_200, cacheRead: 380_000, cacheWrite: 38_000 },
         contextTokens: 41_000, compactions: 0, toolCalls: id === ids.lisbon ? 5 : 2, blockedCalls: id === ids.lisbon ? 1 : 0, claudeVersion: "2.1.357",

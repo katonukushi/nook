@@ -9,6 +9,7 @@
   background: var(--surface-inset);
 }
 .bar--running { background: var(--state-running-tint); border-color: var(--line-subtle); }
+.bar--waiting { background: var(--state-waiting-tint); }
 .bar__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .bar__title { display: flex; align-items: center; gap: 8px; }
 .bar__note { color: var(--text-secondary); }

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decodeSessionDetail, decodeSessionList, parseSessionId } from "@nook/contract";
 import { parseSession } from "./parse.ts";
 import { createRegistry } from "./registry.ts";
-import { claudeConfigFolder, createSessionStore, encodeProjectFolder } from "./store.ts";
+import { claudeConfigFolder, createSessionStore, doingOf, encodeProjectFolder } from "./store.ts";
 
 const FOLDER = "/Users/demo/workspaces/traveling";
 const ID = parseSessionId("3b9e2f1a-7c4d-4e8b-9a6f-1d2c3e4f5a6b");
@@ -108,7 +108,7 @@ describe("session store (#5)", () => {
   it("lists only this folder's chats, newest first", async () => {
     const sessions = decodeSessionList(JSON.parse(JSON.stringify(await store().list())));
     expect(sessions.map((s) => s.id)).toEqual([OTHER, ID]);
-    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z", folder: null, headless: false, status: null });
+    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z", folder: null, headless: false, status: null, doing: null });
   });
   it("names an untitled chat after its first prompt, on one short line", async () => {
     const [first] = await store().list();
@@ -160,6 +160,33 @@ describe("session store (#5)", () => {
     await writeFile(file, JSON.stringify({ ...entry, pid: 2 ** 30 }));
     expect((await store().read(OTHER))?.summary.state).toBe("ended");
     await rm(file);
+  });
+  it("says what Claude does right now, while it works", async () => {
+    const call = (name: string, input: Record<string, string>): string => line({
+      type: "assistant", uuid: `c-${name}`, parentUuid: "p1", timestamp: "2026-03-02T09:00:01.000Z",
+      message: { id: name, role: "assistant", content: [{ type: "tool_use", id: `t-${name}`, name, input }] },
+    });
+    const doing = (more: string): string | null => doingOf(parseSession(prompt("p1", "hi") + more, FOLDER).messages);
+    expect(doing("")).toBeNull();
+    expect(doing(call("Read", { file_path: `${FOLDER}/notes/a.md` }))).toBe("Reading notes/a.md");
+    expect(doing(call("Edit", { file_path: `${FOLDER}/plans/lisbon.md` }))).toBe("Editing plans/lisbon.md");
+    expect(doing(call("Bash", { command: "npm test\necho done" }))).toBe("Running npm test");
+    expect(doing(call("WebSearch", { query: "ferry times" }))).toBe("Using WebSearch");
+    expect(doing(call("Read", { file_path: `${FOLDER}/a.md` }) + prompt("p2", "again", "c-Read"))).toBeNull();
+
+    const file = join(config, "sessions", `${String(process.pid)}.json`);
+    await mkdir(join(config, "sessions"), { recursive: true });
+    const id = parseSessionId("5d5d5d5d-0000-4000-8000-000000000001");
+    const transcript = join(config, "projects", encodeProjectFolder(FOLDER), `${id}.jsonl`);
+    await writeFile(transcript, prompt("p1", "hi") + call("Edit", { file_path: `${FOLDER}/plans/lisbon.md` }));
+    const entry = { pid: process.pid, sessionId: id, cwd: FOLDER, startedAt: 1_772_000_000_000 };
+    await writeFile(file, JSON.stringify({ ...entry, status: "busy" }));
+    expect((await store().read(id))?.summary.doing).toBe("Editing plans/lisbon.md");
+    await writeFile(file, JSON.stringify({ ...entry, status: "idle" }));
+    expect((await store().read(id))?.summary.doing).toBeNull();
+    await rm(file);
+    expect((await store().read(id))?.summary.doing).toBeNull();
+    await rm(transcript);
   });
   it("marks a session whose last reply is an API error (#16), until you go on", () => {
     const failed = line({

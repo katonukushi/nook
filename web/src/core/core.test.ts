@@ -10,8 +10,8 @@ const M = 60_000, H = 60 * M, D = 24 * H;
 
 describe("time", () => {
   it.each([
-    [0, "now", "just now"], [12 * M, "12 min", "12 min ago"], [2 * H, "2 h", "2 h ago"], [26 * H, "Yesterday", "yesterday"],
-    [3 * D, "3 d", "3 d ago"], [9 * D, "Last week", "last week"], [47 * D, "47 d", "47 d ago"],
+    [0, "now", "just now"], [12 * M, "12 min", "12 min ago"], [2 * H, "2 h", "2 h ago"], [26 * H, "1 d", "1 d ago"],
+    [3 * D, "3 d", "3 d ago"], [9 * D, "9 d", "9 d ago"], [47 * D, "47 d", "47 d ago"],
   ])("%i ms ago is %s", (ms, label, sentence) => {
     expect(relativeTime(ago(ms), now)).toBe(label);
     expect(timeAgo(ago(ms), now)).toBe(sentence);

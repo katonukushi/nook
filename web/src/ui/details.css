@@ -7,6 +7,7 @@
   color: var(--text-secondary);
 }
 .tag--running { background: var(--state-running-tint); border-color: var(--line-subtle); color: var(--state-running); }
+.tag--waiting { background: var(--state-waiting-tint); color: var(--state-waiting); }
 .tag--archived { background: var(--surface-inset); border-color: var(--line-subtle); }
 .tag--failed { background: var(--state-problem-tint); border-color: var(--line-subtle); color: var(--state-problem); }
 .tag:hover, .tag--open { border-color: var(--text-secondary); }

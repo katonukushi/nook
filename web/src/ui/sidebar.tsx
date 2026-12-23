@@ -1,6 +1,6 @@
 /**
- * Figma: Status marker, Session row, Sidebar controls (workspace chip, search), Sidebar footer.
- * The chip opens what Claude reads and uses in this workspace.
+ * Figma: Sidebar (nook 1.0): the workspace, search and Context on top, the sessions in between, Settings at the bottom.
+ * A row has a dot and a coloured word only when it needs a look.
  */
 import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
@@ -11,20 +11,25 @@ import { useSearch } from "../core/search";
 import { arrange } from "../core/sessionList";
 import { relativeTime } from "../core/time";
 import { useCopy } from "./copyButton";
-import { SettingsIcon } from "./icons";
+import { ContextIcon, SearchIcon, SettingsIcon } from "./icons";
 import "./sidebar.css";
 
-/** The three states, plus the marker for "ended with an error". */
-export type Marker = SessionState | "failed";
-const STATE_LABEL: Readonly<Record<Marker, string>> = { running: "Running", ended: "Ended", archived: "Archived", failed: "Ended with an error" };
-export const STATE_TAG: Readonly<Record<Marker, string>> = { running: "running", ended: "ended", archived: "archived", failed: "failed" };
+/** What a session looks like at a glance. Only the first three have a dot. */
+export type Marker = "running" | "waiting" | "failed" | "ended" | "archived";
 
-export function markerOf(session: SessionSummary): Marker {
-  return session.endedWithError ? "failed" : session.state;
+export function markerOf({ state, status, endedWithError }: SessionSummary): Marker {
+  if (state === "running") return status === "waiting" || status === "idle" ? "waiting" : "running";
+  return endedWithError ? "failed" : state;
 }
 
-export function StatusMarker({ state }: { readonly state: Marker }): JSX.Element {
-  return <span class={`marker marker--${state}`} role="img" aria-label={STATE_LABEL[state]} />;
+/** Figma: State dot. The word next to it says the same, so it is silent. */
+export function StateDot({ marker }: { readonly marker: Marker }): JSX.Element | null {
+  return marker === "ended" || marker === "archived" ? null : <span class={`dot dot--${marker}`} aria-hidden="true" />;
+}
+
+function secondLine({ status, doing, folder }: SessionSummary, marker: Marker): string {
+  const state = marker === "running" ? doing ?? (status === "busy" ? "Working" : "Running") : marker === "waiting" ? "Waits for you" : marker === "failed" ? "Ended with an error" : "";
+  return [state, folder === null ? "" : `in ${folder}/`].filter((part) => part !== "").join(" · ");
 }
 
 function SessionRow(props: {
@@ -37,30 +42,57 @@ function SessionRow(props: {
 }): JSX.Element {
   const { session, open, now, onOpen, snippet } = props;
   const marker = markerOf(session);
+  const second = secondLine(session, marker);
   return (
     <button
       type="button"
-      class={`row row--${marker}${open ? " row--open" : ""}${snippet === undefined ? "" : " row--found"}`}
+      class={`row row--${marker}${open ? " row--open" : ""}`}
       aria-current={open ? "page" : undefined}
-      title={session.folder === null ? session.title : `${session.title} (started in ${session.folder}/)`}
+      title={session.title}
       onClick={() => { onOpen(session.id); }}
     >
-      <StatusMarker state={marker} />
-      <span class="row__title type-interface">
-        {session.folder !== null && <span class="row__folder type-caption">{session.folder}/ </span>}
-        {session.title}
+      <span class="row__dot"><StateDot marker={marker} /></span>
+      <span class="row__text">
+        <span class="row__line">
+          <span class={`row__title ${open ? "type-interface-strong" : "type-interface"}`}>{session.title}</span>
+          <span class="row__time type-caption">{relativeTime(session.updatedAt, now)}</span>
+        </span>
+        {second !== "" && <span class="row__second type-caption">{second}</span>}
+        {snippet !== undefined && <span class="row__snippet type-caption">{snippet.map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}</span>}
       </span>
-      <span class="row__time type-caption">{relativeTime(session.updatedAt, now)}</span>
-      {snippet !== undefined && <span class="row__snippet type-caption">{snippet.map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}</span>}
     </button>
   );
 }
 
-function CopyPath({ path }: { readonly path: string }): JSX.Element {
-  const [state, copy] = useCopy(path);
+/** The letter mark of a workspace. */
+export function letterOf(name: string): string {
+  return /[\p{L}\p{N}]/u.exec(name)?.[0] ?? name.slice(0, 1);
+}
+
+/** Figma: the top of the Sidebar. A click copies the path. */
+function WorkspaceHead({ workspace }: { readonly workspace: Workspace }): JSX.Element {
+  const [state, copy] = useCopy(workspace.path);
   return (
-    <button type="button" class={`footer__path type-caption${state === "copied" ? " footer__path--copied" : ""}`} title={`Copy ${path}`} onClick={copy}>
-      {state === "copied" ? "Copied" : state === "failed" ? "Not copied" : path}
+    <button type="button" class="workspace" title={`Copy ${workspace.path}`} onClick={copy}>
+      <span class="workspace__mark type-title" aria-hidden="true">{letterOf(workspace.name)}</span>
+      <span class="workspace__text">
+        <span class="workspace__name type-title">{workspace.name}</span>
+        <span class={`workspace__path type-caption${state === "copied" ? " workspace__path--copied" : ""}`} aria-live="polite">
+          {state === "copied" ? "Copied" : state === "failed" ? "Not copied" : workspace.path}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Figma: Place row. */
+function Place(props: { readonly icon: JSX.Element; readonly label: string; readonly note?: string; readonly open: boolean; readonly onOpen: () => void }): JSX.Element {
+  const { icon, label, note, open, onOpen } = props;
+  return (
+    <button type="button" class={`place${open ? " place--open" : ""}`} aria-current={open ? "page" : undefined} onClick={onOpen}>
+      {icon}
+      <span class={`place__label ${open ? "type-interface-strong" : "type-interface"}`}>{label}</span>
+      {note !== undefined && <span class="place__note type-caption">{note}</span>}
     </button>
   );
 }
@@ -78,6 +110,8 @@ export function Sidebar(props: {
   readonly openId: SessionId | null;
   readonly contextOpen: boolean;
   readonly now: number;
+  /** How many hints Context has; null while nook does not know. */
+  readonly hints: number | null;
   readonly onOpen: (id: SessionId) => void;
   readonly settingsOpen: boolean;
   readonly preferences: Preferences;
@@ -85,7 +119,7 @@ export function Sidebar(props: {
   readonly onContext: () => void;
   readonly onSettings: () => void;
 }): JSX.Element {
-  const { api, workspace, sessions, openId, contextOpen, now, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
+  const { api, workspace, sessions, openId, contextOpen, now, hints, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
   const [query, setQuery] = useState("");
   const { showHeadless, showSubfolders } = preferences;
   // The clock is part of it: a running session is copied, and so searchable, every 30 seconds.
@@ -96,24 +130,19 @@ export function Sidebar(props: {
 
   return (
     <aside class="sidebar">
-      <button
-        type="button"
-        class={`chip${contextOpen ? " chip--open" : ""}`}
-        aria-current={contextOpen ? "page" : undefined}
-        title={`What Claude reads and uses in ${workspace.name}`}
-        onClick={onContext}
-      >
-        <span class="chip__dot" style={{ background: workspace.color }} />
-        <span class="chip__name type-title">{workspace.name}</span>
-      </button>
-      <input
-        class="search type-interface"
-        type="search"
-        placeholder="Search this workspace"
-        aria-label="Search this workspace"
-        value={query}
-        onInput={(e) => { setQuery(e.currentTarget.value); }}
-      />
+      <WorkspaceHead workspace={workspace} />
+      <label class="search">
+        <SearchIcon />
+        <input
+          class="search__field type-interface"
+          type="search"
+          placeholder="Search"
+          aria-label="Search this workspace"
+          value={query}
+          onInput={(e) => { setQuery(e.currentTarget.value); }}
+        />
+      </label>
+      <Place icon={<ContextIcon />} label="Context" open={contextOpen} onOpen={onContext} {...(hints === null || hints === 0 ? {} : { note: plural(hints, "hint") })} />
       <nav class="session-list" aria-label="Sessions">
         {GROUPS.map((group) => {
           const rows = visible.filter((s) => s.state === group.state);
@@ -139,16 +168,7 @@ export function Sidebar(props: {
           </button>
         )}
       </nav>
-      <div class="footer">
-        <span class="footer__mark type-title" style={{ background: workspace.color }}>n</span>
-        <span class="footer__text">
-          <span class="type-interface-strong">nook</span>
-          <CopyPath path={workspace.path} />
-        </span>
-        <button type="button" class={`gear${settingsOpen ? " gear--open" : ""}`} aria-label="Settings" title="Settings" aria-current={settingsOpen ? "page" : undefined} onClick={onSettings}>
-          <SettingsIcon />
-        </button>
-      </div>
+      <Place icon={<SettingsIcon />} label="Settings" open={settingsOpen} onOpen={onSettings} />
     </aside>
   );
 }

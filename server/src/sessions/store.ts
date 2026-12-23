@@ -38,6 +38,19 @@ function titleOf(parsed: ParsedSession): string {
   return line.length > TITLE_LENGTH ? `${line.slice(0, TITLE_LENGTH - 1)}…` : line;
 }
 
+/** The newest step in a few words, while the conversation ends with Claude's steps. */
+export function doingOf(messages: readonly Message[]): string | null {
+  const last = messages.at(-1);
+  const step = last?.kind === "activity" ? last.steps.at(-1) : undefined;
+  switch (step?.kind) {
+    case undefined: return null;
+    case "read": return `Reading ${step.path}`;
+    case "edit": return `Editing ${step.path}`;
+    case "command": return `Running ${(step.command.trim().split("\n")[0] ?? "").slice(0, 80)}`;
+    case "tool": return `Using ${step.name}`;
+  }
+}
+
 /** The searchable text of one message: what was said, and the files and commands Claude touched. */
 function searchText(message: Message): readonly string[] {
   switch (message.kind) {
@@ -260,6 +273,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     folder: label,
     headless: loaded.parsed.facts.headless === true,
     status: process?.status ?? null,
+    doing: process?.status === "busy" ? doingOf(loaded.parsed.messages) : null,
   });
 
   const detail = (summary: SessionSummary, parsed: ParsedSession, bytes: number, process: SessionProcess | null): SessionDetail => {
@@ -322,7 +336,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         if (next.has(kept.id)) continue;
         const still = await load(kept.id, false);
         if (still !== null && still.size > 0) continue;
-        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless, status: null });
+        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless, status: null, doing: null });
         next.set(kept.id, ARCHIVED);
       }
       stamps = next;
@@ -339,7 +353,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (kept === null) return null;
       const described = describeTranscript(kept.parsed, new Date(0).toISOString());
       return detail(
-        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt, folder: label, headless: described.headless, status: null },
+        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt, folder: label, headless: described.headless, status: null, doing: null },
         kept.parsed, kept.bytes, null,
       );
     },

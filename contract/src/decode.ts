@@ -86,9 +86,7 @@ function messageId(obj: Json, key: string, at: string): MessageId {
 
 export function decodeWorkspace(value: unknown, at = "workspace"): Workspace {
   const obj = record(value, at);
-  const color = str(obj, "color", at);
-  if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new DecodeError(`${at}.color: expected #rrggbb`);
-  return { name: str(obj, "name", at), path: str(obj, "path", at), color };
+  return { name: str(obj, "name", at), path: str(obj, "path", at) };
 }
 
 export function decodeSessionSummary(value: unknown, at = "session"): SessionSummary {
@@ -102,6 +100,7 @@ export function decodeSessionSummary(value: unknown, at = "session"): SessionSum
     folder: nullable(obj, "folder", at, str),
     headless: bool(obj, "headless", at),
     status: nullable(obj, "status", at, (o, key, where) => oneOf(PROCESS_STATUSES, o[key], `${where}.${key}`)),
+    doing: nullable(obj, "doing", at, str),
   };
 }
 

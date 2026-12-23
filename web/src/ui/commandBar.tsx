@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import type { SessionDetail, SessionId } from "@nook/contract";
 import { withFlags } from "../core/preference";
 import { CopyButton } from "./copyButton";
-import { StatusMarker } from "./sidebar";
+import { StateDot, markerOf } from "./sidebar";
 import "./commandBar.css";
 
 /** The command may wrap, the session id never breaks across lines. */
@@ -20,10 +20,11 @@ export function CommandBar({ session, resumeFlags }: { readonly session: Session
   const { summary, restoreCommand } = session;
   const resumeCommand = withFlags(session.resumeCommand, resumeFlags);
   if (summary.state === "running") {
+    const marker = markerOf(summary);
     return (
-      <section class="bar bar--running" aria-label="Continue this session">
+      <section class={`bar bar--${marker}`} aria-label="Continue this session">
         <div class="bar__text">
-          <strong class="bar__title type-interface-strong"><StatusMarker state="running" />Running in a terminal</strong>
+          <strong class="bar__title type-interface-strong"><StateDot marker={marker} />{marker === "waiting" ? "Claude waits for you in the terminal" : "Running in a terminal"}</strong>
           <span class="bar__note type-interface">Continue it there. Resuming it a second time would make two writers on one session.</span>
         </div>
       </section>

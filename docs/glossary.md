@@ -57,9 +57,9 @@ Every session is in exactly one state.
 
 | State | What it means | How nook knows | Shown as | To continue it |
 |---|---|---|---|---|
-| **Running** | A `claude` process has the session open right now, in a terminal or anywhere else. | Claude Code's live-session registry, `<config>/sessions/<PID>.json`, names the session, and that process still exists. See [registry.md](registry.md). | Group "Running", green dot; tag `running` | Go to the terminal it runs in. Resuming it a second time would make two writers. |
-| **Ended** | The session stopped (`/exit`, terminal closed, crash) and its transcript is still there. This is where almost every session is. | The transcript exists, no process has it open. | Group "Earlier", grey ring; tag `ended` | `claude --resume <ID>` in the workspace |
-| **Archived** | Claude Code deleted the transcript, but nook kept a copy. | The transcript is gone; nook's backup has it. | Group "Archived from backup", dark grey square | `nook restore <ID>`, then `claude --resume <ID>` |
+| **Running** | A `claude` process has the session open right now, in a terminal or anywhere else. | Claude Code's live-session registry, `<config>/sessions/<PID>.json`, names the session, and that process still exists. See [registry.md](registry.md). | Group "Running". Green dot and the current step while Claude works, amber dot and "Waits for you" when it does not; tag `running` or `waits for you` | Go to the terminal it runs in. Resuming it a second time would make two writers. |
+| **Ended** | The session stopped (`/exit`, terminal closed, crash) and its transcript is still there. This is where almost every session is. | The transcript exists, no process has it open. | Group "Earlier", no dot; tag `ended` | `claude --resume <ID>` in the workspace |
+| **Archived** | Claude Code deleted the transcript, but nook kept a copy. | The transcript is gone; nook's backup has it. | Group "Archived from backup", grey title, no dot | `nook restore <ID>`, then `claude --resume <ID>` |
 
 Not a state: a session with neither transcript nor backup is **gone**, and nook cannot show it.
 nook can only back up what it has seen, so a session deleted before nook ever read it is lost.
@@ -82,12 +82,13 @@ A marker can apply on top of a state.
 
 **Ended with an error**
 : The last reply in the transcript is an API error (an `assistant` line with `isApiErrorMessage: true`).
-  Shown in terracotta, with a `failed` tag, instead of the grey ring. A session that was interrupted
+  Shown with a red dot, "Ended with an error" and a `failed` tag. A session that was interrupted
   (Ctrl+C) or crashed without writing an error is simply **ended**.
 
 **Busy / waiting**
 : For a running session: Claude is working, or it is waiting for you. The live-session registry
-  tells these apart (`busy`; `waiting` for a permission or an answer; `idle`). Shown in the session details,
+  tells these apart (`busy`; `waiting` for a permission or an answer; `idle`). Both `waiting` and `idle` mean that
+  Claude does nothing until you do, so nook shows both as "Waits for you". Also shown in the session details,
   and as a count in the title of a browser tab you are not looking at.
 
 ## Inside a session
