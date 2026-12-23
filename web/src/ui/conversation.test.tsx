@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
-import { parseMessageId, type Message, type SessionDetail } from "@nook/contract";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { parseMessageId, type Message, type MessageId, type SessionDetail } from "@nook/contract";
 import { createMockApi, SCENARIOS } from "../api/mock";
 import { Conversation } from "./conversation";
 import { testRoot } from "../testRoot";
 
 const NOW = Date.now();
-async function sample(id: "running" | "waiting" | "failed", messages?: readonly Message[]): Promise<HTMLElement> {
+async function sample(id: "running" | "waiting" | "failed", messages?: readonly Message[], onCurrent?: (id: MessageId | null) => void): Promise<HTMLElement> {
   const view = SCENARIOS.find((s) => s.id === id)?.view;
   if (view?.kind !== "session") throw new Error("not a session");
   const detail: SessionDetail = await createMockApi(id, 0).getSession(view.id);
   const root = testRoot();
-  void act(() => { render(<Conversation session={messages === undefined ? detail : { ...detail, messages }} now={NOW} />, root); });
+  void act(() => { render(<Conversation session={messages === undefined ? detail : { ...detail, messages }} now={NOW} {...(onCurrent === undefined ? {} : { onCurrent })} />, root); });
   return root;
 }
 const texts = (root: HTMLElement, selector: string): (string | null)[] => [...root.querySelectorAll(selector)].map((el) => el.textContent);
@@ -81,6 +81,32 @@ describe("the log", () => {
     height = 1800;
     resized();
     expect(el?.scrollTop).toBe(200);
+  });
+  it("looks again where you are after a resize, because it ignored the scroll that came with it", async () => {
+    let resized = (): void => undefined;
+    const before = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class extends before { constructor(callback: ResizeObserverCallback) { super(callback); resized = () => { callback([], this); }; } };
+    let height = 1000;
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => height });
+    onTestFinished(() => { globalThis.ResizeObserver = before; Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight"); });
+    const onCurrent = vi.fn();
+    const el = (await sample("running", undefined, onCurrent)).querySelector(".conversation");
+    if (el === null) throw new Error("no conversation");
+    const frame = (): Promise<unknown> => new Promise((resolve) => { requestAnimationFrame(resolve); });
+    resized();
+    await frame();
+    el.scrollTop = 200;
+    el.dispatchEvent(new Event("scroll")); // Reading further up.
+    onCurrent.mockClear();
+    Object.defineProperty(el, "clientHeight", { configurable: true, value: 800 }); // Now the end is in sight.
+    el.dispatchEvent(new Event("scroll"));
+    expect(onCurrent).not.toHaveBeenCalled();
+    resized();
+    await frame();
+    expect(onCurrent).toHaveBeenCalled();
+    height = 1400;
+    resized();
+    expect(el.scrollTop).toBe(1400);
   });
   it("shows an error as a notice", async () => {
     expect(texts(await sample("failed"), ".notice--problem")).toEqual(["Claude Code reported an errorAPI Error: 529 overloadedResume the session in your terminal to try again."]);

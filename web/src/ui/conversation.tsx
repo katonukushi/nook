@@ -262,11 +262,17 @@ export function Conversation({ session, now, jump = null, onCurrent, children }:
       stick();
       cancelAnimationFrame(frame);
       // Not at once: a button that comes or goes can change the width again, which the browser reports as a loop.
-      frame = requestAnimationFrame(() => { measurePrompts(el.querySelectorAll(".prompt")); stick(); });
+      frame = requestAnimationFrame(() => {
+        measurePrompts(el.querySelectorAll(".prompt"));
+        stick();
+        // `onScroll` ignored what the new size did to the position.
+        atBottom.current = isAtBottom(el);
+        if (!jumped.current) onCurrent?.(current());
+      });
     });
     observer.observe(el);
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, []);
+  }, [onCurrent]);
 
   const prompts = useRef(new Map<MessageId, HTMLElement>());
   const isAtBottom = (el: HTMLElement): boolean => el.scrollHeight - el.scrollTop - el.clientHeight < STICK;
