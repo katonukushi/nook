@@ -10,7 +10,7 @@ Headless runs (`claude -p`) do this too.
 | Field | Meaning | nook |
 |---|---|---|
 | `sessionId`, `pid`, `cwd` | Which session, which process, where it started | shown in the details |
-| `status` | `busy`: Claude is working; `idle`: it waits for you | shown in the details, and as the cursor under the last message |
+| `status` | `busy`: Claude is working; `idle`: it waits for you | shown in the details, as the cursor under the last message, and in the title of a browser tab you are not looking at (#57) |
 | `startedAt` | Milliseconds since 1970 | shown in the details |
 | `procStart` | Start time of the process in UTC, as `ps -o lstart` prints it | see below |
 

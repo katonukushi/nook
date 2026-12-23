@@ -63,6 +63,8 @@ export interface SessionSummary {
   readonly folder: string | null;
   /** Only ever run by `claude -p` or the Agent SDK. */
   readonly headless: boolean;
+  /** What its process does while it runs, or null. */
+  readonly status: ProcessStatus | null;
 }
 
 /** `busy`: Claude is working. `idle`: Claude waits for you. `unknown`: a status nook does not know. */

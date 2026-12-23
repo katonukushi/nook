@@ -108,7 +108,7 @@ describe("session store (#5)", () => {
   it("lists only this folder's chats, newest first", async () => {
     const sessions = decodeSessionList(JSON.parse(JSON.stringify(await store().list())));
     expect(sessions.map((s) => s.id)).toEqual([OTHER, ID]);
-    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z", folder: null, headless: false });
+    expect(sessions[1]).toEqual({ id: ID, title: "Lisbon trip in March", state: "ended", endedWithError: false, updatedAt: "2026-03-01T10:21:00.000Z", folder: null, headless: false, status: null });
   });
   it("names an untitled chat after its first prompt, on one short line", async () => {
     const [first] = await store().list();

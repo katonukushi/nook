@@ -86,7 +86,7 @@ export function Settings(props: {
     <>
       <header class="header">
         <h1 class="header__title">Settings</h1>
-        <span class="type-metadata quiet">nook on this computer · one person, no accounts · only on 127.0.0.1</span>
+        <span class="header__note type-metadata">nook on this computer · one person, no accounts · only on 127.0.0.1</span>
       </header>
       <div class="settings">
         <div class="settings__column">
@@ -119,7 +119,7 @@ export function Settings(props: {
             />
             <div class="preview">
               <span class="type-metadata quiet">Preview</span>
-              <span class="type-code">{withFlags("cd {folder} && claude --resume {id}", preferences.resumeFlags)}</span>
+              <span class="preview__command type-code">{withFlags("cd {folder} && claude --resume {id}", preferences.resumeFlags)}</span>
             </div>
           </Card>
           <Card title="What the list shows" note="Kept in this browser, for this address.">

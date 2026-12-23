@@ -259,6 +259,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     updatedAt: loaded.parsed.updatedAt ?? new Date(loaded.mtimeMs).toISOString(),
     folder: label,
     headless: loaded.parsed.facts.headless === true,
+    status: process?.status ?? null,
   });
 
   const detail = (summary: SessionSummary, parsed: ParsedSession, bytes: number, process: SessionProcess | null): SessionDetail => {
@@ -321,7 +322,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         if (next.has(kept.id)) continue;
         const still = await load(kept.id, false);
         if (still !== null && still.size > 0) continue;
-        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless });
+        sessions.push({ id: kept.id, title: kept.title, state: "archived", endedWithError: false, updatedAt: kept.updatedAt, folder: label, headless: kept.headless, status: null });
         next.set(kept.id, ARCHIVED);
       }
       stamps = next;
@@ -338,7 +339,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       if (kept === null) return null;
       const described = describeTranscript(kept.parsed, new Date(0).toISOString());
       return detail(
-        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt, folder: label, headless: described.headless },
+        { id, title: described.title, state: "archived", endedWithError: false, updatedAt: described.updatedAt, folder: label, headless: described.headless, status: null },
         kept.parsed, kept.bytes, null,
       );
     },

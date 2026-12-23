@@ -119,10 +119,10 @@ export function findScenario(id: string): Scenario | undefined {
 function summaries(scenario: ScenarioId, now: number): readonly SessionSummary[] {
   if (scenario === "empty") return [];
   const at = (ago: number): string => new Date(now - ago).toISOString();
-  const here = { folder: null, headless: false } as const;
+  const here = { folder: null, headless: false, status: null } as const;
   const ended = { state: "ended", endedWithError: false, ...here } as const;
   const base: readonly SessionSummary[] = [
-    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, ...here, updatedAt: at(0) },
+    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, ...here, status: "busy", updatedAt: at(0) },
     { id: ids.rail, title: "Rail passes Germany to Portugal", state: "ended", endedWithError: true, ...here, updatedAt: at(2 * HOUR) },
     { id: ids.packing, title: "Packing list, carry-on only", ...ended, updatedAt: at(26 * HOUR) },
     { id: ids.budget, title: "Daily budget, Lisbon vs Porto", ...ended, folder: "plans", updatedAt: at(3 * DAY) },

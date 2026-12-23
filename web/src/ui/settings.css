@@ -30,3 +30,4 @@
   .setting { flex-direction: column; gap: 2px; }
   .setting__value { flex: none; }
 }
+.preview__command { white-space: pre-wrap; }

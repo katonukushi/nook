@@ -178,11 +178,11 @@ describe("search (#11)", () => {
     expect((await found(theirs, "ferry")).map(([id]) => id)).toEqual(["2"]);
     await theirs.close();
   });
-  it("keeps the match in sight after a very long word", async () => {
-    await session(1, folder, `${"x".repeat(300)} ferry`);
+  it("keeps the match in sight next to very long words", async () => {
+    await session(1, folder, `${"x".repeat(300)} ferry ${"y".repeat(300)}`);
     const store = open(data);
     await store.list();
-    expect(await found(store, "ferry")).toEqual([["1", `…${"x".repeat(39)} <ferry>`]]);
+    expect(await found(store, "ferry")).toEqual([["1", `…${"x".repeat(23)} <ferry> ${"y".repeat(119)}…`]]);
   });
   it("takes any text as words, not as a query language", async () => {
     await session(1, folder, "Plain words");
@@ -191,6 +191,20 @@ describe("search (#11)", () => {
     for (const query of ["", "  ", '"', "*", "AND", "plain OR", "NEAR(", "text:plain", "'; DROP TABLE session; --"]) expect(await found(store, query), query).toEqual([]);
     expect(await found(open(null), "plain")).toEqual([]);
   });
+});
+
+it("lists whether Claude works or waits (#57)", async () => {
+  await session(1, folder, "Main");
+  let status: "busy" | "idle" = "busy";
+  const store = createWorkspaceStore({
+    folder, display: (path) => path, configFolder: config, dataFolder: null,
+    registry: { read: () => Promise.resolve(new Map([[id(1), { pid: 1, status, startedAt: "2026-03-02T09:00:00.000Z", folder }]])) },
+  });
+  opened.push(store);
+  const listed = async (): Promise<unknown> => decodeSessionList(JSON.parse(JSON.stringify(await store.list())))[0]?.status;
+  expect(await listed()).toBe("busy");
+  status = "idle";
+  expect(await listed()).toBe("idle");
 });
 
 describe("headless sessions", () => {
