@@ -24,3 +24,6 @@
 .md th, .md td { padding: 6px 12px; border: 1px solid var(--border-subtle); vertical-align: top; min-width: 80px; }
 .md th { background: var(--surface-subtle); font-weight: 500; }
 .code { font-family: var(--font-mono); font-size: 14px; color: var(--status-running); }
+
+/* Too long or too deeply nested to draw as Markdown. */
+.md-plain { white-space: pre-wrap; overflow-wrap: anywhere; }

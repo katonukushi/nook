@@ -17,7 +17,7 @@
  */
 import { createHash } from "node:crypto";
 import {
-  closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync, writeSync,
+  chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync, writeSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -183,6 +183,9 @@ function appendDurably(file: string, bytes: Uint8Array): void {
 }
 
 function openIndex(file: string): DatabaseSync {
+  // SQLite gives its -wal and -shm files the mode of the main file.
+  closeSync(openSync(file, "a", 0o600));
+  chmodSync(file, 0o600);
   const db = new DatabaseSync(file);
   try {
     db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;");
@@ -316,6 +319,14 @@ export function openBackup(options: BackupOptions): Backup {
             index(id, snapshot, seen);
             return "new";
           }
+          index(id, readFileSync(file), null);
+        } else if (!existsSync(file)) {
+          // Deleted by hand while nook runs.
+          writeDurably(file, snapshot);
+          index(id, snapshot, seen);
+          return "new";
+        } else if (statSync(file).size !== intOf(row, "backup_bytes")) {
+          // An earlier copy stopped between the file and its row (full disk): the file says what is there.
           index(id, readFileSync(file), null);
         }
         const backed = sessionRow.get(workspaceId, id) ?? {};

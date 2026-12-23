@@ -21,6 +21,10 @@ export interface AppProps {
   readonly mock?: MockApi;
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -48,7 +52,9 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [chosen, open] = useView();
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [context, setContext] = useState<WorkspaceContext | null>(null);
+  /** Why the workspace could not be read, and why the open view could not: one must not clear the other. */
   const [error, setError] = useState<string | null>(null);
+  const [viewError, setViewError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
   const now = useNow();
 
@@ -60,7 +66,6 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const openId = view?.kind === "session" ? view.id : null;
   const contextOpen = view?.kind === "context";
 
-  const fail = useCallback((e: unknown) => { setError(e instanceof Error ? e.message : String(e)); }, []);
   /** Reads whatever is on screen again. */
   const refresher = useRef<Refresher | null>(null);
   const openRef = useRef(openId);
@@ -73,7 +78,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
         setWorkspace(w);
         setSessions(s);
         setError(null);
-      } catch (e) { fail(e); }
+      } catch (e) { setError(messageOf(e)); }
     };
     void load();
     return api.subscribe((event) => {
@@ -82,11 +87,12 @@ export function App({ api, mock }: AppProps): JSX.Element {
         case "session.changed": if (openRef.current === null || openRef.current === event.id) refresher.current?.run(); break;
       }
     }, () => { void load(); refresher.current?.run(); });
-  }, [api, fail]);
+  }, [api]);
 
   useEffect(() => {
     if (openId === null && !contextOpen) return undefined;
     let live = true;
+    setViewError(null);
     const next = createRefresher(async () => {
       try {
         if (openId === null) {
@@ -96,13 +102,13 @@ export function App({ api, mock }: AppProps): JSX.Element {
           const d = await api.getSession(openId);
           if (live) setDetail(d);
         }
-        if (live) setError(null);
-      } catch (e) { if (live) fail(e); }
+        if (live) setViewError(null);
+      } catch (e) { if (live) setViewError(messageOf(e)); }
     });
     refresher.current = next;
     next.run();
     return () => { live = false; next.stop(); refresher.current = null; };
-  }, [api, openId, contextOpen, scenario, fail]);
+  }, [api, openId, contextOpen, scenario]);
 
   const chooseScenario = (id: ScenarioId): void => {
     if (mock === undefined) return;
@@ -123,7 +129,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     if (view === null) {
       return <div class="conversation conversation--empty"><p class="type-ui-body">No sessions yet. Run <code class="type-code">claude</code> in this folder and its sessions appear here.</p></div>;
     }
-    const waiting = error === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not load this: {error}</p>;
+    const waiting = viewError === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not load this: {viewError}</p>;
     if (view.kind === "context") {
       return context === null ? waiting : (
         <ContextView

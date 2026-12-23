@@ -169,3 +169,38 @@ describe("session store (#5)", () => {
     expect(parseSession(prompt("p1", "hi") + failed + prompt("p2", "again", "a1"), FOLDER).endedWithError).toBe(false);
   });
 });
+
+describe("reading while something else reads", () => {
+  it("counts every line once (two tabs, or the poll and a tab)", async () => {
+    const config = await mkdtemp(join(tmpdir(), "nook-race-"));
+    const dir = join(config, "projects", encodeProjectFolder(FOLDER));
+    await mkdir(dir, { recursive: true });
+    const file = join(dir, `${ID}.jsonl`);
+    const call = (n: number): string => line({
+      type: "assistant", uuid: `t${String(n)}`, parentUuid: n === 1 ? "p1" : `t${String(n - 1)}`, timestamp: "2026-03-02T09:00:01.000Z",
+      message: { id: `m${String(n)}`, role: "assistant", content: [{ type: "tool_use", id: `u${String(n)}`, name: "Bash", input: { command: "ls" } }] },
+    });
+    await writeFile(file, prompt("p1", "hi") + call(1));
+    const store = createSessionStore({ folder: FOLDER, displayPath: FOLDER, configFolder: config, dataFolder: null, registry: { read: () => Promise.resolve(new Map()) } });
+    await store.list();
+    for (let n = 2; n <= 6; n++) {
+      await appendFile(file, call(n));
+      await Promise.all([store.list(), store.read(ID), store.read(ID), store.records()]);
+      expect((await store.read(ID))?.facts.toolCalls).toBe(n);
+    }
+    await store.close();
+    await rm(config, { recursive: true });
+  });
+  it("survives a registry entry with an impossible time", async () => {
+    const config = await mkdtemp(join(tmpdir(), "nook-registry-"));
+    await mkdir(join(config, "sessions"));
+    await writeFile(join(config, "sessions", `${String(process.pid)}.json`), JSON.stringify({ pid: process.pid, sessionId: ID, cwd: "/w", startedAt: 1e300 }));
+    expect((await createRegistry(config, (path) => path).read()).has(ID)).toBe(true);
+    await rm(config, { recursive: true });
+  });
+  it("sizes a skill by its own line, not by one whose name starts the same", () => {
+    const listing = "- plan-trip: books everything\n- plan: thinks\n- plan:deep: thinks longer";
+    const parsed = parseSession(line({ type: "attachment", uuid: "a", parentUuid: null, attachment: { type: "skill_listing", names: ["plan-trip", "plan", "plan:deep"], content: listing } }), FOLDER);
+    expect([...parsed.facts.skills]).toEqual([["plan-trip", 29], ["plan", 14], ["plan:deep", 26]]);
+  });
+});

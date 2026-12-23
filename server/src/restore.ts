@@ -1,6 +1,6 @@
 /**
  * `nook restore <ID>` (#17): puts an archived transcript back where `claude --resume` looks for it.
- * The only thing in nook that writes into Claude Code's folder, and only ever a file that is not there.
+ * The only thing in nook that writes into Claude Code's folder, and only ever a file that is not there or empty.
  */
 import { constants } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, stat } from "node:fs/promises";
@@ -25,8 +25,10 @@ export async function restoreSession(id: SessionId, dataFolder: string, configFo
     if (workspace === undefined) return { ok: false, error: `the backup does not say which folder ${id} belongs to` };
     const target = join(configFolder, "projects", encodeProjectFolder(workspace));
     await mkdir(target, { recursive: true, mode: 0o700 });
+    const file = join(target, `${id}.jsonl`);
     try {
-      await copyFile(copy, join(target, `${id}.jsonl`), constants.COPYFILE_EXCL);
+      const empty = await stat(file).then((s) => s.size === 0, () => false);
+      await copyFile(copy, file, empty ? 0 : constants.COPYFILE_EXCL);
     } catch (error) {
       if (error instanceof Error && "code" in error && error.code === "EEXIST") {
         return { ok: false, error: `Claude Code still has session ${id}: nothing to restore` };

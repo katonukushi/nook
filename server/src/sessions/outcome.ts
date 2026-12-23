@@ -3,7 +3,8 @@
  * Claude Code records this next to the tool result (docs/session-format.md, "Tool results"):
  * `permissionDecision`, `sandboxed`, `sandboxViolations`.
  */
-import { isAbsolute, resolve, dirname } from "node:path";
+import { homedir } from "node:os";
+import { dirname, resolve } from "node:path";
 import type { FrictionCause } from "@nook/contract";
 import { isRecord, records, text, type Json } from "../json.ts";
 
@@ -28,12 +29,14 @@ export function resultText(block: Json): string {
 
 const WITH_SUBCOMMAND = new Set(["git", "gh", "npm", "pnpm", "yarn", "just", "nix", "cargo", "docker", "brew", "uv", "go", "kubectl", "claude", "systemctl", "launchctl"]);
 
+const LEADING_CD = /^cd\s+(?:"[^"]*"|'[^']*'|[^\s;&]+)\s*(?:&&|;|\n)\s*/;
+
 /** The part of a shell command worth grouping by: `cd x && FOO=1 git push -u origin` is `git push`. */
 export function commandHead(command: string): string {
   let rest = command.trim();
   for (let before = ""; before !== rest;) {
     before = rest;
-    rest = rest.replace(/^cd\s+(?:"[^"]*"|'[^']*'|[^\s;&]+)\s*(?:&&|;|\n)\s*/, "").replace(/^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+/, "");
+    rest = rest.replace(LEADING_CD, "").replace(/^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+/, "");
   }
   const [program = "", second = "", third = ""] = rest.split(/\s+/);
   // "/nix/store/…/bin/python3" is python3.
@@ -61,14 +64,33 @@ function subjectOf(call: ToolCall): string {
 /** Tools whose whole point is to wait for you: that is not friction. */
 const ASKS_YOU = new Set(["AskUserQuestion", "ExitPlanMode"]);
 
-/** A rule for `permissions.allow`, only where it names one tool or one subcommand and not "run anything". */
+/**
+ * Rules nook dares to suggest. A list of what is known to be harmless, never of what is not:
+ * most programs have some flag that runs anything (`git push --receive-pack=…`, `npm exec`).
+ */
+const ANY_ARGUMENTS = /^(git (?:add|commit))(?: |$)/;
+/** The project's own checks, only exactly as you approved them. */
+const EXACTLY = /^(?:just|npm|pnpm|yarn|npm run|pnpm run|yarn run|cargo|go) (?:test|check|lint|typecheck|build|fmt|format|clippy|vet)$/;
+const RISKY_TOOL = /exec|eval|shell|bash|terminal|command|script|run|delete|remove|trash|merge|send|deploy/i;
+
 function allowRule(call: ToolCall): string | null {
-  if (call.name.startsWith("mcp__")) return JSON.stringify({ permissions: { allow: [call.name] } });
+  const allow = (rule: string): string => JSON.stringify({ permissions: { allow: [rule] } });
+  if (call.name.startsWith("mcp__")) return RISKY_TOOL.test(call.name.split("__").slice(2).join("__")) ? null : allow(call.name);
   if (call.name !== "Bash") return null;
-  const head = commandHead(text(call.input, "command") ?? "");
-  return /^[a-z]+ [a-z][a-z0-9-]*$/.test(head) && !head.startsWith("npx ")
-    ? JSON.stringify({ permissions: { allow: [`Bash(${head} *)`] } })
-    : null;
+  const command = (text(call.input, "command") ?? "").trim().replace(LEADING_CD, "");
+  if (/[;&|`$<>\n]/.test(command)) return null; // More than one command: a rule for the first would not help.
+  const head = ANY_ARGUMENTS.exec(command)?.[1];
+  if (head !== undefined) return allow(`Bash(${head} *)`);
+  return EXACTLY.test(command) ? allow(`Bash(${command})`) : null;
+}
+
+/** Whether a folder is small enough to open for writing: two levels below home (or /opt, /tmp), nothing hidden, no programs. */
+function isNarrow(folder: string): boolean {
+  const home = homedir();
+  const root = [home, "/opt", "/tmp", "/private/tmp"].find((r) => folder.startsWith(`${r}/`));
+  if (root === undefined) return false;
+  const parts = folder.slice(root.length + 1).split("/");
+  return parts.length >= (root === "/opt" ? 1 : 2) && parts[0] !== "Library" && !parts.some((p) => p.startsWith(".") || /^s?bin$/.test(p));
 }
 
 function decided(decision: Json, call: ToolCall): Friction | null {
@@ -99,16 +121,16 @@ function decided(decision: Json, call: ToolCall): Friction | null {
   };
 }
 
-/** The file a denied write was about. Folders the sandbox protects on purpose get no suggestion. */
+/** The file a denied write was about. */
 function deniedWrite(output: string, cwd: string): Friction | null {
   const path = /([^\s'":]+)['"]?: Operation not permitted/.exec(output)?.[1] ?? /Operation not permitted: '([^']+)'/.exec(output)?.[1];
   if (path === undefined) return null;
-  const full = path.startsWith("~") || isAbsolute(path) ? path : resolve(cwd, path);
-  const guarded = /\/\.(git|claude|ssh)(\/|$)|^\/dev\//.test(full);
+  const full = path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : resolve(cwd, path);
+  const folder = dirname(full);
   return {
     cause: "sandbox", subject: full,
     reason: `Probably the sandbox: not permitted to change ${path}`,
-    fix: guarded || dirname(full) === "/" ? null : JSON.stringify({ sandbox: { filesystem: { allowWrite: [dirname(full)] } } }),
+    fix: isNarrow(folder) ? JSON.stringify({ sandbox: { filesystem: { allowWrite: [folder] } } }) : null,
   };
 }
 

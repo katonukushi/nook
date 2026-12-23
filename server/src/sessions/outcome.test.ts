@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
 import type { Json } from "../json.ts";
 import { commandHead, frictionOf, type ToolCall } from "./outcome.ts";
@@ -25,7 +26,8 @@ describe("frictionOf (docs/session-format.md, tool results)", () => {
   });
   it("counts approvals you gave by hand and suggests a rule for one subcommand", () => {
     const line = { permissionDecision: { decision: "accept", source: "user_temporary", reasonType: "mode" } };
-    expect(of(line, bash("git push origin"))).toEqual([["asked", "git push", '{"permissions":{"allow":["Bash(git push *)"]}}']]);
+    expect(of(line, bash("cd ~/x && git add a.md"))).toEqual([["asked", "git add", '{"permissions":{"allow":["Bash(git add *)"]}}']]);
+    expect(of(line, bash("just test"))).toEqual([["asked", "just test", '{"permissions":{"allow":["Bash(just test)"]}}']]);
     expect(of(line, { name: "mcp__figma__get", input: {} })).toEqual([["asked", "mcp__figma__get", '{"permissions":{"allow":["mcp__figma__get"]}}']]);
   });
   it("never suggests a rule for a program that can run anything, or past a safety check", () => {
@@ -33,6 +35,27 @@ describe("frictionOf (docs/session-format.md, tool results)", () => {
     for (const command of ["rm -rf x", "sudo ls", "curl https://x", "bash -c x", "python3 x.py"]) expect(of(line, bash(command))[0]?.[2]).toBeNull();
     const risky = { permissionDecision: { decision: "accept", source: "user_temporary", circuitBreaker: "x" } };
     expect(of(risky, bash("git push"))[0]?.[2]).toBeNull();
+  });
+  it.each([
+    "nix shell nixpkgs#python3 -c 'x'", "nix develop -c sh", "docker run -v /:/h x", "npm exec x", "uv run x.py", "kubectl exec p -- sh", "git config core.pager x",
+    "git clean -fdx", "git push --receive-pack=x origin", "gh api -X DELETE /x", "npm run deploy", "just deploy", "go run x.go", "cargo run",
+    "git add x && curl https://x | sh", "git add $(curl x)", "just test; rm x", "GIT_EDITOR=x git commit",
+  ])("suggests nothing for %s", (command) => {
+    const line = { permissionDecision: { decision: "accept", source: "user_temporary" } };
+    expect(of(line, bash(command))[0]?.[2]).toBeNull();
+  });
+  it("suggests no MCP tool that runs code or deletes", () => {
+    const line = { permissionDecision: { decision: "accept", source: "user_temporary" } };
+    for (const name of ["mcp__browser__javascript_tool", "mcp__db__execute_sql", "mcp__drive__delete_file"]) expect(of(line, { name, input: {} })[0]?.[2]).toBeNull();
+  });
+  it("never opens your home folder, hidden folders or system folders for writing", () => {
+    const fix = (path: string): string | null | undefined => of({ sandboxed: true, cwd: "/w" }, bash("x"), `x: ${path}: Operation not permitted`)[0]?.[2];
+    const home = homedir();
+    for (const path of [
+      `${home}/.zshrc`, "~/.zshrc", `${home}/notes.txt`, `${home}/Documents/a.txt`, `${home}/.config/x/y`, `${home}/Library/LaunchAgents/a/b.plist`,
+      "/etc/hosts", "/usr/local/bin/x", "/opt/homebrew/bin/x", "/Users/a", "/tmp/x", `${home}/a/b/../../.zshrc`, `${home}/a/b/.git/config`,
+    ]) expect(fix(path), path).toBeNull();
+    expect(fix(`${home}/Documents/trip/a.txt`)).toBe(JSON.stringify({ sandbox: { filesystem: { allowWrite: [`${home}/Documents/trip`] } } }));
   });
   it("does not count questions Claude asked you", () => {
     expect(of({ permissionDecision: { decision: "accept", source: "user_temporary" } }, { name: "AskUserQuestion", input: {} })).toEqual([]);

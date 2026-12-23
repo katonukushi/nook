@@ -29,6 +29,15 @@ it("puts a deleted transcript back, once, and never over an existing one (#17)",
   expect((await store.read(ID))?.summary.state).toBe("ended");
   await store.close();
 
+  // A transcript cut to nothing is as good as gone: the session stays listed and can come back.
+  await writeFile(file, "");
+  const again = createSessionStore({ folder: FOLDER, displayPath: FOLDER, configFolder: config, dataFolder: data, registry: { read: () => Promise.resolve(new Map()) } });
+  expect((await again.list()).map((s) => s.state)).toEqual(["archived"]);
+  expect((await again.read(ID))?.restoreCommand).toBe(`nook restore ${ID}`);
+  await again.close();
+  expect(await restoreSession(ID, data, config)).toEqual({ ok: true, workspace: FOLDER });
+  expect(await readFile(file, "utf8")).toBe(TEXT);
+
   await writeFile(file, "newer");
   expect(await restoreSession(ID, data, config)).toMatchObject({ ok: false });
   expect(await readFile(file, "utf8")).toBe("newer");

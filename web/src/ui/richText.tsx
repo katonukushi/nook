@@ -80,7 +80,29 @@ function Nodes({ tokens }: { readonly tokens: readonly Token[] }): JSX.Element {
   return <>{tokens.map((token, i) => <Node key={i} token={token} />)}</>;
 }
 
+/** Beyond these, drawing could freeze or crash the page. No real reply comes close. */
+const MAX_LENGTH = 500_000;
+const MAX_DEPTH = 100;
+
+function isDeeper(tokens: readonly Token[], left: number): boolean {
+  return left === 0 || tokens.some((t) => {
+    if (!isKnown(t)) return false;
+    if (t.type === "list") return isDeeper(t.items, left - 1);
+    return "tokens" in t && isDeeper(t.tokens, left - 1);
+  });
+}
+
+/** Null when the text is too long or too deeply nested to draw. */
+function parse(text: string): readonly Token[] | null {
+  if (text.length > MAX_LENGTH) return null;
+  try {
+    // `breaks`: a single line break stays one, as in every chat.
+    const tokens = marked.lexer(text, { gfm: true, breaks: true });
+    return isDeeper(tokens, MAX_DEPTH) ? null : tokens;
+  } catch { return null; }
+}
+
 export function RichText({ text }: { readonly text: string }): JSX.Element {
-  const tokens = useMemo(() => marked.lexer(text), [text]);
-  return <Nodes tokens={tokens} />;
+  const tokens = useMemo(() => parse(text), [text]);
+  return tokens === null ? <p class="md-plain">{text}</p> : <Nodes tokens={tokens} />;
 }

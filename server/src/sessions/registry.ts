@@ -39,6 +39,12 @@ async function sameProcess(pid: number, startedAt: string): Promise<boolean> {
   }
 }
 
+/** An impossible time becomes 1970 instead of an exception. */
+function isoTime(ms: number): string {
+  const date = new Date(ms);
+  return (Number.isNaN(date.getTime()) ? new Date(0) : date).toISOString();
+}
+
 function statusOf(value: string | undefined): ProcessStatus {
   return value === "busy" || value === "idle" ? value : "unknown";
 }
@@ -68,7 +74,7 @@ export function createRegistry(configFolder: string, display: (path: string) => 
         running.set(id, {
           pid,
           status: statusOf(text(entry, "status")),
-          startedAt: new Date(count(entry, "startedAt")).toISOString(),
+          startedAt: isoTime(count(entry, "startedAt")),
           folder: display(text(entry, "cwd") ?? ""),
         });
       }
