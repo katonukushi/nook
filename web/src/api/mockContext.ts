@@ -66,7 +66,7 @@ export function sampleContext(now: number, ids: { readonly hotel: SessionId; rea
     friction: [
       friction("sandbox", "api.example-rail.eu", 5, "curl https://api.example-rail.eu/v1/fares", { sandbox: { network: { allowedDomains: ["api.example-rail.eu"] } } }, [lisbon, rail]),
       friction("sandbox", "~/workspaces/shared/rates.csv", 2, "cp rates.csv ~/workspaces/shared/", { sandbox: { filesystem: { allowWrite: ["~/workspaces/shared/rates.csv"] } } }, [rail]),
-      friction("asked", "git push", 7, "git push origin main", { permissions: { allow: ["Bash(git push *)"] } }, [lisbon, rail, hotel]),
+      friction("asked", "git commit", 7, "git commit -m rates", { permissions: { allow: ["Bash(git commit *)"] } }, [lisbon, rail, hotel]),
       friction("missing", "jq", 3, "curl -s https://example.org/fares.json | jq '.[0]'", null, [rail]),
       friction("classifier", "rm", 1, "rm -rf plans/old", null, [hotel]),
       friction("you", "Edit plans/lisbon.md", 1, "plans/lisbon.md", null),
