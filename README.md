@@ -70,8 +70,15 @@ just screenshots  # every scenario into web/screenshots/
 `just up` prints two links: the mock at http://localhost:5173 and the server link with
 its token. Try the mock with `?scenario=running`, `archived` or `tools`.
 
-nook is not packaged yet, so `nook restore <ID>` needs `nook` on your `PATH`.
-Without it, run `node server/src/cli.ts restore <ID>` from this repo.
+### Install the `nook` command
+
+```
+nix profile install .        # or run it once: nix run . -- <folder>
+nook ~/some/folder           # prints the link to open
+nook restore <ID>            # the command nook shows for an archived session
+```
+
+In a Nix configuration, take the flake as an input and add `packages.<system>.nook`.
 
 ## Project layout
 
