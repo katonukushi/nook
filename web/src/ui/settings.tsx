@@ -1,70 +1,45 @@
-/**
- * Figma exploration X3: what nook reads and keeps, and what this browser shows (#48).
- * Left out: how long to keep backups (nook never deletes one), the next session Claude Code
- * deletes (#10), and Claude Code's notes in a conversation.
- */
+/** Figma: Settings. What nook reads and keeps, and what this browser shows (#48). */
 import type { ComponentChildren, JSX } from "preact";
 import type { NookSettings, SessionSummary } from "@nook/contract";
 import { bytes, plural } from "../core/numbers";
-import { withFlags, type Preferences } from "../core/preference";
-import { CopyButton } from "./copyButton";
+import type { Preferences } from "../core/preference";
+import { Page, Section } from "./page";
+import { Snippet } from "./snippet";
 import { Toolbar } from "./toolbar";
 import "./settings.css";
 
 const YEAR = 365;
 
-function Card({ title, note, children }: { readonly title: string; readonly note?: string; readonly children: ComponentChildren }): JSX.Element {
-  return (
-    <section class="card">
-      <h2 class="card__title type-interface-strong">{title}</h2>
-      {note !== undefined && <p class="card__note type-caption">{note}</p>}
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, value, note, tone }: { readonly label: string; readonly value: string; readonly note?: string; readonly tone?: "good" | "bad" }): JSX.Element {
+/** Figma: Setting row. */
+function Row({ label, tone, note, children }: { readonly label: string; readonly note: string; readonly tone?: "bad"; readonly children: ComponentChildren }): JSX.Element {
   return (
     <div class="setting">
-      <span class="setting__label type-interface">{label}</span>
-      <span class="setting__value">
-        <span class="type-code">{value}</span>
-        {note !== undefined && <span class={`type-caption ${tone ?? "quiet"}`}>{note}</span>}
+      <span class="setting__text">
+        <span class="type-interface-strong">{label}</span>
+        <span class={`setting__note type-interface${tone === undefined ? "" : " setting__note--bad"}`}>{note}</span>
       </span>
+      <span class="setting__value type-interface">{children}</span>
     </div>
   );
 }
 
-function Snippet({ note, text, copy = text }: { readonly note: string; readonly text: string; readonly copy?: string }): JSX.Element {
+function Switch({ label, note, on, onChange }: { readonly label: string; readonly note: string; readonly on: boolean; readonly onChange: (on: boolean) => void }): JSX.Element {
   return (
-    <div class="snippet">
-      <span class="setting__value"><span class="type-caption quiet">{note}</span><span class="type-code">{text}</span></span>
-      <CopyButton text={copy} />
-    </div>
-  );
-}
-
-function Switch(props: { readonly label: string; readonly count: string; readonly note: string; readonly on: boolean; readonly onChange: (on: boolean) => void }): JSX.Element {
-  const { label, count, note, on, onChange } = props;
-  return (
-    <button type="button" role="switch" aria-checked={on} class="switch" onClick={() => { onChange(!on); }}>
-      <span class="switch__text">
-        <span class="type-interface">{label} <span class="switch__count type-caption">{count}</span></span>
-        <span class="type-caption quiet">{note}</span>
-      </span>
-      <span class="switch__track" />
+    <button type="button" role="switch" aria-checked={on} class="setting" onClick={() => { onChange(!on); }}>
+      <span class="setting__text"><span class="type-interface-strong">{label}</span><span class="setting__note type-interface">{note}</span></span>
+      <span class="switch" />
     </button>
   );
 }
 
-interface Note { readonly note: string; readonly tone?: "good" | "bad" }
+interface Note { readonly note: string; readonly tone?: "bad" }
 
 /** Says "everything" only when every copy is current. */
 export function backupNote(backup: NonNullable<NookSettings["backup"]>, sessions: number): Note {
   if (backup.failed > 0) return { note: `${plural(backup.failed, "copy", "copies")} failed. The terminal nook runs in says why.`, tone: "bad" };
   if (backup.waiting > 0) return { note: `${String(backup.waiting)} still running: copied every 30 seconds and when it ends` };
   if (backup.sessions < sessions) return { note: `${String(sessions - backup.sessions)} not copied yet`, tone: "bad" };
-  return { note: "Everything is copied", tone: "good" };
+  return { note: "Every transcript nook has read. It copies only while it runs." };
 }
 
 /** Kinds and counts only, so it can go into a public issue. */
@@ -80,61 +55,50 @@ export function Settings(props: {
 }): JSX.Element {
   const { settings, sessions, preferences, onPreference } = props;
   const { backup, cleanup, health } = settings;
-  const running = sessions.filter((s) => s.state === "running").length;
   const subfolders = sessions.filter((s) => s.folder !== null).length;
   const headless = sessions.filter((s) => s.headless).length;
+  const kinds = health.kinds.slice(0, 5).map((k) => k.kind).join(", ");
   return (
     <>
-      <Toolbar title="Settings" note="nook on this computer · one person, no accounts · only on 127.0.0.1" />
-      <div class="settings">
-        <div class="settings__column">
-          <Card title="Where nook reads" note="nook only reads these. If the list looks wrong, look here first.">
-            <Row label="Claude Code" value={settings.configFolder} note={settings.configured ? "Set by CLAUDE_CONFIG_DIR" : "CLAUDE_CONFIG_DIR is not set, so the default"} />
-            <Row label="This workspace" value={settings.projectFolder} note={`${plural(settings.transcripts, "transcript")}${subfolders === 0 ? "" : `, and ${plural(subfolders, "session")} from subfolders in folders of their own`}`} />
-            <Row label="Running sessions" value={settings.registryFolder} note={`${String(running)} running now`} />
-          </Card>
-          <Card title="Backup" note="Copies of every transcript nook has read, safe from Claude Code's cleanup. nook never deletes one.">
-            {backup === null ? <Row label="Folder" value="off" /> : (
-              <>
-                <Row label="Folder" value={backup.folder} note={`${bytes(backup.bytes)} for ${plural(backup.workspaces, "folder")} · backs up only while nook runs`} />
-                <Row
-                  label="This workspace" value={`${String(backup.sessions)} of ${plural(sessions.length, "session")}`}
-                  {...backupNote(backup, sessions.length)}
-                />
-              </>
-            )}
-          </Card>
-          <Card title="Claude Code's cleanup" note="Claude Code deletes transcripts older than this. nook never changes its settings.">
-            <Row label="Retention" value={`cleanupPeriodDays: ${String(cleanup.days)}`} note={cleanup.source === null ? "Claude Code's default; no settings file sets it" : `Set in ${cleanup.source}`} />
-            {cleanup.days < YEAR && <Snippet note={`To keep transcripts for a year, ${cleanup.source === null ? `add to ${settings.configFolder}/settings.json` : `change it in ${cleanup.source}`}`} text={`"cleanupPeriodDays": ${String(YEAR)}`} />}
-          </Card>
-        </div>
-        <div class="settings__column">
-          <Card title="Resume command" note="Flags you always start with. nook adds them to the command it copies.">
+      <Toolbar title="Settings" note="Only on this computer" />
+      <Page>
+        <Section title="Session list">
+          <div>
+            <Switch label="Sessions from subfolders" note={`claude started in a subfolder keeps them in a folder of its own. ${String(subfolders)} here.`} on={preferences.showSubfolders} onChange={(showSubfolders) => { onPreference({ showSubfolders }); }} />
+            <Switch label="Headless sessions" note={`Runs of claude -p from scripts. ${String(headless)} here.`} on={preferences.showHeadless} onChange={(showHeadless) => { onPreference({ showHeadless }); }} />
+          </div>
+        </Section>
+        <Section title="Resume command">
+          <Row label="Flags you always start with" note="Added to what the dock copies.">
             <input
               class="field type-code" type="text" placeholder="--permission-mode plan" aria-label="Flags for the resume command" spellcheck={false}
               value={preferences.resumeFlags} onInput={(e) => { onPreference({ resumeFlags: e.currentTarget.value }); }}
             />
-            <div class="preview">
-              <span class="type-caption quiet">Preview</span>
-              <span class="preview__command type-code">{withFlags("cd {folder} && claude --resume {id}", preferences.resumeFlags)}</span>
-            </div>
-          </Card>
-          <Card title="What the list shows" note="Kept in this browser, for this address.">
-            <Switch label="Sessions started in a subfolder" count={String(subfolders)} note="Claude Code keeps them in a project folder of their own." on={preferences.showSubfolders} onChange={(showSubfolders) => { onPreference({ showSubfolders }); }} />
-            <Switch label="Headless sessions" count={String(headless)} note="Runs of claude -p from scripts. Claude Code's own picker hides them." on={preferences.showHeadless} onChange={(showHeadless) => { onPreference({ showHeadless }); }} />
-          </Card>
-          <Card title="Reading health" note="Claude Code's transcript format is internal and changes between versions. nook skips what it doesn't understand and counts it here.">
-            <Row label="Newest transcript" value={health.claudeVersion === null ? "unknown version" : `Claude Code ${health.claudeVersion}`} />
-            {health.lines === 0 ? <Row label="Not understood" value="nothing" /> : (
+          </Row>
+        </Section>
+        <Section title="Keeping sessions">
+          <div>
+            {backup === null ? <Row label="Backup" note="nook runs without its data folder.">Off</Row> : (
               <>
-                <Row label="Not understood" value={`${plural(health.lines, "line")} in ${plural(health.sessions, "session")}`} note={health.kinds.slice(0, 5).map((k) => k.kind).join(", ")} tone="bad" />
-                <Snippet note="For a GitHub issue: kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />
+                <Row label="Backup" {...backupNote(backup, sessions.length)}>{`${String(backup.sessions)} of ${plural(sessions.length, "session")}`}</Row>
+                <Row label="Backup folder" note={backup.folder}>{`${bytes(backup.bytes)} for ${plural(backup.workspaces, "folder")}`}</Row>
               </>
             )}
-          </Card>
-        </div>
-      </div>
+            <Row label="Claude Code's cleanup" note={`Transcripts older than this are deleted when claude starts. ${cleanup.source === null ? "The default." : `Set in ${cleanup.source}.`}`}>{`After ${plural(cleanup.days, "day")}`}</Row>
+          </div>
+          {cleanup.days < YEAR && <Snippet label={`To keep them for a year, ${cleanup.source === null ? `add to ${settings.configFolder}/settings.json` : `change it in ${cleanup.source}`}`} text={`"cleanupPeriodDays": ${String(YEAR)}`} />}
+        </Section>
+        <Section title="Where nook reads">
+          <div>
+            <Row label="Claude Code" note={settings.configured ? "Set by CLAUDE_CONFIG_DIR." : "The default; CLAUDE_CONFIG_DIR is not set."}>{settings.configFolder}</Row>
+            <Row label="This workspace" note={settings.projectFolder}>{plural(settings.transcripts, "transcript")}</Row>
+            {sessions.length > 0 && (health.lines === 0
+              ? <Row label="Transcripts nook understands" note={`Written by Claude Code ${health.claudeVersion ?? "of an unknown version"}.`}>All</Row>
+              : <Row label="Transcripts nook understands" note={`${plural(health.lines, "line")} in ${plural(health.sessions, "session")} ${health.lines === 1 ? "was" : "were"} skipped: ${kinds}. Newest version here: Claude Code ${health.claudeVersion ?? "unknown"}.`}>{`All but ${plural(health.lines, "line")}`}</Row>)}
+          </div>
+          {health.lines > 0 && <Snippet label="For a GitHub issue: kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />}
+        </Section>
+      </Page>
     </>
   );
 }

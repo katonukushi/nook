@@ -1,106 +1,84 @@
 /**
  * What Claude reads, can use and really uses in this workspace, and what gets in its way.
- * Figma explorations X1 (Instructions) and X6 (Skills & tools); Permissions & sandbox follows their style.
+ * Figma: Context, with the tabs Instructions, Skills and tools, Permissions.
  */
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { useState } from "preact/hooks";
-import type { Capability, CapabilityKind, FrictionCause, FrictionGroup, SessionId, Workspace, WorkspaceContext } from "@nook/contract";
-import { aboutTokens, plural } from "../core/numbers";
-import { timeAgo } from "../core/time";
+import type { Capability, CapabilityKind, ContextPart, FrictionCause, FrictionGroup, SessionId, WorkspaceContext } from "@nook/contract";
+import { aboutTokens, plural, tokenCount } from "../core/numbers";
+import { dayAgo, timeAgo } from "../core/time";
 import { CONTEXT_TABS, type ContextTab } from "../core/view";
-import { CopyButton } from "./copyButton";
 import { Instructions } from "./instructions";
-import { Toolbar } from "./toolbar";
+import { Notice } from "./notice";
+import { Page, Section } from "./page";
+import { Snippet } from "./snippet";
+import { Table, type Column } from "./table";
+import { Tabs, Toolbar } from "./toolbar";
 import "./contextView.css";
 
-const TAB_LABEL: Readonly<Record<ContextTab, string>> = { instructions: "Instructions", tools: "Skills & tools", permissions: "Permissions & sandbox" };
+const TAB_LABEL: Readonly<Record<ContextTab, string>> = { instructions: "Instructions", tools: "Skills and tools", permissions: "Permissions" };
 
 export interface ContextProps {
-  readonly workspace: Workspace;
   readonly context: WorkspaceContext;
   readonly now: number;
   readonly onSession: (id: SessionId) => void;
 }
 
-function Section({ title, note, children }: { readonly title: string; readonly note: string; readonly children: ComponentChildren }): JSX.Element {
-  return (
-    <section class="ctx-section">
-      <h2 class="ctx-section__head type-interface-strong">{title} <span class="ctx-section__note type-caption">{note}</span></h2>
-      {children}
-    </section>
-  );
-}
+// ---------- Skills and tools ----------
 
-function Hints({ hints }: { readonly hints: readonly string[] }): JSX.Element | null {
-  return hints.length === 0 ? null : <ul class="hints type-interface">{hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>;
-}
-
-// ---------- Skills & tools ----------
-
-/** Longer tables start folded: the used ones come first. */
-const FOLDED = 8;
-
-const KINDS: readonly { readonly kind: CapabilityKind; readonly title: string; readonly note: string; readonly unit: string }[] = [
-  { kind: "server", title: "MCP SERVERS", note: "Their instructions and tool names are in context at every start.", unit: "call" },
-  { kind: "skill", title: "SKILLS", note: "Descriptions are in context at every start; the full skill loads when it runs.", unit: "run" },
-  { kind: "tool", title: "BUILT-IN TOOLS", note: "Come with Claude Code. Some load their description only when needed.", unit: "call" },
-  { kind: "agent", title: "SUBAGENTS", note: "Descriptions are in context; each one starts with an empty context of its own.", unit: "run" },
-  { kind: "hook", title: "HOOKS", note: "Only hooks whose result Claude Code records. What they print goes into the context.", unit: "run" },
+const KINDS: readonly { readonly kind: CapabilityKind; readonly title: string; readonly note?: string; readonly unit: string }[] = [
+  { kind: "server", title: "MCP servers", unit: "call" },
+  { kind: "skill", title: "Skills", unit: "run" },
+  { kind: "tool", title: "Built-in tools", note: "Come with Claude Code. Some load their description only when needed.", unit: "call" },
+  { kind: "agent", title: "Subagents", note: "Each one starts with an empty context of its own.", unit: "run" },
+  { kind: "hook", title: "Hooks", note: "Only those whose result Claude Code records. What they print goes into the context.", unit: "run" },
 ];
 
-function CapabilityTable({ rows, unit, sessions, workspace, now }: { readonly rows: readonly Capability[]; readonly unit: string; readonly sessions: number; readonly workspace: string; readonly now: number }): JSX.Element {
-  const [all, setAll] = useState(false);
-  const shown = all ? rows : rows.slice(0, FOLDED);
-  const servers = rows[0]?.kind === "server";
-  return (
-    <div class="table">
-      <table class="type-caption">
-        <thead>
-          <tr>
-            <th class="col-name">Name</th><th class="col-source">Comes from</th>{servers && <th class="col-small">Tools</th>}
-            <th>Tokens at start</th><th class="col-offered">Offered in</th><th class="col-used">Used in {workspace}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((c) => (
-            <tr key={c.name}>
-              <td class="col-name type-code" title={c.name}>{c.kind === "skill" ? `/${c.name}` : c.name}</td>
-              <td class="quiet">{c.source}</td>
-              {servers && <td>{c.tools}</td>}
-              <td>{c.chars === 0 ? <span class="quiet">nothing</span> : aboutTokens(c.chars).replace(/ tokens?$/, "")}</td>
-              <td>{c.offeredIn === 0 ? <span class="quiet">not recorded</span> : `${String(c.offeredIn)} of ${String(sessions)}`}</td>
-              <td>
-                {c.uses === 0 || c.lastUsedAt === null
-                  ? <span class={c.kind === "server" ? "bad" : "quiet"}>never</span>
-                  : <span class={c.kind === "hook" ? "" : "good"}>{plural(c.uses, unit)} in {plural(c.usedIn, "session")} · {timeAgo(c.lastUsedAt, now)}</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length > FOLDED && (
-        <button type="button" class="table__more type-interface-strong" aria-expanded={all} onClick={() => { setAll(!all); }}>
-          {all ? "Show fewer" : `Show all ${String(rows.length)}`}
-        </button>
-      )}
-    </div>
-  );
+const CAPABILITY_COLUMNS: readonly Column[] = [
+  { label: "Name", kind: "name" }, { label: "Comes from", kind: "wide" }, { label: "Tokens at start", kind: "number" }, { label: "In sessions", kind: "number" }, { label: "Used here", kind: "last" },
+];
+
+function capabilityCells(c: Capability, unit: string, sessions: number, now: number): readonly JSX.Element[] {
+  return [
+    <span class="type-code" title={c.tools === null ? c.name : `${c.name}: ${plural(c.tools, "tool")}`}>{c.kind === "skill" ? `/${c.name}` : c.name}</span>,
+    <span title={c.source}>{c.source}</span>,
+    <>{tokenCount(c.chars)}</>,
+    <>{c.offeredIn === 0 ? "Not recorded" : `${String(c.offeredIn)} of ${String(sessions)}`}</>,
+    c.uses === 0 || c.lastUsedAt === null
+      ? <>Never</>
+      : <span title={`In ${plural(c.usedIn, "session")}`}>{plural(c.uses, unit)}, {timeAgo(c.lastUsedAt, now)}</span>,
+  ];
 }
 
-function Tools({ workspace, context, now }: ContextProps): JSX.Element {
+const LARGEST = 4;
+
+/** The largest parts, and the rest as one. */
+export function foldParts(parts: readonly ContextPart[]): readonly { readonly label: string; readonly chars: number; readonly what?: string }[] {
+  const sorted = [...parts].sort((a, b) => b.chars - a.chars);
+  const rest = sorted.slice(LARGEST);
+  const [only] = rest;
+  if (only === undefined || rest.length === 1) return sorted;
+  return [...sorted.slice(0, LARGEST), { label: "Everything else", chars: rest.reduce((sum, p) => sum + p.chars, 0), what: rest.map((p) => p.label).join(", ") }];
+}
+
+function Tools({ context, now }: ContextProps): JSX.Element {
   const total = context.atStart.reduce((sum, part) => sum + part.chars, 0);
-  const largest = Math.max(1, ...context.atStart.map((part) => part.chars));
+  const parts = foldParts(context.atStart);
+  const largest = Math.max(1, ...parts.map((part) => part.chars));
+  const hints = context.hints.filter((h) => h.about === "tools");
   return (
-    <div class="ctx-page">
-      <Hints hints={context.hints} />
-      {context.atStart.length > 0 && (
-        <Section title="WHAT FILLS THE CONTEXT AT THE START" note={`Newest session, before your first prompt: ${aboutTokens(total)}.`}>
-          <ul class="parts type-caption">
-            {context.atStart.map((part) => (
-              <li key={part.label}>
-                <span>{part.label}{part.count > 1 && <span class="quiet"> · {part.count}</span>}</span>
-                <span class="parts__track"><span class="parts__bar" style={{ width: `${String((part.chars / largest) * 100)}%` }} /></span>
-                <span class="parts__value">{aboutTokens(part.chars)}</span>
+    <Page wide>
+      {hints.length > 0 && (
+        <div class="notices">{hints.map(({ title, text }) => <Notice key={title} kind="neutral" title={title}><span class="type-interface">{text}</span></Notice>)}</div>
+      )}
+      {parts.length > 0 && (
+        <Section title="What fills the context before you type" note={`Newest session, ${aboutTokens(total)}`}>
+          <ul class="parts type-interface">
+            {parts.map(({ label, chars, what }) => (
+              <li key={label} title={what}>
+                <span>{label}</span>
+                <span><span class="parts__bar" style={{ width: `${String((chars / largest) * 100)}%` }} /></span>
+                <span class="parts__value">{tokenCount(chars)}</span>
               </li>
             ))}
           </ul>
@@ -109,119 +87,112 @@ function Tools({ workspace, context, now }: ContextProps): JSX.Element {
       {KINDS.map(({ kind, title, note, unit }) => {
         const rows = context.capabilities.filter((c) => c.kind === kind);
         return rows.length === 0 ? null : (
-          <Section key={kind} title={title} note={note}>
-            <CapabilityTable rows={rows} unit={unit} sessions={context.sessions} workspace={workspace.name} now={now} />
+          <Section key={kind} title={title} {...(note === undefined ? {} : { note })}>
+            <Table columns={CAPABILITY_COLUMNS} rows={rows.map((c) => ({ key: c.name, cells: capabilityCells(c, unit, context.sessions, now) }))} />
           </Section>
         );
       })}
-      {context.capabilities.length === 0 && <p class="ctx-empty type-interface">No session here has recorded its tools yet.</p>}
-    </div>
+      {context.capabilities.length === 0 && <p class="empty-page type-interface">No session here has recorded its tools yet.</p>}
+    </Page>
   );
 }
 
-// ---------- Permissions & sandbox ----------
+// ---------- Permissions ----------
 
-const CAUSES: readonly { readonly cause: FrictionCause; readonly title: string; readonly note: string }[] = [
-  { cause: "sandbox", title: "BLOCKED BY THE SANDBOX", note: "Hosts and files a command wanted, but the sandbox does not allow." },
-  { cause: "asked", title: "WAITED FOR YOUR APPROVAL", note: "Claude stood still until you allowed it by hand." },
-  { cause: "rule", title: "STOPPED BY PERMISSION RULES", note: "No rule allowed it, or a rule denied it." },
-  { cause: "classifier", title: "STOPPED BY AUTO MODE", note: "Claude Code judged the action too risky to run without you." },
-  { cause: "safety", title: "STOPPED BY A SAFETY CHECK", note: "Built into Claude Code; no setting turns it off." },
-  { cause: "hook", title: "STOPPED BY A HOOK", note: "One of your hooks said no." },
-  { cause: "you", title: "DECLINED BY YOU", note: "You said no in the terminal." },
-  { cause: "missing", title: "MISSING PROGRAMS", note: "Commands that are not installed. Claude had to find another way." },
+const CAUSES: readonly { readonly cause: FrictionCause; readonly title: string; readonly note?: string }[] = [
+  { cause: "sandbox", title: "Blocked by the sandbox", note: "Allow it in .claude/settings.json if Claude should do this without stopping." },
+  { cause: "asked", title: "Waited for your approval", note: "Claude stood still until you said yes." },
+  { cause: "rule", title: "Stopped by permission rules", note: "No rule allowed it, or a rule denied it." },
+  { cause: "classifier", title: "Stopped by auto mode", note: "Claude Code judged it too risky to run without you." },
+  { cause: "safety", title: "Stopped by a safety check", note: "Built into Claude Code; no setting turns it off." },
+  { cause: "hook", title: "Stopped by a hook", note: "One of your hooks said no." },
+  { cause: "you", title: "Declined by you" },
+  { cause: "missing", title: "Programs that are missing", note: "Claude had to find another way." },
 ];
 
-/** `{"sandbox":{"network":{"allowedDomains":["x"]}}}` reads better as `sandbox.network.allowedDomains: x`. */
-export function readableSetting(fix: string): string {
-  let value: unknown = JSON.parse(fix);
-  const path: string[] = [];
-  while (typeof value === "object" && value !== null && !Array.isArray(value)) {
-    const [entry] = Object.entries(value);
-    if (entry === undefined) break;
-    path.push(entry[0]);
-    value = entry[1];
-  }
-  return `${path.join(".")}: ${Array.isArray(value) ? value.join(", ") : JSON.stringify(value)}`;
+function spaced(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(spaced).join(", ")}]`;
+  if (typeof value === "object" && value !== null) return `{ ${Object.entries(value).map(([key, inner]) => `${JSON.stringify(key)}: ${spaced(inner)}`).join(", ")} }`;
+  return JSON.stringify(value);
 }
 
-function FrictionTable({ rows, now, onSession }: { readonly rows: readonly FrictionGroup[]; readonly now: number; readonly onSession: (id: SessionId) => void }): JSX.Element {
-  const [all, setAll] = useState(false);
-  const shown = all ? rows : rows.slice(0, FOLDED);
-  const fixable = rows.some((group) => group.fix !== null);
+/** The setting as a line to add to a settings file: without the outer braces, which are there already. */
+export function settingLine(fix: string): string {
+  return spaced(JSON.parse(fix)).replace(/^\{ (.*) \}$/s, "$1");
+}
+
+/** The name twice in one file would silently drop the first one, and with it rules that protect you. */
+function settingKey(fix: string): string {
+  return /^"[^"]+"/.exec(settingLine(fix))?.[0] ?? "it";
+}
+
+const FRICTION_COLUMNS: readonly Column[] = [
+  { label: "What Claude wanted", kind: "name" }, { label: "Newest session", kind: "wide" }, { label: "Times", kind: "number" }, { label: "Sessions", kind: "number" }, { label: "Last", kind: "last" },
+];
+
+function Friction({ rows, now, onSession }: { readonly rows: readonly FrictionGroup[]; readonly now: number; readonly onSession: (id: SessionId) => void }): JSX.Element {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const fixable = rows.filter((r) => r.fix !== null);
+  const shown = fixable.find((r) => r.subject === chosen) ?? fixable[0];
   return (
-    <div class="table">
-      <table class="type-caption">
-        <thead><tr><th class={fixable ? "col-subject" : ""}>What</th><th class="col-small">Times</th><th class="col-session">Newest session</th>{fixable && <th class="col-fix">Setting that would allow it</th>}</tr></thead>
-        <tbody>
-          {shown.map((group) => {
-            const newest = group.sessions[0];
-            return (
-              <tr key={group.subject}>
-                <td class="col-subject">
-                  <span class="type-code clip" title={group.subject}>{group.subject}</span>
-                  {group.example !== "" && group.example !== group.subject && <span class="quiet clip" title={group.example}>{group.example}</span>}
-                </td>
-                <td>{group.count}</td>
-                <td>
-                  {newest !== undefined && <button type="button" class="link clip" title={newest.title} onClick={() => { onSession(newest.id); }}>{newest.title}</button>}
-                  <span class="quiet">{timeAgo(group.lastAt, now)}{group.sessions.length > 1 && ` · in ${String(group.sessions.length)} sessions`}</span>
-                </td>
-                {fixable && <td class="col-fix">{group.fix === null ? <span class="quiet">—</span> : <span class="fix"><code class="type-code" title={group.fix}>{readableSetting(group.fix)}</code><CopyButton text={group.fix} /></span>}</td>}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {rows.length > FOLDED && (
-        <button type="button" class="table__more type-interface-strong" aria-expanded={all} onClick={() => { setAll(!all); }}>{all ? "Show fewer" : `Show all ${String(rows.length)}`}</button>
-      )}
-    </div>
+    <>
+      <Table
+        columns={FRICTION_COLUMNS}
+        rows={rows.map((group) => {
+          const newest = group.sessions[0];
+          const title = group.example === "" || group.example === group.subject ? group.subject : `${group.subject}\n${group.example}`;
+          return {
+            key: group.subject,
+            cells: [
+              group.fix !== null && fixable.length > 1
+                ? <button type="button" class="wanted type-code" aria-pressed={group === shown} title={`${title}\nClick for its setting`} onClick={() => { setChosen(group.subject); }}>{group.subject}</button>
+                : <span class="type-code" title={title}>{group.subject}</span>,
+              newest === undefined ? <></> : <button type="button" class="link" title={newest.title} onClick={() => { onSession(newest.id); }}>{newest.title}</button>,
+              <>{group.count.toLocaleString("en-US")}</>,
+              <>{group.sessions.length}</>,
+              <>{dayAgo(group.lastAt, now)}</>,
+            ],
+          };
+        })}
+      />
+      {shown?.fix != null && <Snippet label={`To allow ${shown.subject}, merge into .claude/settings.json and keep what ${settingKey(shown.fix)} already has there`} text={settingLine(shown.fix)} />}
+    </>
   );
 }
 
 function Permissions({ context, now, onSession }: ContextProps): JSX.Element {
   return (
-    <div class="ctx-page">
-      {context.friction.length === 0 && <p class="ctx-empty type-interface">Nothing stopped or slowed Claude down in {plural(context.sessions, "session")}.</p>}
-      {context.friction.some((f) => f.fix !== null) && (
-        <p class="hints type-interface">Add a setting to <code class="type-code">.claude/settings.json</code> (merge it with what is there) if you want Claude to do this without stopping. nook changes nothing itself.</p>
-      )}
+    <Page wide>
+      {context.friction.length === 0 && <p class="empty-page type-interface">Nothing stopped or slowed Claude down in {plural(context.sessions, "session")}.</p>}
       {CAUSES.map(({ cause, title, note }) => {
         const rows = context.friction.filter((f) => f.cause === cause);
-        return rows.length === 0 ? null : <Section key={cause} title={title} note={note}><FrictionTable rows={rows} now={now} onSession={onSession} /></Section>;
+        return rows.length === 0 ? null : <Section key={cause} title={title} {...(note === undefined ? {} : { note })}><Friction rows={rows} now={now} onSession={onSession} /></Section>;
       })}
-    </div>
+    </Page>
   );
 }
 
-// ---------- The view ----------
+// ---------- The page ----------
 
-function headline(tab: ContextTab, { workspace, context }: ContextProps): readonly [string, string] {
+function noteOf(tab: ContextTab, context: WorkspaceContext): string {
+  const sessions = plural(context.sessions, "session");
   switch (tab) {
     case "instructions": {
-      const chars = context.files.filter((f) => f.status === "start").reduce((sum, f) => sum + f.chars, 0);
-      return [`What Claude reads in ${workspace.name}`, `${aboutTokens(chars)} at every session start`];
+      const about = aboutTokens(context.files.filter((f) => f.status === "start").reduce((sum, f) => sum + f.chars, 0));
+      return `${about.slice(0, 1).toUpperCase()}${about.slice(1)} at every start`;
     }
-    case "tools": return [`What Claude can use in ${workspace.name}`, `from ${plural(context.sessions, "session")}`];
-    case "permissions": {
-      const count = context.friction.reduce((sum, f) => sum + f.count, 0);
-      return [`What gets in Claude's way in ${workspace.name}`, `${plural(count, "interruption")} in ${plural(context.sessions, "session")}`];
-    }
+    case "tools": return `From ${sessions}`;
+    case "permissions": return `${plural(context.friction.reduce((sum, f) => sum + f.count, 0), "interruption")} in ${sessions}`;
   }
 }
 
 export function ContextView(props: ContextProps & { readonly tab: ContextTab; readonly onTab: (tab: ContextTab) => void }): JSX.Element {
-  const { tab, onTab } = props;
-  const [title, note] = headline(tab, props);
+  const { tab, onTab, context } = props;
   return (
     <>
-      <Toolbar title={title} note={note} />
-      <nav class="tabs" aria-label="Context">
-        {CONTEXT_TABS.map((t) => (
-          <button key={t} type="button" class={`tabs__tab type-interface-strong${t === tab ? " tabs__tab--open" : ""}`} aria-current={t === tab ? "page" : undefined} onClick={() => { onTab(t); }}>{TAB_LABEL[t]}</button>
-        ))}
-      </nav>
+      <Toolbar title="Context" tabs={<Tabs label="Context" tabs={CONTEXT_TABS.map((id) => ({ id, label: TAB_LABEL[id] }))} open={tab} onOpen={onTab} />}>
+        <span class="toolbar__note type-interface">{noteOf(tab, context)}</span>
+      </Toolbar>
       {tab === "instructions" ? <Instructions {...props} /> : tab === "tools" ? <Tools {...props} /> : <Permissions {...props} />}
     </>
   );

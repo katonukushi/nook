@@ -52,11 +52,11 @@ feature, and its states are the behaviour the code has to implement.
 
 | Element | From | In the code |
 |---|---|---|
-| Workspace context: Instructions | X1, X2 (#47) | As drawn, plus the "Checked" line |
-| Workspace context: Skills & tools | X6 (#53) | "Offered in" replaces "Who starts it"; "What fills the context at the start" is new |
-| Workspace context: Permissions & sandbox | new | Same style as X6; needs a frame in Figma |
+| Context: Instructions (1.0) | X1, X2 (#47) | Files grouped by when Claude reads them, the open file on the right. Below the list the "Checked" line and the setting Project instructions, not in Figma |
+| Context: Skills and tools (1.0) | X6 (#53) | A notice for idle MCP servers and one for idle skills; the four largest parts of the context, the rest as one; tables without boxes, folded after eight rows |
+| Context: Permissions (1.0) | #64 | One table per cause. A click on what Claude wanted shows the setting for it under the table |
 | Details panel (1.0) | Closed · Open | Button in the toolbar, ⌘I, Esc closes. Facts, how long the transcript and the copy are kept (#10), files changed with Edit or Write, and the prompts to jump to. Under 960 px it lies over the page. | #49, #64 |
-| Settings | X3 (#48) | Resume command as flags with a preview. Without "Keep backups", "Next to go" (#10) and "Claude Code's notes"; the health summary is copied, there is no `nook report` |
+| Settings (1.0) | X3 (#48) | One column of rows. Also the backup folder, the project folder, and a summary to copy when nook skipped lines |
 | Commands with output | X5 (#50) | Without the duration |
 
 The rows marked 1.0 follow [design-1.0.md](design-1.0.md) already, the others follow with #64.

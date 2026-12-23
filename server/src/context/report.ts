@@ -6,7 +6,7 @@
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import type {
-  Capability, CapabilityKind, ContextPart, FrictionGroup, InstructionFile, InstructionsCheck, SessionRef, WorkspaceContext,
+  Capability, CapabilityKind, ContextPart, FrictionGroup, Hint, InstructionFile, InstructionsCheck, SessionRef, WorkspaceContext,
 } from "@nook/contract";
 import { serverOf, type Facts, type Part, type Used } from "../sessions/facts.ts";
 import type { SessionRecord } from "../sessions/store.ts";
@@ -240,11 +240,11 @@ function frictionGroups(options: ReportOptions): readonly FrictionGroup[] {
 /** Too few sessions say nothing about what is never used. */
 const ENOUGH_SESSIONS = 3;
 
-function hints(options: ReportOptions, all: readonly Capability[], friction: readonly FrictionGroup[]): readonly string[] {
-  const found: string[] = [];
+function hints(options: ReportOptions, all: readonly Capability[], friction: readonly FrictionGroup[]): readonly Hint[] {
+  const found: Hint[] = [];
   const sessions = options.records.length;
   const skipped = options.found.files.filter((f: FoundFile) => f.scope === "agents" && f.status === "skipped" && f.file === join(options.folder, "AGENTS.md"));
-  if (skipped.length > 0) found.push("AGENTS.md in this folder is not read: see Instructions.");
+  if (skipped.length > 0) found.push({ about: "instructions", title: "Claude does not read AGENTS.md here", text: "Open the file under Instructions to see how to change that." });
   const newest = options.records.find((r) => r.facts.instructions !== null)?.facts;
   if (sessions >= ENOUGH_SESSIONS && newest !== undefined) {
     // Only what the newest session still had: what is gone already needs no advice.
@@ -253,16 +253,33 @@ function hints(options: ReportOptions, all: readonly Capability[], friction: rea
       all.filter((c) => c.kind === kind && c.uses === 0 && c.offeredIn >= ENOUGH_SESSIONS && now[kind].has(c.name));
     const servers = [...idle("server")].sort((a, b) => b.chars - a.chars);
     if (servers.length > 0) {
-      const names = servers.slice(0, 3).map((s) => s.name).join(", ") + (servers.length > 3 ? ` and ${String(servers.length - 3)} more` : "");
-      found.push(`${String(servers.length)} MCP server${servers.length === 1 ? " is" : "s are"} in context but never used here (${tokens(servers.reduce((n, s) => n + s.chars, 0))}): ${names}. Turn off what you don't need here with /mcp.`);
+      const cost = `${tokens(servers.reduce((n, s) => n + s.chars, 0))} at every start`;
+      const [first] = servers;
+      found.push(first !== undefined && servers.length === 1
+        ? {
+          about: "tools",
+          title: `${first.name} is in ${first.offeredIn === sessions ? "every session" : `${String(first.offeredIn)} sessions`} here, but never used`,
+          text: `${first.tools === null ? "" : `${String(first.tools)} tool${first.tools === 1 ? "" : "s"}, `}${cost}. Turn it off for this folder with /mcp in a claude session.`,
+        }
+        : {
+          about: "tools",
+          title: `${String(servers.length)} MCP servers are in context here, but never used`,
+          text: `${servers.slice(0, 3).map((s) => s.name).join(", ")}${servers.length > 3 ? ` and ${String(servers.length - 3)} more` : ""}: ${cost}. Turn off what you don't need for this folder with /mcp in a claude session.`,
+        });
     }
     const skills = idle("skill");
     if (skills.length > 0) {
-      found.push(`${String(skills.length)} of ${String(newest.skills.size)} skills were never used here; their descriptions take ${tokens(skills.reduce((n, s) => n + s.chars, 0))} at every start. Turn off what you don't need with /skills.`);
+      found.push({
+        about: "tools",
+        title: `${String(skills.length)} of ${String(newest.skills.size)} skills were never used here`,
+        text: `Their descriptions take ${tokens(skills.reduce((n, s) => n + s.chars, 0))} at every start. Turn off what you don't need with /skills in a claude session.`,
+      });
     }
   }
   const fixable = friction.filter((f) => f.fix !== null).reduce((n, f) => n + f.count, 0);
-  if (fixable > 0) found.push(`${String(fixable)} interruption${fixable === 1 ? "" : "s"} could be avoided with a setting: see Permissions & sandbox.`);
+  if (fixable > 0) {
+    found.push({ about: "permissions", title: `${String(fixable)} interruption${fixable === 1 ? "" : "s"} could be avoided`, text: "Permissions shows the setting for each of them." });
+  }
   return found;
 }
 

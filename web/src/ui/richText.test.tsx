@@ -3,7 +3,7 @@ import { render } from "preact";
 import { describe, expect, it } from "vitest";
 import { splitComments } from "./instructions";
 import { RichText } from "./richText";
-import { readableSetting } from "./contextView";
+import { foldParts, settingLine } from "./contextView";
 import { summarize } from "./conversation";
 import { testRoot } from "../testRoot";
 
@@ -64,9 +64,22 @@ describe("summarize as one sentence", () => {
   });
 });
 
-describe("readableSetting", () => {
-  it("names the setting and its value", () => {
-    expect(readableSetting('{"permissions":{"allow":["Bash(git push *)"]}}')).toBe("permissions.allow: Bash(git push *)");
+describe("settingLine", () => {
+  it("is a line to add inside the braces of a settings file", () => {
+    const fix = { sandbox: { network: { allowedDomains: ["a.example", "b.example"] } } };
+    const line = settingLine(JSON.stringify(fix));
+    expect(line).toBe('"sandbox": { "network": { "allowedDomains": ["a.example", "b.example"] } }');
+    expect(JSON.parse(`{${line}}`)).toEqual(fix);
+    expect(settingLine('{"permissions":{"allow":["Bash(git push { x } *)"]}}')).toBe('"permissions": { "allow": ["Bash(git push { x } *)"] }');
+  });
+});
+
+describe("foldParts", () => {
+  it("adds up what is small, but never hides a single part behind a vague name", () => {
+    const part = (label: string, chars: number): { label: string; count: number; chars: number } => ({ label, count: 1, chars });
+    const five = [part("e", 1), part("a", 9), part("b", 8), part("c", 7), part("d", 6)];
+    expect(foldParts(five).map((p) => p.label)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(foldParts([...five, part("f", 2)]).at(-1)).toEqual({ label: "Everything else", chars: 3, what: "f, e" });
   });
 });
 

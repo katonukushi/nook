@@ -23,7 +23,7 @@ The rules, checked with real runs of Claude Code 2.1.357:
 
 To repeat the check after a Claude Code update: make a folder in `/tmp` with the files in question, run `claude -p "hi" --model haiku` in it, open it with `nook <folder>` and look at the "Checked" line.
 
-## Skills & tools
+## Skills and tools
 
 All from the transcripts, for every session that still has one:
 
@@ -32,7 +32,7 @@ All from the transcripts, for every session that still has one:
 - *Used*: calls in the session and in its subagents. A skill counts when Claude starts it and when you type `/name`.
 - Hints appear only after three sessions, and only for what the newest session still had.
 
-## Permissions & sandbox
+## Permissions
 
 One row per cause and subject (a host, a path, a command). [`outcome.ts`](../server/src/sessions/outcome.ts) reads it from the tool results:
 

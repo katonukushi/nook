@@ -17,7 +17,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 - **The finished design is nook 1.0**: [`docs/design-1.0.md`](docs/design-1.0.md) says where a new feature goes, what stays fixed, and the tokens. Do not invent a new kind of window or element.
 - The UI follows the Figma **v2 spec (frozen)**, the read-only viewer. [`docs/design.md`](docs/design.md) maps every element to its states and issue.
   Figma leads now: change the design there first, then the code.
-  The front end moves to 1.0 step by step (#64): everything is 1.0 already except the Context and Settings pages, the palette and the narrow window.
+  The front end moves to 1.0 step by step (#64): everything is 1.0 already except the palette and the narrow window.
   Colours and type come from the Figma variables in `web/src/styles/tokens.css`, light and dark: do not hand-pick values, `tokens.test.ts` checks it.
 
 ## Code quality

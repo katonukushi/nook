@@ -15,9 +15,17 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 }
 
-/** Four characters per token is rough, so every place that shows this says "about". */
-export function aboutTokens(chars: number): string {
+/** Four characters per token is rough, so a sentence that shows this says "about". */
+function tokensIn(chars: number): number {
   const tokens = chars / 4;
-  const rounded = tokens < 100 ? Math.ceil(tokens) : Math.round(tokens / 10) * 10;
-  return `about ${plural(rounded, "token")}`;
+  return tokens < 100 ? Math.ceil(tokens) : Math.round(tokens / 10) * 10;
+}
+
+export function aboutTokens(chars: number): string {
+  return `about ${plural(tokensIn(chars), "token")}`;
+}
+
+/** For a column that says tokens: "7,000". */
+export function tokenCount(chars: number): string {
+  return tokensIn(chars).toLocaleString("en-US");
 }

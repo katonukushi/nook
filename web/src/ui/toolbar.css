@@ -2,7 +2,13 @@
 .toolbar__title, .toolbar__note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The facts give way first, then the title. */
 .toolbar__note { flex-shrink: 1000; color: var(--text-tertiary); }
-.toolbar__end { flex: none; margin-left: auto; }
+.toolbar__title--page { flex: none; }
+.toolbar__end { flex: 0 1 auto; min-width: 28px; margin-left: auto; display: flex; }
+
+.tabs { flex: none; display: flex; gap: var(--space-4); }
+.tab { height: 28px; padding: 0 var(--space-12); border-radius: var(--radius-control); color: var(--text-secondary); white-space: nowrap; }
+.tab:hover { background: var(--surface-hover); }
+.tab--open, .tab--open:hover { background: var(--surface-selected); color: var(--text-primary); }
 
 .icon-button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); color: var(--text-secondary); }
 .icon-button:hover { background: var(--surface-hover); }

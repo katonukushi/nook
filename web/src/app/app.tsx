@@ -149,7 +149,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     if (view.kind === "context") {
       return context === null ? waiting : (
         <ContextView
-          workspace={workspace} context={context} now={now} tab={view.tab}
+          context={context} now={now} tab={view.tab}
           onTab={(tab) => { open({ kind: "context", tab }); }}
           onSession={(id) => { open({ kind: "session", id }); }}
         />

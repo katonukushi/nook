@@ -1,0 +1,3 @@
+.snippet { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-8) var(--space-8) var(--space-12); border: 1px solid var(--line-subtle); border-radius: var(--radius-control); }
+.snippet__text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.snippet__label { color: var(--text-secondary); }
