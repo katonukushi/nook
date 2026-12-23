@@ -46,7 +46,7 @@ function isoTime(ms: number): string {
 }
 
 function statusOf(value: string | undefined): ProcessStatus {
-  return value === "busy" || value === "idle" ? value : "unknown";
+  return value === "busy" || value === "waiting" || value === "idle" ? value : "unknown";
 }
 
 export function createRegistry(configFolder: string, display: (path: string) => string): Registry {

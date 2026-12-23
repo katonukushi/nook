@@ -67,8 +67,8 @@ export interface SessionSummary {
   readonly status: ProcessStatus | null;
 }
 
-/** `busy`: Claude is working. `idle`: Claude waits for you. `unknown`: a status nook does not know. */
-export const PROCESS_STATUSES = ["busy", "idle", "unknown"] as const;
+/** `busy`: Claude is working. `waiting`: Claude asks for a permission or an answer. `idle`: Claude is done and waits for you. `unknown`: a status nook does not know. */
+export const PROCESS_STATUSES = ["busy", "waiting", "idle", "unknown"] as const;
 export type ProcessStatus = (typeof PROCESS_STATUSES)[number];
 
 /** The `claude` process that has a session open, from Claude Code's live-session registry. */

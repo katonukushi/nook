@@ -1,6 +1,6 @@
 /**
  * The browser tab says when Claude stopped working while you looked elsewhere (#57): `(1) traveling · nook`.
- * A session you simply left open is idle too, so only the change from busy to idle counts.
+ * A session you simply left open is idle too, so only one that was busy counts, until it works again.
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ProcessStatus, SessionId, SessionSummary } from "@nook/contract";
@@ -16,7 +16,7 @@ export function useTabTitle(workspace: string | null, sessions: readonly Session
     const old = before.current;
     before.current = new Map(sessions.map((s) => [s.id, s.status]));
     setWaiting((was) => new Set(sessions.filter((s) =>
-      s.status === "idle" && !s.headless && (was.has(s.id) || (document.hidden && old.get(s.id) === "busy"))).map((s) => s.id)));
+      (s.status === "idle" || s.status === "waiting") && !s.headless && (was.has(s.id) || (document.hidden && old.get(s.id) === "busy"))).map((s) => s.id)));
   }, [sessions]);
 
   useEffect(() => {

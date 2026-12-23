@@ -151,6 +151,8 @@ describe("session store (#5)", () => {
     const running = await store().read(OTHER);
     expect(running?.summary.state).toBe("running");
     expect(running?.process).toMatchObject({ pid: process.pid, status: "busy", folder: FOLDER });
+    await writeFile(file, JSON.stringify({ ...entry, status: "waiting" }));
+    expect((await store().read(OTHER))?.process?.status).toBe("waiting");
     // The same pid, but started at another time: a crash left the file, and the pid is someone else's now.
     await writeFile(file, JSON.stringify({ ...entry, procStart: "Mon Jan  5 05:54:36 2015" }));
     expect((await store().read(OTHER))?.summary.state).toBe("ended");

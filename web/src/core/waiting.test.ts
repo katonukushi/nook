@@ -42,6 +42,17 @@ it("stops counting a session that works again or has ended", async () => {
   await show([s(1, "busy"), s(2, null)]);
   expect(document.title).toBe("traveling · nook");
 });
+it("counts a session that asks for a permission or an answer", async () => {
+  const show = open();
+  await show([s(1, "busy")]);
+  look(true);
+  await show([s(1, "waiting")]);
+  expect(document.title).toBe("(1) traveling · nook");
+  await show([s(1, "idle")]);
+  expect(document.title).toBe("(1) traveling · nook");
+  await show([s(1, "busy")]);
+  expect(document.title).toBe("traveling · nook");
+});
 it("does not count what you see happen, nor scripts", async () => {
   const show = open();
   await show([s(1, "busy"), s(2, "busy", true)]);

@@ -352,7 +352,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         try { names = await readdir(folder); } catch { names = []; }
         const subagents: Facts[] = [];
         for (const name of names.filter((n) => n.endsWith(".jsonl"))) {
-          const sub = await readSubagent(join(folder, name));
+          const sub = await readSubagent(join(folder, name)).catch(() => null); // The backup reports what it cannot read.
           if (sub !== null) subagents.push(sub.parsed.facts);
         }
         all.push({ summary: summarize(id, loaded, running.get(id)), facts: loaded.parsed.facts, subagents });
