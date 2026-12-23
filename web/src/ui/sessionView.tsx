@@ -25,7 +25,7 @@ export function SessionView({ session, workspace, now, resumeFlags, detailsOpen,
 
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || document.querySelector("dialog[open]") !== null) return;
       if (e.key.toLowerCase() === "i" && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) { e.preventDefault(); onDetails(!detailsOpen); }
       // Esc in a field belongs to the field.
       if (e.key === "Escape" && detailsOpen && !(e.target instanceof HTMLInputElement)) onDetails(false);

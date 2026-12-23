@@ -44,7 +44,8 @@ feature, and its states are the behaviour the code has to implement.
 | Notice (1.0) | Neutral · Problem | One thing worth knowing and what to do about it. An API error: "Resume the session in your terminal to try again." | #16 |
 | Dock (1.0) | Ended · Copied · Archived · Running · Waits for you | How to carry on in the terminal, floating over the conversation. Ended: the resume command. Archived: `nook restore <ID>`; Copy takes the resume command too. Enter copies. Running: no command, but the pid and since when. Commands wrap; the session ID never breaks across lines. | #7, #17, #40, #64 |
 | Copy button (1.0) | Default · Copied | Primary in the dock, Secondary elsewhere. Copied returns to Default after 1.5 s. | #7 |
-| Sidebar top (1.0) | Workspace · Search (Empty, Typing) · Context | The workspace with its letter mark and path (a click copies it); Context with the number of hints; search filters this workspace by title and folder, then lists matches inside conversations under "In conversations" (#11, needs a frame in Figma). No New chat: sessions start in the terminal. | #4, #7 |
+| Sidebar top (1.0) | Workspace · Search · Context | The workspace with its letter mark and path (a click copies it); Search opens the palette; Context with the number of hints. No New chat: sessions start in the terminal. | #4, #7 |
+| Palette (1.0) | Empty · Results · Copied · Nothing found · Search failed | ⌘K or Search. Sessions by title and folder, then words inside conversations (#11), places, commands to copy. ↑ ↓ and Enter, Esc closes. A new feature adds a row in `app.tsx`. | #64 |
 | Settings (1.0) | Default · Hover · Selected | A row pinned to the bottom of the sidebar. | #48, #51 |
 | Empty and loading | No sessions yet · No match · Loading · Back end unreachable | "No sessions yet. Run claude in this folder and its sessions appear here." / "No sessions match." / "Loading…" / the server error in terracotta. | #7 |
 

@@ -10,6 +10,8 @@ const icon = (...lines: readonly string[]) => (): JSX.Element => (
 export const SearchIcon = icon("M11.25 7C11.25 9.34721 9.34721 11.25 7 11.25C4.65279 11.25 2.75 9.34721 2.75 7C2.75 4.65279 4.65279 2.75 7 2.75C9.34721 2.75 11.25 4.65279 11.25 7Z", "M10.2 10.2L13.5 13.5");
 export const ChevronRightIcon = icon("M6 4L10 8L6 12");
 export const ChevronDownIcon = icon("M4 6L8 10L12 6");
+export const ConversationIcon = icon("M2.5 4H13.5M2.5 8H13.5M2.5 12H8.5");
+export const TerminalIcon = icon("M3.5 5L6.5 8L3.5 11M8.5 11.5H12.5");
 export const DetailsIcon = icon("M4 3H12C13.1046 3 14 3.89543 14 5V11C14 12.1046 13.1046 13 12 13H4C2.89543 13 2 12.1046 2 11V5C2 3.89543 2.89543 3 4 3Z", "M10 3V13");
 export const CheckIcon = icon("M3.5 8.5L6.5 11.5L12.5 4.5");
 export const ContextIcon = icon("M8 2.5L13.5 5.5L8 8.5L2.5 5.5L8 2.5Z", "M2.5 8.5L8 11.5L13.5 8.5");

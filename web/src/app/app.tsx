@@ -16,6 +16,9 @@ import { useTabTitle } from "../core/waiting";
 import { SessionView } from "../ui/sessionView";
 import { Settings } from "../ui/settings";
 import { Sidebar } from "../ui/sidebar";
+import { Palette, type Command } from "../ui/palette";
+import { ContextIcon, DetailsIcon, SettingsIcon, TerminalIcon } from "../ui/icons";
+import { commandOf } from "../core/sessionFacts";
 
 export interface AppProps {
   readonly api: NookApi;
@@ -61,6 +64,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [viewError, setViewError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const now = useNow();
   useTabTitle(workspace?.name ?? null, sessions);
 
@@ -123,6 +127,16 @@ export function App({ api, mock }: AppProps): JSX.Element {
     return () => { live = false; next.stop(); refresher.current = null; };
   }, [api, openId, contextOpen, settingsOpen, scenario]);
 
+  useEffect(() => {
+    const key = (e: KeyboardEvent): void => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      setPaletteOpen((open) => !open);
+    };
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("keydown", key); };
+  }, []);
+
   // A backup copy can fail or recover without any session changing.
   useEffect(() => { if (settingsOpen) refresher.current?.run(); }, [now, settingsOpen]);
 
@@ -140,6 +154,18 @@ export function App({ api, mock }: AppProps): JSX.Element {
   if (workspace === null || sessions === null) {
     return error === null ? <p class="loading">Loading…</p> : <p class="fatal">Could not reach the nook back end: {error}</p>;
   }
+
+  const shownSession = detail?.summary.id === openId ? detail : null;
+  const carryOn = shownSession === null ? null : commandOf(shownSession, preferences.resumeFlags);
+  const commands: readonly Command[] = [
+    { group: "Places", label: "Context", note: "What Claude reads and can use here", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "instructions" }); } } },
+    { group: "Places", label: "Skills and tools", note: "What fills the context, and what is never used", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "tools" }); } } },
+    { group: "Places", label: "Permissions", note: "What stopped Claude, and the setting that allows it", icon: <ContextIcon />, action: { run: () => { open({ kind: "context", tab: "permissions" }); } } },
+    { group: "Places", label: "Settings", icon: <SettingsIcon />, action: { run: () => { open({ kind: "settings" }); } } },
+    ...(carryOn === null ? [] : [{ group: "Commands", label: "Copy the command to resume this session", note: carryOn, icon: <TerminalIcon />, action: { copy: carryOn } } as const]),
+    ...(shownSession === null ? [] : [{ group: "Commands", label: detailsOpen ? "Hide the session details" : "Show the session details", icon: <DetailsIcon />, action: { run: () => { setDetailsOpen(!detailsOpen); } } } as const]),
+    { group: "Commands", label: "Copy the path of this workspace", note: workspace.path, icon: <TerminalIcon />, action: { copy: workspace.path } },
+  ];
 
   const main = (): JSX.Element => {
     if (view === null) {
@@ -170,14 +196,20 @@ export function App({ api, mock }: AppProps): JSX.Element {
   return (
     <div class="app">
       <Sidebar
-        api={api}
         workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} settingsOpen={settingsOpen} now={now} hints={context === null ? null : context.hints.length}
         preferences={preferences} onPreference={setPreference}
+        onSearch={() => { setPaletteOpen(true); }}
         onSettings={() => { open({ kind: "settings" }); }}
         onOpen={(id) => { open({ kind: "session", id }); }}
         onContext={() => { open({ kind: "context", tab: "instructions" }); }}
       />
       <main class="main">{main()}</main>
+      {paletteOpen && (
+        <Palette
+          api={api} sessions={sessions} commands={commands} preferences={preferences} now={now}
+          onOpen={(id) => { open({ kind: "session", id }); }} onPreference={setPreference} onClose={() => { setPaletteOpen(false); }}
+        />
+      )}
       {scenario !== null && <DevPanel scenario={scenario} onScenario={chooseScenario} />}
     </div>
   );

@@ -1,5 +1,8 @@
 /** Which sessions the sidebar shows. Headless ones (`claude -p`) step back, so scripts do not bury your own work. */
-import type { SearchHit, SessionId, SessionSummary } from "@nook/contract";
+import type { SearchHit, SessionId, SessionState, SessionSummary } from "@nook/contract";
+
+/** The groups of the sidebar. */
+export const SESSION_STATES_IN_ORDER: readonly SessionState[] = ["running", "ended", "archived"];
 
 export interface Arranged {
   readonly visible: readonly SessionSummary[];
@@ -32,6 +35,13 @@ export function arrange(sessions: readonly SessionSummary[], { query, showHeadle
     return snippet === undefined || matches(session) || !shown(session) ? [] : [{ session, snippet }];
   });
   return { visible, found, hidden: inScope.filter((s) => !shown(s) && (matches(s) || snippets.has(s.id))).length };
+}
+
+/** The one above or below in the sidebar, where the running sessions come first and the archived ones last. */
+export function neighbour(visible: readonly SessionSummary[], openId: SessionId | null, by: 1 | -1): SessionSummary | undefined {
+  const order = SESSION_STATES_IN_ORDER.flatMap((state) => visible.filter((s) => s.state === state));
+  const at = order.findIndex((s) => s.id === openId);
+  return at === -1 ? order[0] : order[at + by];
 }
 
 /** The session to open when none is chosen: `sessions` are newest first. */

@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 import { useEffect } from "preact/hooks";
 import type { SessionDetail, SessionId } from "@nook/contract";
 import { withFlags } from "../core/preference";
-import { since, waitingFor } from "../core/sessionFacts";
+import { commandOf, since, waitingFor } from "../core/sessionFacts";
 import { CopyFace, useCopy } from "./copyButton";
 import { StateDot, markerOf } from "./sidebar";
 import "./dock.css";
@@ -49,7 +49,7 @@ function useEnter(run: () => void): void {
 function Continue({ session, resumeFlags }: { readonly session: SessionDetail; readonly resumeFlags: string }): JSX.Element {
   const { summary, restoreCommand } = session;
   const resume = withFlags(session.resumeCommand, resumeFlags);
-  const [state, copy] = useCopy(restoreCommand === null ? resume : `${restoreCommand} && ${resume}`);
+  const [state, copy] = useCopy(commandOf(session, resumeFlags) ?? resume);
   useEnter(copy);
   return (
     <section class="dock" aria-label="Continue this session">

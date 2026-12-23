@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseSessionId, type SearchHit, type SessionSummary } from "@nook/contract";
-import { arrange, firstToOpen } from "./sessionList";
+import { arrange, firstToOpen, neighbour } from "./sessionList";
 
 const s = (n: number, title: string, rest: Partial<SessionSummary> = {}): SessionSummary => ({
   id: parseSessionId(`3b9e2f1a-7c4d-4e8b-9a6f-${String(n).padStart(12, "0")}`),
@@ -59,4 +59,13 @@ describe("firstToOpen", () => {
     expect(firstToOpen([script])?.title).toBe("Nightly script");
     expect(firstToOpen([])).toBeUndefined();
   });
+});
+
+it("walks through the sidebar from top to bottom", () => {
+  const at = (n: number, state: SessionSummary["state"]): SessionSummary => ({
+    id: parseSessionId(`00000000-0000-4000-8000-00000000000${String(n)}`), title: String(n), state, endedWithError: false, updatedAt: "2026-12-20T10:00:00Z", folder: null, headless: false, status: null, doing: null,
+  });
+  const [gone, ended, running] = [at(1, "archived"), at(2, "ended"), at(3, "running")];
+  const next = (from: SessionSummary | null, by: 1 | -1): string | undefined => neighbour([gone, ended, running], from?.id ?? null, by)?.title;
+  expect([next(null, 1), next(running, 1), next(ended, 1), next(gone, 1), next(running, -1), next(gone, -1)]).toEqual(["3", "2", "1", undefined, undefined, "2"]);
 });

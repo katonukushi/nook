@@ -3,7 +3,6 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { parseSessionId, type SessionSummary } from "@nook/contract";
-import { createMockApi } from "../api/mock";
 import { letterOf, Sidebar } from "./sidebar";
 import { testRoot } from "../testRoot";
 
@@ -19,9 +18,9 @@ function draw(sessions: readonly SessionSummary[], hints: number | null = null):
   void act(() => {
     render(
       <Sidebar
-        api={createMockApi()} workspace={{ name: "traveling", path: "~/workspaces/traveling" }} sessions={sessions} openId={null} now={NOW} hints={hints}
+        workspace={{ name: "traveling", path: "~/workspaces/traveling" }} sessions={sessions} openId={null} now={NOW} hints={hints}
         contextOpen={false} settingsOpen={false} preferences={{ showHeadless: false, showSubfolders: true, resumeFlags: "" }}
-        onOpen={none} onPreference={none} onContext={none} onSettings={none}
+        onOpen={none} onPreference={none} onSearch={none} onContext={none} onSettings={none}
       />, root);
   });
   return root;

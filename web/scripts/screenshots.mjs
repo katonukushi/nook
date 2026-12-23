@@ -39,10 +39,15 @@ try {
       await page.emulateMedia({ colorScheme: "light" });
       await page.keyboard.press("Escape");
       console.log(`${out}/details.png`);
-      await page.locator(".search").fill("notes");
-      await page.locator(".row__snippet").first().waitFor();
-      await page.screenshot({ path: `${out}/search.png` });
-      console.log(`${out}/search.png`);
+      await page.locator(".search").click();
+      await page.locator(".palette__field").fill("notes");
+      await page.locator(".option__note mark").first().waitFor();
+      await page.screenshot({ path: `${out}/palette.png` });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.screenshot({ path: `${out}/palette-dark.png` });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.keyboard.press("Escape");
+      console.log(`${out}/palette.png`);
     }
     if (id === "running") {
       // The states behind a click: background activity with a diff and output.
