@@ -60,14 +60,15 @@ export interface Backup {
   readonly folder: string;
   /** Copies what is new in a transcript nook just read. Only complete lines are copied. */
   save(id: SessionId, bytes: Uint8Array): SaveOutcome;
+  /** Copies a file from the session's `subagents/` folder. Transcripts follow the rules of `save`; they are not indexed. */
+  saveSubagentFile(id: SessionId, name: string, bytes: Uint8Array): void;
   /** Every backed-up session of this workspace, newest first. */
   list(): readonly BackedUp[];
   /** The backed-up transcript, or null. */
   read(id: SessionId): Buffer | null;
-  /** Full-text search over this workspace's backed-up sessions, best match first. */
   /** This workspace's id in the index. */
   readonly workspaceId: number;
-  /** Searches several workspaces of the index at once: asking for each one costs as much as asking for all. */
+  /** Full-text search, best match first. Takes several workspaces at once: asking for each one costs as much as asking for all. */
   search(query: string, workspaceIds?: ReadonlySet<number>): readonly SearchHit[];
   close(): void;
 }
@@ -195,6 +196,11 @@ function appendDurably(file: string, bytes: Uint8Array): void {
     while (written < bytes.length) written += writeSync(fd, bytes, written);
     fsyncSync(fd);
   } finally { closeSync(fd); }
+}
+
+/** What `subagents/` holds for each subagent: its transcript and a small file about it. */
+export function isSubagentFile(name: string): boolean {
+  return /^agent-.+(?:\.jsonl|\.meta\.json)$/.test(name);
 }
 
 /** The end of the text before the first match: a long path there must not push the match out of sight. */
@@ -383,6 +389,29 @@ export function openBackup(options: BackupOptions): Backup {
         writeDurably(file, snapshot);
         index(id, snapshot, seen);
         return "replaced";
+      });
+    },
+    saveSubagentFile(id, name, bytes) {
+      const snapshot = Buffer.from(name.endsWith(".jsonl") ? completeLines(bytes) : bytes);
+      if (snapshot.length === 0) return;
+      const target = join(folder, id, "subagents");
+      const file = join(target, name);
+      // The transaction only makes two nooks take turns: these files have no row.
+      inTransaction(() => {
+        mkdirSync(target, { recursive: true, mode: 0o700 });
+        if (existsSync(file)) {
+          const kept = readFileSync(file);
+          if (kept.equals(snapshot)) return;
+          if (name.endsWith(".jsonl")) {
+            if (kept.subarray(0, snapshot.length).equals(snapshot)) return; // Another nook already copied more.
+            if (snapshot.subarray(0, kept.length).equals(kept)) {
+              appendDurably(file, snapshot.subarray(kept.length));
+              return;
+            }
+            renameSync(file, `${file}.${stamp(now())}.old`);
+          }
+        }
+        writeDurably(file, snapshot);
       });
     },
     list() {

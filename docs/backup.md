@@ -32,6 +32,7 @@ written by Claude Code only           written by nook only              rebuilt 
     workspace.json                  {"path": "<real path>"}: lets a rebuilt index find the workspace
     <session id>.jsonl              the copy
     <session id>.<time>.jsonl       an older copy, kept when the history changed (see below)
+    <session id>/subagents/         the transcripts of its subagents and their `.meta.json`
 ```
 
 Folders are `0700` and files `0600`: sessions hold private conversations.
@@ -63,6 +64,10 @@ Only complete lines are copied: a line Claude Code is still writing waits for th
 `backup_bytes` bytes. Transcripts are append-only (rewind and `/compact` add lines), so `replaced`
 should not happen; if it does, nothing is overwritten.
 
+Subagent transcripts (#56) follow the same rules, but have no row in the index and are not searched.
+nook looks at them whenever the session's own transcript changed, every 30 seconds while it runs, and once when it ends.
+`tool-results/` is not copied.
+
 ## Why the three layers do not drift
 
 - **One writer per layer**, and every write runs in one `BEGIN IMMEDIATE` transaction, so two nook
@@ -75,5 +80,5 @@ should not happen; if it does, nothing is overwritten.
 ## Restore (#17)
 
 `nook restore <ID>` looks for the session in every workspace's backup and never overwrites a transcript that exists.
-It copies the backup back into Claude Code's project folder. The session is
+It copies the backup back into Claude Code's project folder, subagents first and the transcript last, so a restore that failed halfway can run again. The session is
 then ended; `claude --resume <ID>` appends to it, and nook's next copy is an `appended`.
