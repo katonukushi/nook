@@ -28,7 +28,7 @@ Words used across the project (running, ended, archived, resume, restore): [`doc
 |---|---|
 | **M0 · Spikes** and **M1 · Interface** | done |
 | **M2 · Read-only viewer**: design v2, no composer, live view, error marker, backup, `nook restore`, instructions, skills & tools, permissions & sandbox | built, in review |
-| M3 · Later: one launcher for all folders, search across sessions, packaging | later |
+| M3 · Later: one launcher for all folders, search across sessions, `npx nook` | later |
 
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
@@ -73,7 +73,7 @@ its token. Try the mock with `?scenario=running`, `archived` or `tools`.
 ### Install the `nook` command
 
 ```
-nix profile install .        # or run it once: nix run . -- <folder>
+nix profile add .            # or run it once: nix run . -- <folder>
 nook ~/some/folder           # prints the link to open
 nook restore <ID>            # the command nook shows for an archived session
 ```

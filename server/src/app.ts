@@ -11,7 +11,8 @@ import { describeContext } from "./context/report.ts";
 import { startLive } from "./live.ts";
 import { createGate } from "./security.ts";
 import { createRegistry } from "./sessions/registry.ts";
-import { createSessionStore, encodeProjectFolder } from "./sessions/store.ts";
+import { encodeProjectFolder } from "./sessions/store.ts";
+import { createWorkspaceStore } from "./sessions/workspaceStore.ts";
 import { readStatic } from "./static.ts";
 import { describeWorkspace, displayPath } from "./workspace.ts";
 
@@ -59,8 +60,8 @@ export async function startNook(options: NookOptions): Promise<Nook> {
     const inside = `${options.folder}/`;
     return path.startsWith(inside) ? path.slice(inside.length) : displayPath(path);
   };
-  const store = createSessionStore({
-    folder: options.folder, displayPath: displayPath(options.folder), configFolder: options.configFolder, dataFolder: options.dataFolder,
+  const store = createWorkspaceStore({
+    folder: options.folder, display: displayPath, configFolder: options.configFolder, dataFolder: options.dataFolder,
     registry: createRegistry(options.configFolder, displayPath),
   });
 

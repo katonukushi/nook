@@ -59,6 +59,10 @@ export interface SessionSummary {
   readonly endedWithError: boolean;
   /** ISO 8601 time of the last activity. */
   readonly updatedAt: string;
+  /** The subfolder it was started in, relative to the workspace, or null for the workspace itself. */
+  readonly folder: string | null;
+  /** Only ever run by `claude -p` or the Agent SDK. */
+  readonly headless: boolean;
 }
 
 /** `busy`: Claude is working. `idle`: Claude waits for you. `unknown`: a status nook does not know. */

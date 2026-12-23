@@ -33,6 +33,8 @@ talks to Claude. You work with Claude in the terminal; nook keeps the overview.
   process stops. Every session has a **session ID** (a UUID) and lives in one transcript.
   - `/clear` starts a new session; the old one stays as it was.
   - `/branch` or `--fork-session` copies a conversation into a new session.
+  - A session started in a subfolder of the workspace belongs to it too and shows its folder (`plans/`),
+    unless that subfolder is a git repository of its own.
   - Subagents keep their own transcripts inside the session's folder; nook does not list them.
 
 **Transcript**
@@ -46,7 +48,8 @@ talks to Claude. You work with Claude in the terminal; nook keeps the overview.
 
 **Headless session**
 : A session started with `claude -p` (scripts, the Agent SDK). Claude Code's own `--resume` picker
-  hides these; nook lists them like any other session.
+  hides these; nook keeps them behind "Show headless sessions" at the end of the list, unless they are running.
+  A headless session you continue in the terminal is an ordinary one from then on.
 
 ## States
 

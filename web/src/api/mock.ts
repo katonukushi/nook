@@ -110,19 +110,20 @@ export function findScenario(id: string): Scenario | undefined {
 function summaries(scenario: ScenarioId, now: number): readonly SessionSummary[] {
   if (scenario === "empty") return [];
   const at = (ago: number): string => new Date(now - ago).toISOString();
-  const ended = { state: "ended", endedWithError: false } as const;
+  const here = { folder: null, headless: false } as const;
+  const ended = { state: "ended", endedWithError: false, ...here } as const;
   const base: readonly SessionSummary[] = [
-    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, updatedAt: at(0) },
-    { id: ids.rail, title: "Rail passes Germany to Portugal", state: "ended", endedWithError: true, updatedAt: at(2 * HOUR) },
+    { id: ids.lisbon, title: "Lisbon in March: 5-day plan", state: "running", endedWithError: false, ...here, updatedAt: at(0) },
+    { id: ids.rail, title: "Rail passes Germany to Portugal", state: "ended", endedWithError: true, ...here, updatedAt: at(2 * HOUR) },
     { id: ids.packing, title: "Packing list, carry-on only", ...ended, updatedAt: at(26 * HOUR) },
-    { id: ids.budget, title: "Daily budget, Lisbon vs Porto", ...ended, updatedAt: at(3 * DAY) },
+    { id: ids.budget, title: "Daily budget, Lisbon vs Porto", ...ended, folder: "plans", updatedAt: at(3 * DAY) },
     { id: ids.hotel, title: "Hotel shortlist, Alfama", ...ended, updatedAt: at(9 * DAY) },
   ];
   const more = scenario !== "many" ? [] : Array.from({ length: 40 }, (_, i): SessionSummary => ({
     id: parseSessionId(`5a5a5a5a-0000-4000-8000-${String(i).padStart(12, "0")}`),
-    title: `Day trip idea ${String(i + 1)}`, ...ended, updatedAt: at((10 + i) * DAY),
+    title: `Day trip idea ${String(i + 1)}`, ...ended, headless: i % 3 === 0, updatedAt: at((10 + i) * DAY),
   }));
-  return [...base, ...more, { id: ids.barcelona, title: "Barcelona trip notes (Oct)", state: "archived", endedWithError: false, updatedAt: at(57 * DAY) }];
+  return [...base, ...more, { id: ids.barcelona, title: "Barcelona trip notes (Oct)", state: "archived", endedWithError: false, ...here, updatedAt: at(57 * DAY) }];
 }
 
 // ---------- The adapter ----------

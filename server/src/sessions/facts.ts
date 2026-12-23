@@ -27,6 +27,8 @@ export interface Facts {
   startedAt: string | null;
   cwd: string | null;
   claudeVersion: string | null;
+  /** Null until a line says how `claude` was started; true while it was only ever `claude -p` or the Agent SDK. */
+  headless: boolean | null;
   readonly models: Set<string>;
   tokens: TokenCount;
   contextTokens: number;
@@ -88,7 +90,7 @@ export function collectFacts(): FactsCollector {
   const usage = new Map<string, TokenCount>();
   let replied = false;
   const facts: Facts = {
-    startedAt: null, cwd: null, claudeVersion: null, models: new Set(),
+    startedAt: null, cwd: null, claudeVersion: null, headless: null, models: new Set(),
     tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextTokens: 0, compactions: 0, toolCalls: 0, blockedCalls: 0,
     instructions: null, loaded: new Set(),
@@ -223,6 +225,8 @@ export function collectFacts(): FactsCollector {
         facts.startedAt ??= text(line, "timestamp") ?? null;
         facts.cwd ??= text(line, "cwd") ?? null;
         facts.claudeVersion = text(line, "version") ?? facts.claudeVersion;
+        const entrypoint = text(line, "entrypoint");
+        if (entrypoint !== undefined && facts.headless !== false) facts.headless = entrypoint.startsWith("sdk-");
       }
       const message = line["message"];
       if (type === "attachment" && isRecord(line["attachment"])) attachment(line["attachment"], at);

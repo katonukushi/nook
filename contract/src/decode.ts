@@ -99,6 +99,8 @@ export function decodeSessionSummary(value: unknown, at = "session"): SessionSum
     state: oneOf(SESSION_STATES, obj["state"], `${at}.state`),
     endedWithError: bool(obj, "endedWithError", at),
     updatedAt: date(obj, "updatedAt", at),
+    folder: nullable(obj, "folder", at, str),
+    headless: bool(obj, "headless", at),
   };
 }
 

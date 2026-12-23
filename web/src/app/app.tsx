@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { NookApi, SessionDetail, SessionSummary, Workspace, WorkspaceContext } from "@nook/contract";
 import { findScenario, type MockApi, type ScenarioId } from "../api/mock";
 import { createRefresher, type Refresher } from "../core/refresher";
+import { firstToOpen } from "../core/sessionList";
 import { hashOf, viewFromHash, type View } from "../core/view";
 import { DevPanel } from "../dev/devPanel";
 import { CommandBar } from "../ui/commandBar";
@@ -58,7 +59,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
   const now = useNow();
 
-  const newest = sessions?.find((s) => s.state === "running") ?? sessions?.[0];
+  const newest = sessions === null ? undefined : firstToOpen(sessions);
   /** The newest session at the first look; a newer one must not replace what you are reading. */
   const [first, setFirst] = useState<View | null>(null);
   if (first === null && newest !== undefined) setFirst({ kind: "session", id: newest.id });

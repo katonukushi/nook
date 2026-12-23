@@ -16,8 +16,9 @@ The format is internal to Claude Code and changes between versions: the parser i
 - `<config>` is `CLAUDE_CONFIG_DIR`, or `~/.claude` when it is not set.
 - `<encoded folder>` is the folder Claude Code was **started** in, with every character except letters and digits replaced by `-`.
   `/Users/demo/.cache/my repo` becomes `-Users-demo--cache-my-repo`.
-- The encoding is lossy (`a-b` and `a/b` look the same), so nook never decodes folder names: it encodes its own workspace folder and opens exactly that one.
-  That is what keeps other folders' sessions out (#5).
+- The encoding is lossy (`a-b` and `a/b` look the same), so nook never decodes folder names: it encodes its own workspace folder and opens that one.
+  Names that start with it may be subfolders (#46) or strangers (`traveling-old`): the first `cwd` in a transcript decides.
+- `entrypoint` says how `claude` was started: `cli` in a terminal, `sdk-cli` and other `sdk-…` for `claude -p` and the Agent SDK.
 - The `cwd` field inside a session is not the folder: it follows `cd` during the session, so it differs from the folder in about one session in ten.
 - nook resolves its folder with `realpath` first, as Claude Code does (`/tmp` is `/private/tmp` on macOS).
 

@@ -5,6 +5,9 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import type { SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
+import { plural } from "../core/numbers";
+import { useSwitch } from "../core/preference";
+import { arrange } from "../core/sessionList";
 import { relativeTime } from "../core/time";
 import "./sidebar.css";
 
@@ -34,11 +37,14 @@ function SessionRow(props: {
       type="button"
       class={`row row--${marker}${open ? " row--open" : ""}`}
       aria-current={open ? "page" : undefined}
-      title={session.title}
+      title={session.folder === null ? session.title : `${session.title} (started in ${session.folder}/)`}
       onClick={() => { onOpen(session.id); }}
     >
       <StatusMarker state={marker} />
-      <span class="row__title type-ui-body">{session.title}</span>
+      <span class="row__title type-ui-body">
+        {session.folder !== null && <span class="row__folder type-metadata">{session.folder}/ </span>}
+        {session.title}
+      </span>
       <span class="row__time type-metadata">{relativeTime(session.updatedAt, now)}</span>
     </button>
   );
@@ -61,8 +67,9 @@ export function Sidebar(props: {
 }): JSX.Element {
   const { workspace, sessions, openId, contextOpen, now, onOpen, onContext } = props;
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const visible = sessions.filter((s) => q === "" || s.title.toLowerCase().includes(q));
+  const [showHeadless, setShowHeadless] = useSwitch("headless", false);
+  const { visible, hidden } = arrange(sessions, { query, showHeadless, openId });
+  const headless = sessions.some((s) => s.headless);
 
   return (
     <aside class="sidebar">
@@ -95,7 +102,12 @@ export function Sidebar(props: {
             </section>
           );
         })}
-        {visible.length === 0 && q !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
+        {visible.length === 0 && hidden === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
+        {headless && (hidden > 0 || showHeadless) && (
+          <button type="button" class="headless type-metadata" title="Sessions of claude -p, started by scripts" onClick={() => { setShowHeadless(!showHeadless); }}>
+            {showHeadless ? "Hide headless sessions" : `Show ${plural(hidden, "headless session")}`}
+          </button>
+        )}
       </nav>
       <div class="footer">
         <span class="footer__mark" style={{ background: workspace.color }}>n</span>
