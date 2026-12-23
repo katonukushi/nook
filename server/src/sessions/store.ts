@@ -90,6 +90,8 @@ export interface SessionStore {
   records(): Promise<readonly SessionRecord[]>;
   /** Changes whenever `read(id)` would answer something else. Knows the sessions of the last `list()`. */
   stamps(): ReadonlyMap<SessionId, string>;
+  /** Copies that were not up to date at the last look: still waiting (the session is running) or failed. */
+  behind(): { readonly waiting: number; readonly failed: number };
   /** The backup, when the store has a data folder. */
   readonly backup: Backup | null;
   /** Brings the backup up to date and closes it. */
@@ -165,6 +167,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const readSubagent = createFileReader(options.folder);
   /** The version of each transcript that is in the backup, and when it was copied. A failed copy has no version. */
   const copied = new Map<SessionId, { readonly version: string | null; readonly at: number }>();
+  let behind = { waiting: 0, failed: 0 };
   let stamps: ReadonlyMap<SessionId, string> = new Map();
   const backup = options.dataFolder === null ? null : openBackup({
     dataFolder: options.dataFolder,
@@ -249,6 +252,10 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       const loaded = await load(id, growing(id));
       if (loaded !== null && loaded.parsed.messages.length > 0) all.push({ id, loaded });
     }
+    if (backup !== null) {
+      const old = all.map(({ id, loaded }) => ({ version: copied.get(id)?.version, now: versionOf(loaded) })).filter(({ version, now }) => version !== now);
+      behind = { waiting: old.filter(({ version }) => version !== null).length, failed: old.filter(({ version }) => version === null).length };
+    }
     return all;
   };
 
@@ -256,6 +263,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     projectFolder: dir,
     backup,
     stamps: () => stamps,
+    behind: () => behind,
     async close() {
       if (backup === null) return;
       for (const [id, { version }] of copied) if (version === null) copied.delete(id); // One last try.

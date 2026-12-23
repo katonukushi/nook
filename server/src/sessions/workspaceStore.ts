@@ -21,6 +21,10 @@ export interface WorkspaceStore {
   read(id: SessionId): Promise<SessionDetail | null>;
   /** The sessions started in the folder itself: a subfolder has a context of its own. */
   records(): Promise<readonly SessionRecord[]>;
+  /** Those started in subfolders too, newest first. */
+  allRecords(): Promise<readonly SessionRecord[]>;
+  /** How many sessions of this workspace have a copy, and how many copies were not up to date at the last look. */
+  backedUp(): { readonly sessions: number; readonly waiting: number; readonly failed: number };
   /** Changes whenever `read(id)` would answer something else. Knows the sessions of the last `list()`. */
   stamps(): ReadonlyMap<SessionId, string>;
   close(): Promise<void>;
@@ -146,6 +150,22 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
       return archived;
     },
     records: () => own.records(),
+    async allRecords() {
+      const lists: SessionRecord[] = [];
+      for (const store of await all()) lists.push(...await store.records());
+      return lists.sort((a, b) => newestFirst(a.summary, b.summary));
+    },
+    backedUp() {
+      const ids = new Set<SessionId>();
+      let [waiting, failed] = [0, 0];
+      for (const store of stores.values()) {
+        for (const kept of store.backup?.list() ?? []) ids.add(kept.id);
+        const behind = store.behind();
+        waiting += behind.waiting;
+        failed += behind.failed;
+      }
+      return { sessions: ids.size, waiting, failed };
+    },
     stamps() {
       const stamps = new Map<SessionId, string>();
       for (const store of stores.values()) {

@@ -4,16 +4,18 @@
  */
 import type { JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { NookApi, SessionDetail, SessionSummary, Workspace, WorkspaceContext } from "@nook/contract";
+import type { NookApi, NookSettings, SessionDetail, SessionSummary, Workspace, WorkspaceContext } from "@nook/contract";
 import { findScenario, type MockApi, type ScenarioId } from "../api/mock";
 import { createRefresher, type Refresher } from "../core/refresher";
-import { firstToOpen } from "../core/sessionList";
+import { usePreferences } from "../core/preference";
+import { arrange, firstToOpen } from "../core/sessionList";
 import { hashOf, viewFromHash, type View } from "../core/view";
 import { DevPanel } from "../dev/devPanel";
 import { CommandBar } from "../ui/commandBar";
 import { ContextView } from "../ui/contextView";
 import { Conversation } from "../ui/conversation";
 import { StatusTag } from "../ui/details";
+import { Settings } from "../ui/settings";
 import { Sidebar } from "../ui/sidebar";
 
 export interface AppProps {
@@ -52,6 +54,8 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [sessions, setSessions] = useState<readonly SessionSummary[] | null>(null);
   const [chosen, open] = useView();
   const [detail, setDetail] = useState<SessionDetail | null>(null);
+  const [settings, setSettings] = useState<NookSettings | null>(null);
+  const [preferences, setPreference] = usePreferences();
   const [context, setContext] = useState<WorkspaceContext | null>(null);
   /** Why the workspace could not be read, and why the open view could not: one must not clear the other. */
   const [error, setError] = useState<string | null>(null);
@@ -59,13 +63,15 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
   const now = useNow();
 
-  const newest = sessions === null ? undefined : firstToOpen(sessions);
+  const newest = sessions === null ? undefined
+    : firstToOpen(arrange(sessions, { ...preferences, query: "", openId: null }).visible) ?? firstToOpen(sessions);
   /** The newest session at the first look; a newer one must not replace what you are reading. */
   const [first, setFirst] = useState<View | null>(null);
   if (first === null && newest !== undefined) setFirst({ kind: "session", id: newest.id });
-  const view = sessions?.length === 0 && chosen?.kind !== "context" ? null : chosen ?? first;
+  const view = sessions?.length === 0 && (chosen === null || chosen.kind === "session") ? null : chosen ?? first;
   const openId = view?.kind === "session" ? view.id : null;
   const contextOpen = view?.kind === "context";
+  const settingsOpen = view?.kind === "settings";
 
   /** Reads whatever is on screen again. */
   const refresher = useRef<Refresher | null>(null);
@@ -91,12 +97,15 @@ export function App({ api, mock }: AppProps): JSX.Element {
   }, [api]);
 
   useEffect(() => {
-    if (openId === null && !contextOpen) return undefined;
+    if (openId === null && !contextOpen && !settingsOpen) return undefined;
     let live = true;
     setViewError(null);
     const next = createRefresher(async () => {
       try {
-        if (openId === null) {
+        if (settingsOpen) {
+          const s = await api.getSettings();
+          if (live) setSettings(s);
+        } else if (openId === null) {
           const c = await api.getContext();
           if (live) setContext(c);
         } else {
@@ -109,7 +118,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
     refresher.current = next;
     next.run();
     return () => { live = false; next.stop(); refresher.current = null; };
-  }, [api, openId, contextOpen, scenario]);
+  }, [api, openId, contextOpen, settingsOpen, scenario]);
 
   const chooseScenario = (id: ScenarioId): void => {
     if (mock === undefined) return;
@@ -140,6 +149,9 @@ export function App({ api, mock }: AppProps): JSX.Element {
         />
       );
     }
+    if (view.kind === "settings") {
+      return settings === null ? waiting : <Settings settings={settings} sessions={sessions} preferences={preferences} onPreference={setPreference} />;
+    }
     if (detail?.summary.id !== view.id) return waiting;
     return (
       <>
@@ -148,7 +160,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
           <StatusTag key={detail.summary.id} session={detail} now={now} />
         </header>
         <Conversation key={detail.summary.id} session={detail} />
-        <CommandBar session={detail} />
+        <CommandBar session={detail} resumeFlags={preferences.resumeFlags} />
       </>
     );
   };
@@ -156,7 +168,9 @@ export function App({ api, mock }: AppProps): JSX.Element {
   return (
     <div class="app">
       <Sidebar
-        workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} now={now}
+        workspace={workspace} sessions={sessions} openId={openId} contextOpen={contextOpen} settingsOpen={settingsOpen} now={now}
+        preferences={preferences} onPreference={setPreference}
+        onSettings={() => { open({ kind: "settings" }); }}
         onOpen={(id) => { open({ kind: "session", id }); }}
         onContext={() => { open({ kind: "context", tab: "instructions" }); }}
       />

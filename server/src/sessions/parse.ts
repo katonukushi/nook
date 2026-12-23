@@ -216,7 +216,7 @@ export function createSessionReader(folder: string): SessionReader {
       for (const raw of jsonl.split("\n")) {
         if (raw.trim() === "" || BOOKKEEPING.test(raw)) continue;
         const line = parseJson(raw);
-        if (isRecord(line)) add(line);
+        if (isRecord(line)) add(line); else collector.broken();
       }
     },
     read() {

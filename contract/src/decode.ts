@@ -6,7 +6,7 @@
 import {
   CAPABILITY_KINDS, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
   type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type InstructionFile,
-  type InstructionsCheck, type Message, type MessageId, type ServerEvent, type SessionDetail, type SessionFacts,
+  type InstructionsCheck, type Message, type MessageId, type NookSettings, type ServerEvent, type SessionDetail, type SessionFacts,
   type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type Workspace, type WorkspaceContext,
 } from "./contract.ts";
 
@@ -271,4 +271,36 @@ export function decodeServerEvent(value: unknown, at = "event"): ServerEvent {
     case "sessions.changed": return { type, sessions: list(obj, "sessions", at, decodeSessionSummary) };
     case "session.changed": return { type, id: sessionId(obj, "id", at) };
   }
+}
+
+export function decodeNookSettings(value: unknown, at = "settings"): NookSettings {
+  const obj = record(value, at);
+  const cleanup = record(obj["cleanup"], `${at}.cleanup`);
+  const health = record(obj["health"], `${at}.health`);
+  return {
+    configFolder: str(obj, "configFolder", at),
+    configured: bool(obj, "configured", at),
+    projectFolder: str(obj, "projectFolder", at),
+    transcripts: num(obj, "transcripts", at),
+    registryFolder: str(obj, "registryFolder", at),
+    backup: nullable(obj, "backup", at, (from, key) => {
+      const where = `${at}.${key}`;
+      const backup = record(from[key], where);
+      return {
+        folder: str(backup, "folder", where), bytes: num(backup, "bytes", where),
+        workspaces: num(backup, "workspaces", where), sessions: num(backup, "sessions", where),
+        waiting: num(backup, "waiting", where), failed: num(backup, "failed", where),
+      };
+    }),
+    cleanup: { days: num(cleanup, "days", `${at}.cleanup`), source: nullable(cleanup, "source", `${at}.cleanup`, str) },
+    health: {
+      claudeVersion: nullable(health, "claudeVersion", `${at}.health`, str),
+      lines: num(health, "lines", `${at}.health`),
+      sessions: num(health, "sessions", `${at}.health`),
+      kinds: list(health, "kinds", `${at}.health`, (entry, where) => {
+        const kind = record(entry, where);
+        return { kind: str(kind, "kind", where), count: num(kind, "count", where) };
+      }),
+    },
+  };
 }

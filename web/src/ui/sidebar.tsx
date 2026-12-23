@@ -6,9 +6,11 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 import type { SessionId, SessionState, SessionSummary, Workspace } from "@nook/contract";
 import { plural } from "../core/numbers";
-import { useSwitch } from "../core/preference";
+import type { Preferences } from "../core/preference";
 import { arrange } from "../core/sessionList";
 import { relativeTime } from "../core/time";
+import { useCopy } from "./copyButton";
+import { SettingsIcon } from "./icons";
 import "./sidebar.css";
 
 /** The three states, plus the marker for "ended with an error". */
@@ -50,6 +52,15 @@ function SessionRow(props: {
   );
 }
 
+function CopyPath({ path }: { readonly path: string }): JSX.Element {
+  const [state, copy] = useCopy(path);
+  return (
+    <button type="button" class={`footer__path type-metadata${state === "copied" ? " footer__path--copied" : ""}`} title={`Copy ${path}`} onClick={copy}>
+      {state === "copied" ? "Copied" : state === "failed" ? "Not copied" : path}
+    </button>
+  );
+}
+
 const GROUPS: readonly { readonly label: string; readonly state: SessionState }[] = [
   { label: "Running", state: "running" },
   { label: "Earlier", state: "ended" },
@@ -63,12 +74,16 @@ export function Sidebar(props: {
   readonly contextOpen: boolean;
   readonly now: number;
   readonly onOpen: (id: SessionId) => void;
+  readonly settingsOpen: boolean;
+  readonly preferences: Preferences;
+  readonly onPreference: (change: Partial<Preferences>) => void;
   readonly onContext: () => void;
+  readonly onSettings: () => void;
 }): JSX.Element {
-  const { workspace, sessions, openId, contextOpen, now, onOpen, onContext } = props;
+  const { workspace, sessions, openId, contextOpen, now, settingsOpen, preferences, onPreference, onOpen, onContext, onSettings } = props;
   const [query, setQuery] = useState("");
-  const [showHeadless, setShowHeadless] = useSwitch("headless", false);
-  const { visible, hidden } = arrange(sessions, { query, showHeadless, openId });
+  const { showHeadless, showSubfolders } = preferences;
+  const { visible, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId });
   const headless = sessions.some((s) => s.headless);
 
   return (
@@ -104,7 +119,7 @@ export function Sidebar(props: {
         })}
         {visible.length === 0 && hidden === 0 && query.trim() !== "" && <p class="empty-search type-ui-body">No sessions match.</p>}
         {headless && (hidden > 0 || showHeadless) && (
-          <button type="button" class="headless type-metadata" title="Sessions of claude -p, started by scripts" onClick={() => { setShowHeadless(!showHeadless); }}>
+          <button type="button" class="headless type-metadata" title="Sessions of claude -p, started by scripts" onClick={() => { onPreference({ showHeadless: !showHeadless }); }}>
             {showHeadless ? "Hide headless sessions" : `Show ${plural(hidden, "headless session")}`}
           </button>
         )}
@@ -113,8 +128,11 @@ export function Sidebar(props: {
         <span class="footer__mark" style={{ background: workspace.color }}>n</span>
         <span class="footer__text">
           <span class="type-ui-emphasis">nook</span>
-          <span class="footer__path type-metadata" title={workspace.path}>{workspace.path}</span>
+          <CopyPath path={workspace.path} />
         </span>
+        <button type="button" class={`gear${settingsOpen ? " gear--open" : ""}`} aria-label="Settings" title="Settings" aria-current={settingsOpen ? "page" : undefined} onClick={onSettings}>
+          <SettingsIcon />
+        </button>
       </div>
     </aside>
   );

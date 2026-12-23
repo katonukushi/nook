@@ -243,6 +243,48 @@ export interface WorkspaceContext {
   readonly hints: readonly string[];
 }
 
+// ---------- Settings: what nook reads and keeps ----------
+
+/** How long Claude Code keeps transcripts; `source` is the settings file that says so, null for its default. */
+export interface CleanupSetting {
+  readonly days: number;
+  readonly source: string | null;
+}
+
+/** Lines nook did not understand, in this workspace: kinds and counts, never content. */
+export interface ReadingHealth {
+  /** Claude Code's version in the newest transcript. */
+  readonly claudeVersion: string | null;
+  readonly lines: number;
+  readonly sessions: number;
+  readonly kinds: readonly { readonly kind: string; readonly count: number }[];
+}
+
+export interface NookSettings {
+  /** Claude Code's config folder. */
+  readonly configFolder: string;
+  /** `CLAUDE_CONFIG_DIR` names it; otherwise it is the default. */
+  readonly configured: boolean;
+  readonly projectFolder: string;
+  /** Sessions with a transcript in the project folder. */
+  readonly transcripts: number;
+  readonly registryFolder: string;
+  readonly backup: {
+    readonly folder: string;
+    /** Of the whole data folder, for every workspace. */
+    readonly bytes: number;
+    readonly workspaces: number;
+    /** Sessions of this workspace that have a copy. */
+    readonly sessions: number;
+    /** Running sessions that wrote something since their last copy. */
+    readonly waiting: number;
+    /** Sessions whose newest copy failed. */
+    readonly failed: number;
+  } | null;
+  readonly cleanup: CleanupSetting;
+  readonly health: ReadingHealth;
+}
+
 // ---------- Events: what changed on disk ----------
 
 export type ServerEvent =
@@ -257,6 +299,7 @@ export interface NookApi {
   listSessions(): Promise<readonly SessionSummary[]>;
   getSession(id: SessionId): Promise<SessionDetail>;
   getContext(): Promise<WorkspaceContext>;
+  getSettings(): Promise<NookSettings>;
   /** Returns a function that stops listening. `onReconnect` runs when a lost connection is back. */
   subscribe(listener: (event: ServerEvent) => void, onReconnect?: () => void): () => void;
 }
