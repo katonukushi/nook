@@ -207,11 +207,11 @@ export function isSubagentFile(name: string): boolean {
 const [BEFORE, AFTER] = [24, 120];
 const charsOf = (text: string): readonly string[] => Array.from(new Intl.Segmenter().segment(text), (part) => part.segment);
 function endOf(text: string): string {
-  const chars = charsOf(text);
+  const chars = charsOf(text.slice(-1000)); // Splitting a word of a megabyte takes long.
   return chars.length <= BEFORE + 1 ? text : `…${chars.slice(-BEFORE).join("")}`;
 }
 function startOf(text: string): string {
-  const chars = charsOf(text);
+  const chars = charsOf(text.slice(0, 1000));
   return chars.length <= AFTER + 1 ? text : `${chars.slice(0, AFTER).join("")}…`;
 }
 
