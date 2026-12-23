@@ -232,6 +232,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     stamps: () => stamps,
     async close() {
       if (backup === null) return;
+      for (const [id, { version }] of copied) if (version === null) copied.delete(id); // One last try.
       await loadAll(() => false); // What a running session wrote since its last copy.
       backup.close();
     },

@@ -1,7 +1,7 @@
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeSessionDetail, decodeSessionList, parseSessionId } from "@nook/contract";
 import { parseSession } from "../sessions/parse.ts";
 import { createSessionStore, describeTranscript, encodeProjectFolder } from "../sessions/store.ts";
@@ -217,6 +217,19 @@ describe("backup (#11)", () => {
 });
 
 describe("session store with a backup (#11)", () => {
+  it("tries a copy that failed again when nook stops", async () => {
+    await writeFile(transcript(ID), prompt("p1", "Plan a trip."));
+    const store = createSessionStore({ folder: FOLDER, displayPath: "~/t", configFolder: config, dataFolder: data, registry: { read: () => Promise.resolve(new Map()) } });
+    const folder = store.backup?.folder ?? "";
+    await rm(folder, { recursive: true });
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    await store.list();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+    await mkdir(folder);
+    await store.close();
+    expect(await readFile(join(folder, `${ID}.jsonl`), "utf8")).toBe(prompt("p1", "Plan a trip."));
+  });
   it("backs up what it reads and lists a deleted transcript as archived", async () => {
     await writeFile(transcript(ID), prompt("p1", "Plan a trip to Lisbon.") + reply("a2", "p1", "Alfama first."));
     await writeFile(transcript(OTHER), prompt("p1", "Book trains."));

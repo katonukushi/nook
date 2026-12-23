@@ -28,7 +28,7 @@ describe("frictionOf (docs/session-format.md, tool results)", () => {
     const line = { permissionDecision: { decision: "accept", source: "user_temporary", reasonType: "mode" } };
     expect(of(line, bash("cd ~/x && git add a.md"))).toEqual([["asked", "git add", '{"permissions":{"allow":["Bash(git add *)"]}}']]);
     expect(of(line, bash("just test"))).toEqual([["asked", "just test", '{"permissions":{"allow":["Bash(just test)"]}}']]);
-    expect(of(line, { name: "mcp__figma__get", input: {} })).toEqual([["asked", "mcp__figma__get", '{"permissions":{"allow":["mcp__figma__get"]}}']]);
+    expect(of(line, { name: "mcp__figma__get_file", input: {} })).toEqual([["asked", "mcp__figma__get_file", '{"permissions":{"allow":["mcp__figma__get_file"]}}']]);
   });
   it("never suggests a rule for a program that can run anything, or past a safety check", () => {
     const line = { permissionDecision: { decision: "accept", source: "user_temporary" } };
@@ -44,18 +44,18 @@ describe("frictionOf (docs/session-format.md, tool results)", () => {
     const line = { permissionDecision: { decision: "accept", source: "user_temporary" } };
     expect(of(line, bash(command))[0]?.[2]).toBeNull();
   });
-  it("suggests no MCP tool that runs code or deletes", () => {
+  it("suggests only MCP tools that say they read", () => {
     const line = { permissionDecision: { decision: "accept", source: "user_temporary" } };
-    for (const name of ["mcp__browser__javascript_tool", "mcp__db__execute_sql", "mcp__drive__delete_file"]) expect(of(line, { name, input: {} })[0]?.[2]).toBeNull();
+    for (const name of ["mcp__browser__javascript_tool", "mcp__db__execute_sql", "mcp__drive__delete_file", "mcp__desktop-commander__start_process", "mcp__shell__start", "mcp__repl__python", "mcp__figma__use_figma", "mcp__pg__drop_table", "mcp__x__get_and_run", "mcp__x__getaway", "mcp__x"]) expect(of(line, { name, input: {} })[0]?.[2]).toBeNull();
   });
-  it("never opens your home folder, hidden folders or system folders for writing", () => {
+  it("suggests writing to one file only, never to a folder, hidden files or programs", () => {
     const fix = (path: string): string | null | undefined => of({ sandboxed: true, cwd: "/w" }, bash("x"), `x: ${path}: Operation not permitted`)[0]?.[2];
     const home = homedir();
     for (const path of [
-      `${home}/.zshrc`, "~/.zshrc", `${home}/notes.txt`, `${home}/Documents/a.txt`, `${home}/.config/x/y`, `${home}/Library/LaunchAgents/a/b.plist`,
-      "/etc/hosts", "/usr/local/bin/x", "/opt/homebrew/bin/x", "/Users/a", "/tmp/x", `${home}/a/b/../../.zshrc`, `${home}/a/b/.git/config`,
+      `${home}/.zshrc`, "~/.zshrc", `${home}/.config/x/y`, `${home}/Library/LaunchAgents/a/b.plist`,
+      "/etc/hosts", "/usr/local/bin/x", "/opt/homebrew/bin/x", "/Users/a", "/tmp/x", "/opt/homebrew/x", "/opt/homebrew/bin/a.sh", `${home}/library/LaunchAgents/x.plist`, `${home}/Developer/projects`, `${home}/Developer/projects/x`, `${home}/Developer/projects/x.git`, `${home}/a/b/../../.zshrc`, `${home}/a/b/.git/config`,
     ]) expect(fix(path), path).toBeNull();
-    expect(fix(`${home}/Documents/trip/a.txt`)).toBe(JSON.stringify({ sandbox: { filesystem: { allowWrite: [`${home}/Documents/trip`] } } }));
+    expect(fix(`${home}/Documents/trip/a.txt`)).toBe(JSON.stringify({ sandbox: { filesystem: { allowWrite: [`${home}/Documents/trip/a.txt`] } } }));
   });
   it("does not count questions Claude asked you", () => {
     expect(of({ permissionDecision: { decision: "accept", source: "user_temporary" } }, { name: "AskUserQuestion", input: {} })).toEqual([]);
@@ -78,7 +78,7 @@ describe("frictionOf (docs/session-format.md, tool results)", () => {
   it("recognises a write the sandbox denied, only inside the sandbox, and protects .git", () => {
     const output = "touch: /opt/data/x.txt: Operation not permitted";
     expect(of({ sandboxed: true, cwd: "/w" }, bash("touch /opt/data/x.txt"), output)).toEqual([
-      ["sandbox", "/opt/data/x.txt", '{"sandbox":{"filesystem":{"allowWrite":["/opt/data"]}}}'],
+      ["sandbox", "/opt/data/x.txt", '{"sandbox":{"filesystem":{"allowWrite":["/opt/data/x.txt"]}}}'],
     ]);
     expect(of({}, bash("touch /opt/data/x.txt"), output)).toEqual([]);
     expect(of({ sandboxed: true, cwd: "/w" }, bash("x"), "x: .git/config: Operation not permitted")).toEqual([["sandbox", "/w/.git/config", null]]);

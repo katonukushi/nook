@@ -4,7 +4,7 @@
  * `permissionDecision`, `sandboxed`, `sandboxViolations`.
  */
 import { homedir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import type { FrictionCause } from "@nook/contract";
 import { isRecord, records, text, type Json } from "../json.ts";
 
@@ -71,11 +71,12 @@ const ASKS_YOU = new Set(["AskUserQuestion", "ExitPlanMode"]);
 const ANY_ARGUMENTS = /^(git (?:add|commit))(?: |$)/;
 /** The project's own checks, only exactly as you approved them. */
 const EXACTLY = /^(?:just|npm|pnpm|yarn|npm run|pnpm run|yarn run|cargo|go) (?:test|check|lint|typecheck|build|fmt|format|clippy|vet)$/;
-const RISKY_TOOL = /exec|eval|shell|bash|terminal|command|script|run|delete|remove|trash|merge|send|deploy/i;
+/** An MCP tool that says it only reads; `get_and_run` does not. */
+const READS = /^(?:get|list|search|read)(?:[_-]|[A-Z]|$)(?!.*(?:and|run|exec|eval))/;
 
 function allowRule(call: ToolCall): string | null {
   const allow = (rule: string): string => JSON.stringify({ permissions: { allow: [rule] } });
-  if (call.name.startsWith("mcp__")) return RISKY_TOOL.test(call.name.split("__").slice(2).join("__")) ? null : allow(call.name);
+  if (call.name.startsWith("mcp__")) return READS.test(call.name.split("__").slice(2).join("__")) ? allow(call.name) : null;
   if (call.name !== "Bash") return null;
   const command = (text(call.input, "command") ?? "").trim().replace(LEADING_CD, "");
   if (/[;&|`$<>\n]/.test(command)) return null; // More than one command: a rule for the first would not help.
@@ -84,13 +85,12 @@ function allowRule(call: ToolCall): string | null {
   return EXACTLY.test(command) ? allow(`Bash(${command})`) : null;
 }
 
-/** Whether a folder is small enough to open for writing: two levels below home (or /opt, /tmp), nothing hidden, no programs. */
-function isNarrow(folder: string): boolean {
-  const home = homedir();
-  const root = [home, "/opt", "/tmp", "/private/tmp"].find((r) => folder.startsWith(`${r}/`));
+/** Whether a path is one ordinary file below home, /opt or /tmp: visible, and no program. A folder could hold every repo. */
+function isPlainFile(path: string): boolean {
+  const root = [homedir(), "/opt", "/tmp", "/private/tmp"].find((r) => path.startsWith(`${r}/`));
   if (root === undefined) return false;
-  const parts = folder.slice(root.length + 1).split("/");
-  return parts.length >= (root === "/opt" ? 1 : 2) && parts[0] !== "Library" && !parts.some((p) => p.startsWith(".") || /^s?bin$/.test(p));
+  const parts = path.slice(root.length + 1).toLowerCase().split("/"); // macOS does not tell Library from library.
+  return /\.(?!app$|git$)[a-z0-9]+$/.test(parts.at(-1) ?? "") && parts[0] !== "library" && !parts.some((p) => p.startsWith(".") || /^s?bin$/.test(p));
 }
 
 function decided(decision: Json, call: ToolCall): Friction | null {
@@ -126,11 +126,10 @@ function deniedWrite(output: string, cwd: string): Friction | null {
   const path = /([^\s'":]+)['"]?: Operation not permitted/.exec(output)?.[1] ?? /Operation not permitted: '([^']+)'/.exec(output)?.[1];
   if (path === undefined) return null;
   const full = path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : resolve(cwd, path);
-  const folder = dirname(full);
   return {
     cause: "sandbox", subject: full,
     reason: `Probably the sandbox: not permitted to change ${path}`,
-    fix: isNarrow(folder) ? JSON.stringify({ sandbox: { filesystem: { allowWrite: [folder] } } }) : null,
+    fix: isPlainFile(full) ? JSON.stringify({ sandbox: { filesystem: { allowWrite: [full] } } }) : null,
   };
 }
 
