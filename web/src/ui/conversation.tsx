@@ -248,11 +248,19 @@ export function Conversation({ session, now, jump = null, onCurrent, children }:
   }, [messages, first]);
 
   useEffect(() => {
-    const measure = (): void => { measurePrompts(scroller.current?.querySelectorAll(".prompt") ?? []); };
-    // The window, or the details panel next to it.
-    const observer = new ResizeObserver(measure);
-    if (scroller.current !== null) observer.observe(scroller.current);
-    return () => { observer.disconnect(); };
+    const el = scroller.current;
+    if (el === null) return undefined;
+    const stick = (): void => { if (atBottom.current) el.scrollTop = el.scrollHeight; };
+    let frame = 0;
+    // The window, or the details panel next to it: the text gets longer or shorter, and whoever was at the end stays there.
+    const observer = new ResizeObserver(() => {
+      stick();
+      cancelAnimationFrame(frame);
+      // Not at once: a button that comes or goes can change the width again, which the browser reports as a loop.
+      frame = requestAnimationFrame(() => { measurePrompts(el.querySelectorAll(".prompt")); stick(); });
+    });
+    observer.observe(el);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
 
   const prompts = useRef(new Map<MessageId, HTMLElement>());
