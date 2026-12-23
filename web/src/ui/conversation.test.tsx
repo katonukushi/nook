@@ -69,7 +69,11 @@ describe("the log", () => {
     Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => height });
     onTestFinished(() => { globalThis.ResizeObserver = before; Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight"); });
     const el = (await sample("running")).querySelector(".conversation");
+    resized();
     height = 1400;
+    // The browser tells of the scroll before the new size.
+    if (el !== null) Object.defineProperty(el, "clientWidth", { configurable: true, value: 500 });
+    el?.dispatchEvent(new Event("scroll"));
     resized();
     expect(el?.scrollTop).toBe(1400);
     if (el !== null) el.scrollTop = 200;
