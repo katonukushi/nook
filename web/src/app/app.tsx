@@ -11,11 +11,9 @@ import { usePreferences } from "../core/preference";
 import { arrange, firstToOpen } from "../core/sessionList";
 import { hashOf, viewFromHash, type View } from "../core/view";
 import { DevPanel } from "../dev/devPanel";
-import { CommandBar } from "../ui/commandBar";
 import { ContextView } from "../ui/contextView";
 import { useTabTitle } from "../core/waiting";
-import { Conversation } from "../ui/conversation";
-import { StatusTag } from "../ui/details";
+import { SessionView } from "../ui/sessionView";
 import { Settings } from "../ui/settings";
 import { Sidebar } from "../ui/sidebar";
 
@@ -62,6 +60,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [scenario, setScenario] = useState<ScenarioId | null>(mock === undefined ? null : mock.scenario());
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const now = useNow();
   useTabTitle(workspace?.name ?? null, sessions);
 
@@ -161,14 +160,10 @@ export function App({ api, mock }: AppProps): JSX.Element {
     }
     if (detail?.summary.id !== view.id) return waiting;
     return (
-      <>
-        <header class="header">
-          <h1 class="header__title type-title" title={detail.summary.title}>{detail.summary.title}</h1>
-          <StatusTag key={detail.summary.id} session={detail} now={now} />
-        </header>
-        <Conversation key={detail.summary.id} session={detail} now={now} />
-        <CommandBar session={detail} resumeFlags={preferences.resumeFlags} />
-      </>
+      <SessionView
+        key={detail.summary.id} session={detail} workspace={workspace} now={now} resumeFlags={preferences.resumeFlags}
+        detailsOpen={detailsOpen} onDetails={setDetailsOpen}
+      />
     );
   };
 

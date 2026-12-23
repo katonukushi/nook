@@ -4,6 +4,7 @@ import { act } from "preact/test-utils";
 import { beforeEach, expect, it, vi } from "vitest";
 import { parseSessionId, type ProcessStatus, type SessionSummary } from "@nook/contract";
 import { useTabTitle } from "./waiting";
+import { testRoot } from "../testRoot";
 
 const s = (n: number, status: ProcessStatus | null, headless = false): SessionSummary => ({
   id: parseSessionId(`3b9e2f1a-7c4d-4e8b-9a6f-${String(n).padStart(12, "0")}`),
@@ -12,7 +13,7 @@ const s = (n: number, status: ProcessStatus | null, headless = false): SessionSu
 let hidden = false;
 const look = (away: boolean): void => { hidden = away; document.dispatchEvent(new Event("visibilitychange")); };
 const open = (): ((sessions: readonly SessionSummary[]) => Promise<void>) => {
-  const root = document.createElement("div");
+  const root = testRoot();
   function Tab({ sessions }: { readonly sessions: readonly SessionSummary[] }): null { useTabTitle("traveling", sessions); return null; }
   return (sessions) => act(() => { render(h(Tab, { sessions }), root); });
 };

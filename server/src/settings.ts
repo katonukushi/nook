@@ -28,7 +28,8 @@ const MANAGED_FILE = process.platform === "darwin" ? "/Library/Application Suppo
 /** Claude Code's default for `cleanupPeriodDays`. */
 const DEFAULT_DAYS = 30;
 
-async function cleanup(options: SettingsOptions): Promise<CleanupSetting> {
+/** Claude Code's `cleanupPeriodDays` for a folder, and the file that sets it. */
+export async function cleanup(options: Pick<SettingsOptions, "folder" | "configFolder" | "display" | "managedFile">): Promise<CleanupSetting> {
   const { folder, configFolder, display, managedFile = MANAGED_FILE } = options;
   // Local settings live at the root of the repository, unless that is the home folder; older versions left them in the start folder.
   const root = await repositoryRoot(folder);

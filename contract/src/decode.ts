@@ -4,9 +4,9 @@
  * rest of the app can trust the contract types without casts.
  */
 import {
-  CAPABILITY_KINDS, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
+  CAPABILITY_KINDS, COPY_STATES, FILE_SCOPES, FILE_STATUSES, FRICTION_CAUSES, PROCESS_STATUSES, SESSION_STATES, isMessageId, isSessionId,
   type ActivityStep, type Capability, type ContextPart, type DiffLine, type FrictionGroup, type InstructionFile,
-  type InstructionsCheck, type Message, type MessageId, type NookSettings, type SearchHit, type ServerEvent, type SessionDetail, type SessionFacts,
+  type InstructionsCheck, type Kept, type Message, type MessageId, type NookSettings, type SearchHit, type ServerEvent, type SessionDetail, type SessionFacts,
   type SessionId, type SessionProcess, type SessionRef, type SessionSummary, type Workspace, type WorkspaceContext,
 } from "./contract.ts";
 
@@ -170,6 +170,11 @@ function decodeFacts(value: unknown, at: string): SessionFacts {
   };
 }
 
+function decodeKept(value: unknown, at: string): Kept {
+  const obj = record(value, at);
+  return { transcriptUntil: nullable(obj, "transcriptUntil", at, date), copy: oneOf(COPY_STATES, obj["copy"], `${at}.copy`) };
+}
+
 export function decodeSessionDetail(value: unknown, at = "session"): SessionDetail {
   const obj = record(value, at);
   return {
@@ -177,6 +182,7 @@ export function decodeSessionDetail(value: unknown, at = "session"): SessionDeta
     messages: list(obj, "messages", at, decodeMessage),
     process: nullable(obj, "process", at, decodeProcess),
     facts: decodeFacts(obj["facts"], `${at}.facts`),
+    kept: decodeKept(obj["kept"], `${at}.kept`),
     resumeCommand: str(obj, "resumeCommand", at),
     restoreCommand: nullable(obj, "restoreCommand", at, str),
   };

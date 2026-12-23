@@ -11,7 +11,7 @@ import { describeContext } from "./context/report.ts";
 import { startLive } from "./live.ts";
 import { createGate } from "./security.ts";
 import { createRegistry } from "./sessions/registry.ts";
-import { describeSettings } from "./settings.ts";
+import { cleanup, describeSettings } from "./settings.ts";
 import { encodeProjectFolder } from "./sessions/store.ts";
 import { createWorkspaceStore } from "./sessions/workspaceStore.ts";
 import { readStatic } from "./static.ts";
@@ -64,6 +64,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
   const store = createWorkspaceStore({
     folder: options.folder, display: displayPath, configFolder: options.configFolder, dataFolder: options.dataFolder,
     registry: createRegistry(options.configFolder, displayPath),
+    cleanupDays: async () => (await cleanup({ folder: options.folder, configFolder: options.configFolder, display: displayPath })).days,
   });
 
   const broadcast = (event: ServerEvent): void => {

@@ -24,20 +24,28 @@ try {
   for (const { id } of SCENARIOS) {
     await page.goto(`${base}?scenario=${id}`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
-    await page.locator(".header, .conversation--empty").first().waitFor();
+    await page.locator(".toolbar, .conversation--empty").first().waitFor();
     await page.screenshot({ path: `${out}/${id}.png` });
     console.log(`${out}/${id}.png`);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.screenshot({ path: `${out}/${id}-dark.png` });
     await page.emulateMedia({ colorScheme: "light" });
     if (id === "ended") {
+      await page.keyboard.press("Meta+i");
+      await page.locator(".details").waitFor();
+      await page.screenshot({ path: `${out}/details.png` });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.screenshot({ path: `${out}/details-dark.png` });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.keyboard.press("Escape");
+      console.log(`${out}/details.png`);
       await page.locator(".search").fill("notes");
       await page.locator(".row__snippet").first().waitFor();
       await page.screenshot({ path: `${out}/search.png` });
       console.log(`${out}/search.png`);
     }
     if (id === "running") {
-      // The states behind a click: background activity with a diff and output, and the session details.
+      // The states behind a click: background activity with a diff and output.
       await page.locator(".activity__summary").click();
       for (const row of await page.locator(".step--button").all()) await row.click();
       await page.locator(".conversation").evaluate((el) => { el.scrollTop = 0; });
@@ -45,9 +53,7 @@ try {
       await page.emulateMedia({ colorScheme: "dark" });
       await page.screenshot({ path: `${out}/activity-dark.png` });
       await page.emulateMedia({ colorScheme: "light" });
-      await page.locator(".tag").click();
-      await page.screenshot({ path: `${out}/details.png` });
-      console.log(`${out}/activity.png, ${out}/details.png`);
+      console.log(`${out}/activity.png`);
     }
   }
 } finally {

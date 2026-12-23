@@ -8,6 +8,7 @@ import type { NookSettings, SessionSummary } from "@nook/contract";
 import { bytes, plural } from "../core/numbers";
 import { withFlags, type Preferences } from "../core/preference";
 import { CopyButton } from "./copyButton";
+import { Toolbar } from "./toolbar";
 import "./settings.css";
 
 const YEAR = 365;
@@ -84,10 +85,7 @@ export function Settings(props: {
   const headless = sessions.filter((s) => s.headless).length;
   return (
     <>
-      <header class="header">
-        <h1 class="header__title type-title">Settings</h1>
-        <span class="header__note type-caption">nook on this computer · one person, no accounts · only on 127.0.0.1</span>
-      </header>
+      <Toolbar title="Settings" note="nook on this computer · one person, no accounts · only on 127.0.0.1" />
       <div class="settings">
         <div class="settings__column">
           <Card title="Where nook reads" note="nook only reads these. If the list looks wrong, look here first.">
@@ -112,7 +110,7 @@ export function Settings(props: {
           </Card>
         </div>
         <div class="settings__column">
-          <Card title="Resume command" note="Flags you always start with. The command bar adds them to what it copies.">
+          <Card title="Resume command" note="Flags you always start with. nook adds them to the command it copies.">
             <input
               class="field type-code" type="text" placeholder="--permission-mode plan" aria-label="Flags for the resume command" spellcheck={false}
               value={preferences.resumeFlags} onInput={(e) => { onPreference({ resumeFlags: e.currentTarget.value }); }}

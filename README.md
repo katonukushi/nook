@@ -16,8 +16,8 @@ Words used across the project (running, ended, archived, resume, restore): [`doc
 | Where | What |
 |---|---|
 | **Sidebar** | Every session of the folder: running, ended, ended with an error, archived from nook's backup |
-| **Session** | The conversation, live while it runs; what Claude read, edited (with diffs) and ran (with output), and which steps were stopped. The status tag opens the details: model, tokens, process, transcript |
-| **Command bar** | The command that continues the session in your terminal |
+| **Session** | The conversation, live while it runs; what Claude read, edited (with diffs) and ran (with output), and which steps were stopped. The details panel (⌘I) has the model, tokens, how long the transcript is kept, the files changed and the prompts to jump to |
+| **Dock** | The command that continues the session in your terminal |
 | **Instructions** (click the workspace name) | Every `CLAUDE.md`, `AGENTS.md`, rule and memory Claude reads here, in load order, and the ones it skips, with the reason. Checked against what Claude Code recorded in the newest session |
 | **Skills & tools** | What fills the context at the start, and which skills, MCP servers, tools and subagents are offered but never used |
 | **Permissions & sandbox** | What the sandbox, rules, auto mode or you stopped, where Claude waited for you, which programs are missing, and the setting that would help |

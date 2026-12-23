@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseMessageId, type Message, type SessionDetail } from "@nook/contract";
 import { createMockApi, SCENARIOS } from "../api/mock";
 import { Conversation } from "./conversation";
+import { testRoot } from "../testRoot";
 
 const NOW = Date.now();
 async function sample(id: "running" | "waiting" | "failed", messages?: readonly Message[]): Promise<HTMLElement> {
   const view = SCENARIOS.find((s) => s.id === id)?.view;
   if (view?.kind !== "session") throw new Error("not a session");
   const detail: SessionDetail = await createMockApi(id, 0).getSession(view.id);
-  const root = document.createElement("div");
+  const root = testRoot();
   void act(() => { render(<Conversation session={messages === undefined ? detail : { ...detail, messages }} now={NOW} />, root); });
   return root;
 }

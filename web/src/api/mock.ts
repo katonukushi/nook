@@ -74,6 +74,16 @@ const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, 
   ]],
   [ids.packing, [
     user("u1", "Make a carry-on packing list for 6 days, mild weather.", 26 * HOUR + 38 * MINUTE),
+    {
+      kind: "activity", id: m("a1"), steps: [
+        { kind: "read", path: "notes/preferences.md", blocked: null },
+        {
+          kind: "edit", path: "lists/carry-on.md", blocked: null,
+          diff: [{ kind: "context", text: "## Clothes" }, { kind: "remove", text: "- 6 shirts" }, { kind: "add", text: "- 4 shirts, wash once" }, { kind: "add", text: "- 1 light jacket" }],
+        },
+        { kind: "command", command: "grep -c '\\[ \\]' lists/carry-on.md", blocked: null, exitCode: 0, output: "9", hiddenLines: 0 },
+      ],
+    },
     { kind: "assistant", id: m("r1"), text: "## Carry-on, 6 days\n\nLayers for 12 to 18 °C. Everything fits a 40-litre bag:\n\n| What | How many | Weight |\n|---|---:|---:|\n| Shirts | 4 | 0.8 kg |\n| Light jacket | 1 | 0.4 kg |\n| Shoes, *already broken in* | 1 | 0.7 kg |\n\n1. Roll the shirts\n2. Put chargers on top\n   - one for the phone\n   - one adapter\n\n```sh\ncat lists/carry-on.md | grep \"[ ]\"\n```\n\n> Liquids: 100 ml each, see [the EU rules](https://europa.eu/youreurope/).\n\nThe list is in `lists/carry-on.md`." },
   ]],
   [ids.budget, [
@@ -167,8 +177,11 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
       process: summary.status !== null ? { pid: id === ids.lisbon ? 48213 : 47902, status: summary.status, startedAt, folder: workspace.path } : null,
       facts: {
         startedAt, bytes: 86_016, models: ["claude-opus-5-6"], tokens: { input: 3_000, output: 3_200, cacheRead: 380_000, cacheWrite: 38_000 },
-        contextTokens: 41_000, compactions: 0, toolCalls: id === ids.lisbon ? 5 : 2, blockedCalls: id === ids.lisbon ? 1 : 0, claudeVersion: "2.1.357",
+        contextTokens: 41_000, compactions: 0, toolCalls: id === ids.lisbon ? 5 : id === ids.packing ? 3 : 2, blockedCalls: id === ids.lisbon ? 1 : 0, claudeVersion: "2.1.357",
       },
+      kept: summary.state === "archived"
+        ? { transcriptUntil: null, copy: "only" }
+        : { transcriptUntil: new Date(Date.parse(summary.updatedAt) + 30 * DAY).toISOString(), copy: summary.state === "running" ? "behind" : "current" },
       resumeCommand: `cd ${workspace.path} && claude --resume ${id}`,
       restoreCommand: summary.state === "archived" ? `nook restore ${id}` : null,
     };

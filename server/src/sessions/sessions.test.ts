@@ -220,6 +220,30 @@ describe("reading while something else reads", () => {
     await store.close();
     await rm(config, { recursive: true });
   });
+  it("says when Claude Code's cleanup may delete a transcript, and whether nook has a copy (#10)", async () => {
+    const config = await mkdtemp(join(tmpdir(), "nook-kept-"));
+    const dir = join(config, "projects", encodeProjectFolder(FOLDER));
+    const file = join(dir, `${ID}.jsonl`);
+    await mkdir(dir, { recursive: true });
+    await writeFile(file, prompt("p1", "hi"));
+    await utimes(file, new Date("2026-03-02T09:00:00.000Z"), new Date("2026-03-02T09:00:00.000Z"));
+    let days = 30;
+    const open = (dataFolder: string | null): ReturnType<typeof createSessionStore> => createSessionStore({
+      folder: FOLDER, displayPath: FOLDER, configFolder: config, dataFolder, registry: { read: () => Promise.resolve(new Map()) }, cleanupDays: () => Promise.resolve(days),
+    });
+    const bare = open(null);
+    expect((await bare.read(ID))?.kept).toEqual({ transcriptUntil: "2026-04-01T09:00:00.000Z", copy: "off" });
+    days = Number.MAX_SAFE_INTEGER;
+    expect((await bare.read(ID))?.kept.transcriptUntil).toBeNull();
+    await bare.close();
+    days = 30;
+    const store = open(join(config, "data"));
+    expect((await store.read(ID))?.kept.copy).toBe("current");
+    await rm(file);
+    expect((await store.read(ID))?.kept).toEqual({ transcriptUntil: null, copy: "only" });
+    await store.close();
+    await rm(config, { recursive: true });
+  });
   it("survives a registry entry with an impossible time", async () => {
     const config = await mkdtemp(join(tmpdir(), "nook-registry-"));
     await mkdir(join(config, "sessions"));

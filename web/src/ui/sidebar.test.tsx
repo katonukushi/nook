@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { parseSessionId, type SessionSummary } from "@nook/contract";
 import { createMockApi } from "../api/mock";
 import { letterOf, Sidebar } from "./sidebar";
+import { testRoot } from "../testRoot";
 
 const NOW = Date.parse("2026-12-20T12:00:00Z");
 const summary = (n: number, rest: Partial<SessionSummary>): SessionSummary => ({
@@ -13,7 +14,7 @@ const summary = (n: number, rest: Partial<SessionSummary>): SessionSummary => ({
 });
 
 function draw(sessions: readonly SessionSummary[], hints: number | null = null): HTMLElement {
-  const root = document.createElement("div");
+  const root = testRoot();
   const none = (): void => undefined;
   void act(() => {
     render(

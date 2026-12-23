@@ -1,0 +1,13 @@
+/* Figma: Button, 32 px. Secondary; `--primary` is the one main action of a screen, in the dock. */
+.copy {
+  flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4);
+  height: 32px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-window);
+  white-space: nowrap;
+}
+.copy:hover { background: var(--surface-hover); }
+.copy--primary, .copy--primary:hover { border-color: var(--action-fill); background: var(--action-fill); color: var(--action-text); }

@@ -5,9 +5,10 @@ import { splitComments } from "./instructions";
 import { RichText } from "./richText";
 import { readableSetting } from "./contextView";
 import { summarize } from "./conversation";
+import { testRoot } from "../testRoot";
 
 const html = (text: string): string => {
-  const root = document.createElement("div");
+  const root = testRoot();
   render(<RichText text={text} />, root);
   return root.innerHTML;
 };
@@ -35,7 +36,7 @@ describe("RichText (#32)", () => {
   });
   it("shows a reply it cannot draw as plain text instead of failing", () => {
     for (const text of [`${">".repeat(3000)} deep`, `${"- ".repeat(400)}deep`, "x ".repeat(300_000)]) {
-      const root = document.createElement("div");
+      const root = testRoot();
       render(<RichText text={text} />, root);
       expect(root.querySelector(".md-plain")?.textContent).toBe(text);
     }
