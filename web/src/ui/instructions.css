@@ -28,3 +28,9 @@
 @media (max-width: 1100px) {
   .instructions { grid-template-columns: 300px minmax(0, 1fr); }
 }
+/* One under the other; opening a file goes to it. */
+@media (max-width: 959px) {
+  .instructions { display: block; overflow-y: auto; }
+  .files { padding-right: var(--space-16); overflow: visible; }
+  .open-file { padding-left: var(--space-24); overflow: visible; }
+}

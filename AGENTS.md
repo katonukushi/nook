@@ -15,9 +15,9 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   `web/` imports it only as `@nook/contract`; it has no dependencies and no DOM or Node types.
 - The back end is chosen at build time with `VITE_NOOK_BACKEND` (`mock` or `server`), never by a silent default.
 - **The finished design is nook 1.0**: [`docs/design-1.0.md`](docs/design-1.0.md) says where a new feature goes, what stays fixed, and the tokens. Do not invent a new kind of window or element.
-- The UI follows the Figma **v2 spec (frozen)**, the read-only viewer. [`docs/design.md`](docs/design.md) maps every element to its states and issue.
+- [`docs/design.md`](docs/design.md) maps every element to its states and issue.
   Figma leads now: change the design there first, then the code.
-  The front end moves to 1.0 step by step (#64): everything is 1.0 already except the narrow window.
+  The front end is nook 1.0 (#64), 720 px next to a terminal included: every change is checked at both widths, light and dark (`just screenshots`).
   Colours and type come from the Figma variables in `web/src/styles/tokens.css`, light and dark: do not hand-pick values, `tokens.test.ts` checks it.
 
 ## Code quality

@@ -58,3 +58,9 @@
 .dot--running { background: var(--state-running); }
 .dot--waiting { background: var(--state-waiting); }
 .dot--failed { background: var(--state-problem); }
+
+@media (max-width: 959px) {
+  .sidebar { display: none; }
+  .sidebar--shown { display: flex; position: fixed; z-index: 6; top: 0; bottom: 0; left: 0; width: 280px; animation: from-left 0.15s ease-out; }
+}
+@keyframes from-left { from { translate: -100% 0; } }

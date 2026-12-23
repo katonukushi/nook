@@ -2,6 +2,7 @@
 import type { JSX } from "preact";
 import { useEffect } from "preact/hooks";
 import type { SessionDetail, SessionId } from "@nook/contract";
+import { pageIsCovered } from "../core/covered";
 import { withFlags } from "../core/preference";
 import { commandOf, since, waitingFor } from "../core/sessionFacts";
 import { CopyFace, useCopy } from "./copyButton";
@@ -37,7 +38,7 @@ function Running({ session, now }: { readonly session: SessionDetail; readonly n
 function useEnter(run: () => void): void {
   useEffect(() => {
     const key = (e: KeyboardEvent): void => {
-      if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target !== document.body || window.getSelection()?.isCollapsed === false) return;
+      if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target !== document.body || window.getSelection()?.isCollapsed === false || pageIsCovered()) return;
       e.preventDefault();
       run();
     };

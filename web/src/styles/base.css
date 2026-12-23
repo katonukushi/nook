@@ -17,6 +17,13 @@ pre, code { font: inherit; } /* the type-code class or the parent sets the font 
 
 .app { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100%; }
 .main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.scrim { position: fixed; z-index: 5; inset: 0; background: var(--scrim); }
+@media (max-width: 959px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+}
+.empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-8); padding: var(--space-24) var(--space-24) 96px; text-align: center; }
+.empty-state__text { color: var(--text-secondary); }
+
 .session { flex: 1; min-height: 0; display: flex; }
 .session__page { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 

@@ -10,3 +10,10 @@
 .table button:focus-visible { outline-offset: -2px; } /* The cells cut off what is outside. */
 .table__more { padding: var(--space-12) 0 0; color: var(--text-secondary); }
 .table__more:hover { color: var(--text-primary); }
+
+/* Next to the terminal: what it is, and the newest fact about it. */
+@media (max-width: 959px) {
+  .table .col-wide, .table .col-number { display: none; }
+  .table .col-name { width: 62%; }
+  .table .col-last { width: 38%; }
+}

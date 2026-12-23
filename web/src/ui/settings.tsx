@@ -60,7 +60,7 @@ export function Settings(props: {
   const kinds = health.kinds.slice(0, 5).map((k) => k.kind).join(", ");
   return (
     <>
-      <Toolbar title="Settings" note="Only on this computer" />
+      <Toolbar title="Settings" facts={["Only on this computer"]} />
       <Page>
         <Section title="Session list">
           <div>

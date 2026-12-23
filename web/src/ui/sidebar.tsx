@@ -118,6 +118,8 @@ function useArrows(visible: readonly SessionSummary[], openId: SessionId | null,
 }
 
 export function Sidebar(props: {
+  /** Over the page, in a narrow window. A wide one always shows it. */
+  readonly shown: boolean;
   readonly workspace: Workspace;
   readonly sessions: readonly SessionSummary[];
   readonly openId: SessionId | null;
@@ -126,6 +128,8 @@ export function Sidebar(props: {
   /** How many hints Context has; null while nook does not know. */
   readonly hints: number | null;
   readonly onOpen: (id: SessionId) => void;
+  /** ↑ and ↓: like `onOpen`, but the sidebar stays, so you can go on. */
+  readonly onWalk: (id: SessionId) => void;
   readonly settingsOpen: boolean;
   readonly preferences: Preferences;
   readonly onPreference: (change: Partial<Preferences>) => void;
@@ -133,14 +137,18 @@ export function Sidebar(props: {
   readonly onContext: () => void;
   readonly onSettings: () => void;
 }): JSX.Element {
-  const { workspace, sessions, openId, contextOpen, now, hints, settingsOpen, preferences, onPreference, onOpen, onSearch, onContext, onSettings } = props;
+  const { shown, workspace, sessions, openId, contextOpen, now, hints, settingsOpen, preferences, onPreference, onOpen, onWalk, onSearch, onContext, onSettings } = props;
   const { showHeadless, showSubfolders } = preferences;
   const { visible, hidden } = arrange(sessions, { query: "", showHeadless, showSubfolders, openId });
   const headless = sessions.some((s) => s.headless);
-  const list = useArrows(visible, openId, onOpen);
+  const list = useArrows(visible, openId, onWalk);
+
+  const root = useRef<HTMLElement>(null);
+  // The page behind it cannot have the focus while it is open.
+  useEffect(() => { if (shown) root.current?.querySelector<HTMLElement>(".search")?.focus(); }, [shown]);
 
   return (
-    <aside class="sidebar">
+    <aside class={`sidebar${shown ? " sidebar--shown" : ""}`} ref={root}>
       <WorkspaceHead workspace={workspace} />
       <button type="button" class="search type-interface" aria-keyshortcuts="Meta+K Control+K" onClick={onSearch}>
         <SearchIcon /><span class="search__label">Search</span><kbd class="key type-caption">⌘K</kbd>

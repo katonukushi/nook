@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { parseMessageId, type Message, type SessionDetail } from "@nook/contract";
 import { createMockApi, SCENARIOS } from "../api/mock";
 import { Conversation } from "./conversation";
@@ -47,6 +47,19 @@ describe("the log", () => {
     await sample("running", old);
     const root = await sample("running", [...old, ...Array.from({ length: 260 }, (_, i) => reply(200 + i))]);
     expect(root.querySelector(".new-since")?.nextElementSibling?.textContent).toBe("reply 200");
+  });
+  it("offers Show all only while the prompt is cut, also after Show less", async () => {
+    let needed = 200;
+    Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => needed });
+    onTestFinished(() => { Reflect.deleteProperty(HTMLElement.prototype, "scrollHeight"); });
+    const root = await sample("running", [{ kind: "user", id: parseMessageId("p"), text: "long", at: null }]);
+    const more = (): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>(".prompt__more");
+    expect(more()?.hidden).toBe(false);
+    void act(() => { more()?.click(); });
+    expect(more()?.textContent).toBe("Show less");
+    needed = 0; // The window got wider in the meantime.
+    void act(() => { more()?.click(); });
+    expect(more()?.hidden).toBe(true);
   });
   it("shows an error as a notice", async () => {
     expect(texts(await sample("failed"), ".notice--problem")).toEqual(["Claude Code reported an errorAPI Error: 529 overloadedResume the session in your terminal to try again."]);
