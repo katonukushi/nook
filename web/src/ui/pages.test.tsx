@@ -87,7 +87,7 @@ it("keeps an old answer, but says so when it could not be read again", async () 
 it("puts only plain names into the summary for a public issue", () => {
   const health = {
     claudeVersion: "2.1.0\nprivate", lines: 6, sessions: 1,
-    kinds: [{ kind: "queue-operation", count: 3 }, { kind: "odd kind\nwith my text", count: 2 }, { kind: "/Users/me", count: 1 }],
+    kinds: [{ kind: "queue-operation", count: 3 }, { kind: "odd kind\nwith my text", count: 2 }, { kind: "/Users/me", count: 1 }, { kind: "not JSON", count: 4 }, { kind: "no type", count: 5 }],
   };
-  expect(healthReport({ version: "0.1.0", health })).toBe("nook 0.1.0\nClaude Code unknown\nqueue-operation: 3\nother: 3");
+  expect(healthReport({ version: "0.1.0", health })).toBe("nook 0.1.0\nClaude Code unknown\nqueue-operation: 3\nnot JSON: 4\nno type: 5\nother: 3");
 });
