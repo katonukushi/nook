@@ -328,6 +328,10 @@ export function decodeNookSettings(value: unknown, at = "settings"): NookSetting
       };
     }),
     cleanup: { days: num(cleanup, "days", `${at}.cleanup`), source: nullable(cleanup, "source", `${at}.cleanup`, str) },
+    leaving: list(obj, "leaving", at, (entry, where) => {
+      const leaving = record(entry, where);
+      return { id: sessionId(leaving, "id", where), title: str(leaving, "title", where), until: date(leaving, "until", where), copied: bool(leaving, "copied", where) };
+    }),
     health: {
       claudeVersion: nullable(health, "claudeVersion", `${at}.health`, str),
       lines: num(health, "lines", `${at}.health`),

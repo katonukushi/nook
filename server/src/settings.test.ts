@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, realpath, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ const put = async (path: string, content: string): Promise<void> => {
 const settings = async (backup = true): Promise<NookSettings> => {
   const configFolder = join(root, "claude");
   const dataFolder = backup ? join(root, "data") : null;
-  const store = createWorkspaceStore({ folder, display: (p) => p, configFolder, dataFolder, registry: { read: () => Promise.resolve(new Map()) } });
+  const store = createWorkspaceStore({ folder, display: (p) => p, configFolder, dataFolder, registry: { read: () => Promise.resolve(new Map()) }, cleanupDays: () => Promise.resolve(30) });
   await store.list();
   const result = await describeSettings({
     folder, configFolder, configured: false, dataFolder, store, display: (p) => p.replace(root, "~"), managedFile: join(root, "managed.json"),
@@ -71,6 +71,20 @@ describe("settings (#48)", () => {
     log.mockRestore();
     await chmod(copy, 0o600);
     await store.close();
+  });
+  it("lists the sessions that Claude Code deletes within a week, the first to go first (#10)", async () => {
+    expect((await settings()).leaving).toEqual([]);
+    const day = 24 * 60 * 60 * 1000;
+    const age = async (of: string, id: number, days: number): Promise<void> => {
+      const at = new Date(Date.now() - days * day);
+      await utimes(join(root, "claude", "projects", encodeProjectFolder(of), `3b9e2f1a-7c4d-4e8b-9a6f-00000000000${String(id)}.jsonl`), at, at);
+    };
+    await age(folder, 1, 22);
+    expect((await settings()).leaving).toEqual([]);
+    await age(folder, 1, 24);
+    await age(join(folder, "plans"), 2, 31);
+    expect((await settings()).leaving).toMatchObject([{ id: "3b9e2f1a-7c4d-4e8b-9a6f-000000000002", copied: true }, { id: "3b9e2f1a-7c4d-4e8b-9a6f-000000000001", copied: true }]);
+    expect((await settings(false)).leaving.map((s) => s.copied)).toEqual([false, false]);
   });
   it("counts the lines nook did not understand by kind, without their content", async () => {
     const { health } = await settings();
