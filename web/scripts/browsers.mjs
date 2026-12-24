@@ -119,7 +119,7 @@ async function check(name) {
 try {
   const results = await Promise.allSettled(names.map(check));
   for (const [i, result] of results.entries()) {
-    const problems = result.status === "fulfilled" ? result.value : [`did not start: ${String(result.reason.message).split("\n")[0]}`];
+    const problems = result.status === "fulfilled" ? result.value : [`did not start: ${String(result.reason.message).split("\n").map((l) => l.replace(/[║╔╗╚╝═]/g, "").trim()).filter((l) => l !== "").slice(0, 12).join(" / ")}`];
     if (problems.length === 0) console.log(`ok: ${names[i]}`);
     else { process.exitCode = 1; console.log(`${names[i]}: ${problems.length} problems`); for (const p of [...new Set(problems)].slice(0, 25)) console.log(`  ${p}`); }
   }
