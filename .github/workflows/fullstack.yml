@@ -19,6 +19,20 @@ jobs:
       - uses: cachix/install-nix-action@v32
       - run: nix build .#nook
 
+  # Safari's engine and Firefox too, with an accessibility check: its own job, because the browsers take a while to install.
+  # On macOS, where WebKit is closest to Safari; under Linux it does not run inside the Nix shell.
+  browsers:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+      - run: nix develop -c npm ci
+      - run: nix develop -c just browsers
+
   fullstack:
     runs-on: ubuntu-latest
     steps:

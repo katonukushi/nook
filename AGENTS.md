@@ -40,7 +40,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 ## Gotchas
 
 - Tools come from `flake.nix`; the justfile runs everything through `nix develop -c`, and so does CI.
-- Two pipelines ([`docs/deploy.md`](docs/deploy.md)): `fullstack.yml` gates `main` with `just check` and `just test`; `frontend.yml` only takes screenshots and runs for front-end paths.
+- Two pipelines ([`docs/deploy.md`](docs/deploy.md)): `fullstack.yml` gates `main` with `just check` and `just test`, and runs `just browsers`, which is not required but has to be green before a merge; `frontend.yml` only takes screenshots and runs for front-end paths.
   Do not add lint or tests to `frontend.yml`.
 - No native npm modules anywhere: Cloudflare runs `npm ci` for the whole repo. The server uses Node's built-in `node:sqlite`.
 - `contract/` imports with `.ts` extensions so Node can run it unbuilt.
@@ -52,6 +52,9 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   Never check in a real session: the fixture is synthetic, because sessions hold private conversations.
 - The server runs as TypeScript through Node's type stripping: erasable syntax only, imports with `.ts` extensions, no build step.
 - `web/dist/` is the mock build for Cloudflare, `web/dist-server/` the build the server serves; `npm run build -w @nook/web` writes the latter.
+- `just browsers` runs the front end in Chromium, WebKit (Safari) and Firefox with an accessibility check.
+  Playwright's Firefox does not start on macOS 27: use `just browsers chromium webkit` there, CI runs all three.
+  What scrolls without a control inside takes `{...scrollable}` (`web/src/core/scrollable.ts`).
 - Tests never run the real `claude`. The rules in `context/files.ts` were checked against real runs; when Claude Code changes them, the "Checked" line under Instructions turns red. Repeat the probe in `docs/context.md` then.
 - `Agent` transcripts (`<id>/subagents/`) count for tool use and friction, but are not listed as sessions.
 - Suggested settings must stay narrow: never a rule for a program that can run anything (`rm`, `curl`, shells, interpreters), never a way around a safety check or auto mode.
