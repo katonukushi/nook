@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * `nook <folder> [--port <n>]`: one nook server for one workspace folder,
+ * `nook [folder] [--port <n>]`: one nook server for one workspace folder, the current one by default,
  * bound to 127.0.0.1. Prints the link to open; the link carries the token (#8).
  * `nook restore <ID>`: puts an archived session back for `claude --resume` (#17).
  */
-import { realpath, stat } from "node:fs/promises";
+import { access, realpath, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isSessionId } from "@nook/contract";
@@ -13,10 +13,12 @@ import { nookDataFolder } from "./backup/backup.ts";
 import { restoreSession } from "./restore.ts";
 import { newToken } from "./security.ts";
 import { claudeConfigFolder, shellPath } from "./sessions/store.ts";
+import { VERSION } from "./version.ts";
 import { describeWorkspace, displayPath } from "./workspace.ts";
 
-const USAGE = `usage: nook <folder> [--port <n>]   (default port 4317, 0 picks a free one)
+const USAGE = `usage: nook [folder] [--port <n>]   show the sessions of a folder (default: this one, port 4317; 0 picks a free port)
        nook restore <session id>    put an archived session back, so claude --resume finds it again
+       nook --version
   NOOK_DATA_DIR   where nook keeps its session backup and index (default: ${nookDataFolder()})`;
 const DEFAULT_PORT = 4317;
 const WEB_ROOT = fileURLToPath(new URL("../../web/dist-server/", import.meta.url));
@@ -36,12 +38,13 @@ function parsePort(value: string | undefined): number {
 async function main(): Promise<void> {
   let parsed;
   try {
-    parsed = parseArgs({ allowPositionals: true, options: { port: { type: "string" }, help: { type: "boolean", short: "h" } } });
+    parsed = parseArgs({ allowPositionals: true, options: { port: { type: "string" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } } });
   } catch (error) {
     fail(`${error instanceof Error ? error.message : String(error)}\n${USAGE}`);
   }
   if (parsed.values.help === true) { console.log(USAGE); return; }
-  const [given, ...extra] = parsed.positionals;
+  if (parsed.values.version === true) { console.log(VERSION); return; }
+  const [given = ".", ...extra] = parsed.positionals;
   if (given === "restore") {
     const [id, ...rest] = extra;
     if (id === undefined || rest.length > 0) fail(USAGE);
@@ -51,7 +54,7 @@ async function main(): Promise<void> {
     console.log(`restored. Continue it with:\n  cd ${shellPath(displayPath(restored.workspace))} && claude --resume ${id}`);
     return;
   }
-  if (given === undefined || extra.length > 0) fail(USAGE);
+  if (extra.length > 0) fail(USAGE);
 
   let folder: string;
   try {
@@ -76,6 +79,11 @@ async function main(): Promise<void> {
   console.log(`nook · ${workspace.name} (${workspace.path})`);
   console.log(`  ${nook.url}`);
   console.log(`  backup: ${nookDataFolder()}`);
+  const configFolder = claudeConfigFolder();
+  try { await access(configFolder); } catch {
+    console.log(`  no Claude Code folder at ${displayPath(configFolder)} yet. If yours is somewhere else, set CLAUDE_CONFIG_DIR.`);
+  }
+  console.log("  Ctrl+C stops it.");
 
   const stop = (): void => { nook.close().then(() => process.exit(0), () => process.exit(1)); };
   process.once("SIGINT", stop);

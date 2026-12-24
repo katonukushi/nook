@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeNookSettings, parseSessionId, type NookSettings, type SessionProcess } from "@nook/contract";
 import { describeSettings } from "./settings.ts";
 import { encodeProjectFolder } from "./sessions/store.ts";
+import { VERSION } from "./version.ts";
 import { createWorkspaceStore } from "./sessions/workspaceStore.ts";
 
 let root: string;
@@ -40,7 +41,7 @@ describe("settings (#48)", () => {
   it("says where nook reads and what is backed up", async () => {
     const s = await settings();
     expect(s).toMatchObject({
-      configFolder: "~/claude", configured: false, projectFolder: `~/claude/projects/${encodeProjectFolder(folder)}`, transcripts: 1, registryFolder: "~/claude/sessions",
+      version: VERSION, configFolder: "~/claude", configured: false, projectFolder: `~/claude/projects/${encodeProjectFolder(folder)}`, transcripts: 1, registryFolder: "~/claude/sessions",
       backup: { folder: "~/data", workspaces: 2, sessions: 2, waiting: 0, failed: 0 },
     });
     expect(s.backup?.bytes).toBeGreaterThan(300);

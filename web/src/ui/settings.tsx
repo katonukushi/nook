@@ -43,8 +43,8 @@ export function backupNote(backup: NonNullable<NookSettings["backup"]>, sessions
 }
 
 /** Kinds and counts only, so it can go into a public issue. */
-export function healthReport({ health }: NookSettings): string {
-  return [`Claude Code ${health.claudeVersion ?? "unknown"}`, ...health.kinds.map(({ kind, count }) => `${kind}: ${String(count)}`)].join("\n");
+export function healthReport({ version, health }: Pick<NookSettings, "version" | "health">): string {
+  return [`nook ${version}`, `Claude Code ${health.claudeVersion ?? "unknown"}`, ...health.kinds.map(({ kind, count }) => `${kind}: ${String(count)}`)].join("\n");
 }
 
 export function Settings(props: {
@@ -54,7 +54,7 @@ export function Settings(props: {
   readonly onPreference: (change: Partial<Preferences>) => void;
 }): JSX.Element {
   const { settings, sessions, preferences, onPreference } = props;
-  const { backup, cleanup, health } = settings;
+  const { version, backup, cleanup, health } = settings;
   const subfolders = sessions.filter((s) => s.folder !== null).length;
   const headless = sessions.filter((s) => s.headless).length;
   const kinds = health.kinds.slice(0, 5).map((k) => k.kind).join(", ");
@@ -96,7 +96,10 @@ export function Settings(props: {
               ? <Row label="Transcripts nook understands" note={`Written by Claude Code ${health.claudeVersion ?? "of an unknown version"}.`}>All</Row>
               : <Row label="Transcripts nook understands" note={`${plural(health.lines, "line")} in ${plural(health.sessions, "session")} ${health.lines === 1 ? "was" : "were"} skipped: ${kinds}. Newest version here: Claude Code ${health.claudeVersion ?? "unknown"}.`}>{`All but ${plural(health.lines, "line")}`}</Row>)}
           </div>
-          {health.lines > 0 && <Snippet label="For a GitHub issue: kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />}
+        </Section>
+        <Section title="About">
+          <Row label="nook" note="An early version for testers. It never sends anything anywhere, so please report what goes wrong.">{version}</Row>
+          <Snippet label="For a GitHub issue: versions, kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />
         </Section>
       </Page>
     </>

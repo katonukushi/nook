@@ -11,6 +11,7 @@ import { repositoryRoot } from "./context/files.ts";
 import { isRecord, parseJson } from "./json.ts";
 import { encodeProjectFolder, type SessionRecord } from "./sessions/store.ts";
 import type { WorkspaceStore } from "./sessions/workspaceStore.ts";
+import { VERSION } from "./version.ts";
 
 export interface SettingsOptions {
   readonly folder: string;
@@ -72,7 +73,7 @@ export async function describeSettings(options: SettingsOptions): Promise<NookSe
   const { folder, configFolder, configured, dataFolder, store, display } = options;
   const records = await store.allRecords();
   return {
-    configFolder: display(configFolder), configured,
+    version: VERSION, configFolder: display(configFolder), configured,
     projectFolder: display(join(configFolder, "projects", encodeProjectFolder(folder))),
     transcripts: records.filter((r) => r.summary.folder === null).length,
     registryFolder: display(join(configFolder, "sessions")),
