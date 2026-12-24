@@ -171,6 +171,8 @@ describe("session store (#5)", () => {
     expect(doing(call("Read", { file_path: `${FOLDER}/notes/a.md` }))).toBe("Reading notes/a.md");
     expect(doing(call("Edit", { file_path: `${FOLDER}/plans/lisbon.md` }))).toBe("Editing plans/lisbon.md");
     expect(doing(call("Bash", { command: "npm test\necho done" }))).toBe("Running npm test");
+    expect(doing(call("Bash", { command: "\n# Look first\n\nls -la" }))).toBe("Running ls -la");
+    expect(doing(call("Bash", { command: "# only words" }))).toBe("Running # only words");
     expect(doing(call("WebSearch", { query: "ferry times" }))).toBe("Using WebSearch");
     expect(doing(call("Read", { file_path: `${FOLDER}/a.md` }) + prompt("p2", "again", "c-Read"))).toBeNull();
 

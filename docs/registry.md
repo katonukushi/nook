@@ -30,4 +30,5 @@ What happens to the file, tried with an idle session in a terminal:
 | `kill -9` | stays, still `idle`; the process is gone, so nook shows the session as ended. It was gone after the next `claude` had started |
 
 Not tested: `/resume` inside a running session.
-`waiting` comes from the docs of `claude agents --json`; it was not yet seen in these files.
+During a real permission prompt the file said `waiting`, with a field `waitingFor` that nook does not read yet; after the prompt was refused it said `idle`.
+Tried in a terminal with a Bash command that no rule allowed.

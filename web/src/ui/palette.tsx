@@ -65,7 +65,7 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
   // The clock is part of it: a running session is copied, and so searchable, every 30 seconds.
   const changed = useMemo(() => [sessions, now], [sessions, now]);
   const { hits, state } = useSearch(api, query, changed);
-  const { visible, found, hidden } = arrange(sessions, { query, showHeadless, showSubfolders, openId: null, hits });
+  const { visible, found, hidden, hiddenSubfolders } = arrange(sessions, { query, showHeadless, showSubfolders, openId: null, hits });
   const q = query.trim().toLowerCase();
 
   const sessionRow = (session: SessionSummary, group: string, note?: Row["note"]): Row => ({
@@ -75,6 +75,10 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
   const rows: readonly Row[] = [
     ...(q === "" ? visible.slice(0, RECENT) : visible).map((s) => sessionRow(s, "Sessions", s.folder === null ? undefined : `in ${s.folder}/`)),
     ...found.map(({ session, snippet }) => sessionRow(session, "In conversations", snippet)),
+    ...(q === "" || hiddenSubfolders === 0 ? [] : [{
+      key: "subfolders", group: "Subfolders", label: `Show ${plural(hiddenSubfolders, "session")} from subfolders`, note: "Settings leaves them out", icon: <ConversationIcon />,
+      action: { run: () => { onPreference({ showSubfolders: true }); } }, keepOpen: true,
+    }]),
     ...(q === "" || hidden === 0 ? [] : [{
       key: "headless", group: "Headless sessions", label: `Show ${plural(hidden, "headless session")}`, note: "Runs of claude -p from scripts", icon: <ConversationIcon />,
       action: { run: () => { onPreference({ showHeadless: true }); } }, keepOpen: true,
@@ -130,7 +134,7 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
     if (e.key === "Tab") e.preventDefault();
   };
 
-  const nothing = q !== "" && visible.length === 0 && found.length === 0 && hidden === 0;
+  const nothing = q !== "" && visible.length === 0 && found.length === 0 && hidden === 0 && hiddenSubfolders === 0;
   return (
     <dialog
       ref={dialog} class="palette" aria-label="Search and commands"

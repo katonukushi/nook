@@ -1,8 +1,16 @@
+import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import type { Workspace } from "@nook/contract";
 
-export function displayPath(folder: string, home = homedir()): string {
+/** The home folder as `realpath` names it, like the folders nook opens: `HOME` can be a link or end in a slash. */
+export function homeFolder(home = homedir()): string {
+  if (home === "") return home; // realpath would take the current folder.
+  try { return realpathSync(home); } catch { return home; }
+}
+
+export function displayPath(folder: string, home = homeFolder()): string {
+  if (home === "") return folder;
   if (folder === home) return "~";
   return folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
 }

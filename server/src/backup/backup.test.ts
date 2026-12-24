@@ -121,6 +121,15 @@ describe("backup (#11)", () => {
     expect(backup.search("alfama")).toEqual([{ id: ID, snippet: [{ text: "Alfama", hit: true }, { text: " first.", hit: false }] }]);
   });
 
+  it("sends only the start of a huge word (#68)", () => {
+    const backup = backupFor();
+    backup.save(ID, bytes(prompt("p1", `key${"a".repeat(5000)} end`)));
+    const hit = backup.search("key")[0]?.snippet.find((part) => part.hit);
+    expect(hit?.text).toBe(`key${"a".repeat(57)}…`);
+    backup.save(OTHER, bytes(prompt("p1", `mark${"\u0301".repeat(5000)} end`)));
+    expect(backup.search("mark")[0]?.snippet.find((part) => part.hit)?.text.length).toBeLessThan(1100);
+  });
+
   it("appends only what is new, and leaves a half-written line for later", async () => {
     const backup = backupFor();
     const first = prompt("p1", "Plan a trip.");

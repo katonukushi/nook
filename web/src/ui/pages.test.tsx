@@ -4,7 +4,7 @@ import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import type { WorkspaceContext } from "@nook/contract";
 import { createMockApi } from "../api/mock";
-import type { ContextTab } from "../core/view";
+import { CONTEXT_TABS, type ContextTab } from "../core/view";
 import { healthReport } from "./settings";
 import { testRoot } from "../testRoot";
 import { ContextView } from "./contextView";
@@ -77,15 +77,17 @@ it("keeps an old answer, but says so when it could not be read again", async () 
   const api = createMockApi("running", 0);
   const [context, all] = [await api.getContext(), await api.getAllWorkspaces()];
   const root = testRoot();
-  void act(() => { render(<ContextView context={context} all={all} error="HTTP 500" now={0} tab="workspaces" onTab={() => undefined} onSession={() => undefined} />, root); });
-  expect(texts(root, ".notice__title")[0]).toBe("This may be out of date");
+  for (const tab of CONTEXT_TABS) {
+    void act(() => { render(<ContextView context={context} all={all} error="HTTP 500" now={0} tab={tab} onTab={() => undefined} onSession={() => undefined} />, root); });
+    expect(texts(root, ".notice__title")[0]).toBe("This may be out of date");
+  }
   expect(root.querySelectorAll("tbody tr")).toHaveLength(6);
 });
 
 it("puts only plain names into the summary for a public issue", () => {
   const health = {
     claudeVersion: "2.1.0\nprivate", lines: 6, sessions: 1,
-    kinds: [{ kind: "queue-operation", count: 3 }, { kind: "odd kind\nwith my text", count: 2 }, { kind: "/Users/me", count: 1 }],
+    kinds: [{ kind: "queue-operation", count: 3 }, { kind: "odd kind\nwith my text", count: 2 }, { kind: "/Users/me", count: 1 }, { kind: "not JSON", count: 4 }, { kind: "no type", count: 5 }],
   };
-  expect(healthReport({ version: "0.1.0", health })).toBe("nook 0.1.0\nClaude Code unknown\nqueue-operation: 3\nother: 3");
+  expect(healthReport({ version: "0.1.0", health })).toBe("nook 0.1.0\nClaude Code unknown\nqueue-operation: 3\nnot JSON: 4\nno type: 5\nother: 3");
 });

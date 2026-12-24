@@ -204,7 +204,6 @@ function Everywhere({ all, error, now }: { readonly all: AllWorkspaces | null; r
   }
   return (
     <Page wide>
-      {error !== null && <Notice kind="problem" title="This may be out of date"><span class="type-interface">{`nook could not read it again: ${error}`}</span></Notice>}
       <Hints hints={all.hints} />
       {KINDS.map(({ kind, title, unit }) => {
         const rows = all.capabilities.filter((c) => c.kind === kind);
@@ -243,7 +242,7 @@ export interface ContextViewProps extends ContextProps {
 }
 
 export function ContextView(props: ContextViewProps): JSX.Element {
-  const { tab, onTab, context, all } = props;
+  const { tab, onTab, context, all, error } = props;
   const page = (): JSX.Element => {
     switch (tab) {
       case "instructions": return <Instructions {...props} />;
@@ -257,6 +256,9 @@ export function ContextView(props: ContextViewProps): JSX.Element {
       <Toolbar title="Context" tabs={<Tabs label="Context" tabs={CONTEXT_TABS.map((id) => ({ id, label: TAB_LABEL[id] }))} open={tab} onOpen={onTab} />}>
         <span class="toolbar__note type-interface">{noteOf(tab, context, all)}</span>
       </Toolbar>
+      {error !== null && (tab !== "workspaces" || all !== null) && (
+        <div class="outdated"><Notice kind="problem" title="This may be out of date"><span class="type-interface">{`nook could not read it again: ${error}`}</span></Notice></div>
+      )}
       {page()}
     </>
   );
