@@ -32,7 +32,10 @@ jobs:
       - run: nix develop -c npm ci
       # System libraries; `just browsers` downloads the browsers themselves.
       - run: nix develop -c npx playwright install-deps
+      # Playwright looks for the libraries with the ldd from Nix, which does not know the system's. A browser that lacks one still fails to start.
       - run: nix develop -c just browsers
+        env:
+          PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: 1
 
   fullstack:
     runs-on: ubuntu-latest
