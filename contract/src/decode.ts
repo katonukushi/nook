@@ -313,6 +313,7 @@ export function decodeNookSettings(value: unknown, at = "settings"): NookSetting
   const cleanup = record(obj["cleanup"], `${at}.cleanup`);
   const health = record(obj["health"], `${at}.health`);
   return {
+    version: str(obj, "version", at),
     configFolder: str(obj, "configFolder", at),
     configured: bool(obj, "configured", at),
     projectFolder: str(obj, "projectFolder", at),

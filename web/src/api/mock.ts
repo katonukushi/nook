@@ -101,7 +101,7 @@ const messages: ReadonlyMap<SessionId, readonly Message[]> = new Map<SessionId, 
 ]);
 
 const sampleSettings: NookSettings = {
-  configFolder: "~/.claude", configured: false, projectFolder: "~/.claude/projects/-Users-demo-workspaces-traveling", transcripts: 4,
+  version: "0.1.0-alpha.1", configFolder: "~/.claude", configured: false, projectFolder: "~/.claude/projects/-Users-demo-workspaces-traveling", transcripts: 4,
   registryFolder: "~/.claude/sessions",
   backup: { folder: "~/Library/Application Support/nook", bytes: 42_991_616, workspaces: 3, sessions: 6, waiting: 1, failed: 0 },
   cleanup: { days: 30, source: null },

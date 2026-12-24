@@ -25,11 +25,8 @@ Words used across the project (running, ended, archived, resume, restore): [`doc
 
 ## Status
 
-| Milestone | State |
-|---|---|
-| **M0 · Spikes** and **M1 · Interface** | done |
-| **M2 · Read-only viewer**: design v2, no composer, live view, error marker, backup, `nook restore`, instructions, skills & tools, permissions & sandbox | built, in review |
-| M3 · Later: one launcher for all folders, search across workspaces, `npx nook` | later |
+**Alpha.** nook 1.0's interface is built, and the first testers can start: [`docs/alpha.md`](docs/alpha.md) says how to install it, what it reads and keeps, and how to report a problem.
+What is still missing for that is in [#83](https://github.com/katonukushi/nook/issues/83).
 
 Progress: [milestones](https://github.com/katonukushi/nook/milestones) and
 [issues](https://github.com/katonukushi/nook/issues).
@@ -74,9 +71,11 @@ its token. Try the mock with `?scenario=running`, `archived` or `tools`.
 
 ### Install the `nook` command
 
+[`docs/alpha.md`](docs/alpha.md) has it for Nix and for Node. From a clone:
+
 ```
 nix profile add .            # or run it once: nix run . -- <folder>
-nook ~/some/folder           # prints the link to open
+nook                         # the current folder, or nook <folder>; prints the link to open
 nook restore <ID>            # the command nook shows for an archived session
 ```
 
@@ -91,8 +90,8 @@ web/        @nook/web, front end: TypeScript, Preact, Vite
   src/core/   the view in the URL, time and number formats
   src/ui/     components, one per Figma element
   scripts/    Cloudflare post-processing, screenshots
-docs/       glossary, design, api, context, session-format, registry, backup, deploy; headless.md is retired
-server/     @nook/server: `nook <folder>`, reads Claude Code's files, Node, no build step, no dependencies
+docs/       alpha (for testers), glossary, design, api, context, session-format, registry, backup, deploy; headless.md is retired
+server/     @nook/server: `nook [folder]`, reads Claude Code's files, Node, no build step, no dependencies
 ```
 
 ## Design

@@ -15,7 +15,7 @@
         default = nook;
         nook = pkgs.buildNpmPackage {
           pname = "nook";
-          version = "0-unstable";
+          version = (builtins.fromJSON (builtins.readFile ./server/package.json)).version;
           src = pkgs.lib.fileset.toSource {
             root = ./.;
             fileset = pkgs.lib.fileset.unions [ ./package.json ./package-lock.json ./tsconfig.json ./contract ./server ./web ];
@@ -42,7 +42,7 @@
             runHook postInstall
           '';
           doInstallCheck = true;
-          installCheckPhase = "HOME=$TMPDIR $out/bin/nook --help | grep -q 'nook restore'";
+          installCheckPhase = "HOME=$TMPDIR $out/bin/nook --help | grep -q 'nook restore' && $out/bin/nook --version | grep -qF ${(builtins.fromJSON (builtins.readFile ./server/package.json)).version}";
           meta.mainProgram = "nook";
         };
       });

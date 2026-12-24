@@ -57,9 +57,15 @@ export function leavingNotice(leaving: NookSettings["leaving"]): { readonly kind
   };
 }
 
-/** Kinds and counts only, so it can go into a public issue. */
-export function healthReport({ health }: NookSettings): string {
-  return [`Claude Code ${health.claudeVersion ?? "unknown"}`, ...health.kinds.map(({ kind, count }) => `${kind}: ${String(count)}`)].join("\n");
+/** Plain names and counts only, so it can go into a public issue: a transcript could hold any text in these fields. */
+export function healthReport({ version, health }: Pick<NookSettings, "version" | "health">): string {
+  const plain = health.kinds.filter(({ kind }) => /^[\w-]+$/.test(kind));
+  const other = health.kinds.filter((k) => !plain.includes(k)).reduce((sum, { count }) => sum + count, 0);
+  const claude = health.claudeVersion !== null && /^[\w.+-]+$/.test(health.claudeVersion) ? health.claudeVersion : "unknown";
+  return [
+    `nook ${version}`, `Claude Code ${claude}`,
+    ...plain.map(({ kind, count }) => `${kind}: ${String(count)}`), ...(other === 0 ? [] : [`other: ${String(other)}`]),
+  ].join("\n");
 }
 
 export function Settings(props: {
@@ -71,7 +77,7 @@ export function Settings(props: {
   readonly onSession: (id: SessionId) => void;
 }): JSX.Element {
   const { settings, sessions, preferences, now, onPreference, onSession } = props;
-  const { backup, cleanup, leaving, health } = settings;
+  const { version, backup, cleanup, leaving, health } = settings;
   const notice = leavingNotice(leaving);
   const subfolders = sessions.filter((s) => s.folder !== null).length;
   const headless = sessions.filter((s) => s.headless).length;
@@ -124,7 +130,10 @@ export function Settings(props: {
               ? <Row label="Transcripts nook understands" note={`Written by Claude Code ${health.claudeVersion ?? "of an unknown version"}.`}>All</Row>
               : <Row label="Transcripts nook understands" note={`${plural(health.lines, "line")} in ${plural(health.sessions, "session")} ${health.lines === 1 ? "was" : "were"} skipped: ${kinds}. Newest version here: Claude Code ${health.claudeVersion ?? "unknown"}.`}>{`All but ${plural(health.lines, "line")}`}</Row>)}
           </div>
-          {health.lines > 0 && <Snippet label="For a GitHub issue: kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />}
+        </Section>
+        <Section title="About">
+          <Row label="nook" note="An early version for testers. It never sends anything anywhere, so please report what goes wrong.">{version}</Row>
+          <Snippet label="For a GitHub issue: versions, kinds and counts, never message text" text="Summary" copy={healthReport(settings)} />
         </Section>
       </Page>
     </>

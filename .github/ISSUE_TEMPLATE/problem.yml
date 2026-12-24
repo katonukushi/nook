@@ -1,0 +1,32 @@
+name: Something is wrong
+description: nook shows something wrong, misses something, or does not work
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Please leave out message text, session titles, folder names, transcripts and the link with `token=`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If a number or a session is wrong, say how you know what it should be.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can one see it?
+      placeholder: |
+        1. nook in a folder with a running session
+        2. Open Context, Permissions
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary from nook
+      description: Settings, About, Copy. It has versions, kinds and counts only. If nook does not start, paste `nook --version` and the error, without folder names.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: System and browser
+      placeholder: macOS 27, Safari

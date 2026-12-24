@@ -328,6 +328,8 @@ export interface LeavingSession extends SessionRef {
 }
 
 export interface NookSettings {
+  /** Of nook itself. */
+  readonly version: string;
   /** Claude Code's config folder. */
   readonly configFolder: string;
   /** `CLAUDE_CONFIG_DIR` names it; otherwise it is the default. */
