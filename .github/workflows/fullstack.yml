@@ -20,18 +20,20 @@ jobs:
       - run: nix build .#nook
 
   # Safari's engine and Firefox too, with an accessibility check: its own job, because the browsers take a while to install.
-  # On macOS, where WebKit is closest to Safari; under Linux it does not run inside the Nix shell.
+  # The only job without Nix: WebKit and Firefox do not run inside the Nix shell on Linux, and macOS runners are often not to be had.
   browsers:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v32
-      - uses: actions/cache@v6
+      - uses: actions/setup-node@v6
         with:
-          path: ~/.npm
-          key: npm-${{ hashFiles('package-lock.json') }}
-      - run: nix develop -c npm ci
-      - run: nix develop -c just browsers
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit firefox
+      - run: npm run build:preview -w @nook/web
+      - run: npm run browsers -w @nook/web -- chromium webkit firefox
 
   fullstack:
     runs-on: ubuntu-latest
