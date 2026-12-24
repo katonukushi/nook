@@ -6,7 +6,7 @@ The contract in `contract/` is what lets them run apart: as long as the mock and
 | Pipeline | Runs when | Does | Deploys |
 |---|---|---|---|
 | **Front end** | `web/`, `contract/`, `package.json`, `wrangler.jsonc` or the lockfile change | Cloudflare builds the front end with the mock back end; `frontend.yml` saves screenshots of every scenario as the `ui-screenshots` artifact | Cloudflare preview (Workers Builds) |
-| **Full stack** | every change | `fullstack.yml`: `just check` and `just test` through Nix, exactly as locally, and `just browsers` on macOS | nothing: the job `fullstack` (check and test) is required for `main`; `browsers` is not, because macOS runners can wait long in the queue, so look at it before you merge |
+| **Full stack** | every change | `fullstack.yml`: `just check` and `just test` through Nix, exactly as locally, and what `just browsers` runs, on plain Ubuntu without Nix | nothing: the job `fullstack` (check and test) is required for `main`; `browsers` is not, so look at it before you merge |
 
 The server's tests run in the same `just test`, and they decode every response with `@nook/contract`, so the server cannot drift from the contract.
 With #6 the pipeline also gets end-to-end tests with a fake `claude` that replays recorded output.
