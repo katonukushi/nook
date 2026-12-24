@@ -9,6 +9,7 @@ import { preview } from "vite";
 import { SCENARIOS } from "../src/api/mock.ts";
 
 const names = process.argv.slice(2);
+if (names.length === 0) { console.error("usage: node scripts/browsers.mjs chromium webkit firefox"); process.exit(2); }
 const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const server = await preview({ preview: { port: 4174, strictPort: true }, logLevel: "warn" });
 const base = server.resolvedUrls?.local[0] ?? "http://localhost:4174/";
@@ -111,6 +112,20 @@ async function check(name) {
     await open("ended");
     await page.locator("pre").first().click();
     expect(await page.evaluate(() => document.activeElement === document.body), "a click into a code block takes the focus");
+    const drag = async (selector) => {
+      const box = await page.locator(selector).first().boundingBox();
+      await page.mouse.move(box.x + 14, box.y + Math.min(16, box.height / 2));
+      await page.mouse.down();
+      await page.mouse.move(box.x + 120, box.y + Math.min(18, box.height / 2), { steps: 5 });
+      await page.mouse.up();
+      expect(await page.evaluate(() => getSelection().toString().length > 3), `text in ${selector} cannot be selected with the mouse`);
+      expect(await page.evaluate(() => document.activeElement === document.body), `selecting text in ${selector} takes the focus`);
+    };
+    await drag("pre");
+    await page.locator("pre").first().evaluate((el) => { el.focus(); });
+    expect(await page.evaluate(() => document.activeElement?.tagName === "PRE"), "a code block cannot have the focus after a click");
+    await open("settings");
+    await drag("div.setting .setting__note");
   } catch (e) {
     problems.push(e.message.split("\n").slice(0, 3).join(" "));
   } finally { await browser.close(); }
