@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -105,6 +105,61 @@ describe("subagents (#56)", () => {
     await store.close();
     const copy = (await copies()).find((name) => name.endsWith("agent-a1.jsonl")) ?? "";
     expect(await readFile(join(paths.data, "backup", copy), "utf8")).toBe('{"n":1}\n{"n":2}\n');
+  });
+  it("are copied when they go on after their session ended, at the latest when nook stops (#69)", async () => {
+    const copied = async (): Promise<string> => await readFile(join(paths.data, "backup", (await copies()).find((name) => name.endsWith("agent-a1.jsonl")) ?? ""), "utf8");
+    const file = join(paths.subagents, "agent-a1.jsonl");
+    const store = open();
+    await store.list();
+    await appendFile(file, '{"n":2}\n');
+    await store.list();
+    expect(await copied()).toBe('{"n":1}\n{"n":2}\n');
+    await store.close();
+    const slow = open(60_000);
+    await slow.list();
+    expect(slow.behind()).toEqual({ waiting: 1, failed: 0 }); // It wrote a moment ago, so there may be more.
+    await appendFile(file, '{"n":3}\n');
+    await slow.close();
+    expect(await copied()).toBe('{"n":1}\n{"n":2}\n{"n":3}\n');
+  });
+  it("are copied when nook stops, also after a long silence (#69)", async () => {
+    const file = join(paths.subagents, "agent-a1.jsonl");
+    const old = new Date(Date.now() - 11 * 60_000);
+    for (const name of ["agent-a1.jsonl", "agent-a1.meta.json"]) await utimes(join(paths.subagents, name), old, old);
+    const store = open(60_000);
+    await store.list();
+    await appendFile(file, '{"n":2}\n');
+    await store.close();
+    const copy = (await copies()).find((name) => name.endsWith("agent-a1.jsonl")) ?? "";
+    expect(await readFile(join(paths.data, "backup", copy), "utf8")).toBe('{"n":1}\n{"n":2}\n');
+  });
+  it("do not wait for a file dated in the future", async () => {
+    const ahead = new Date(Date.now() + 86_400_000);
+    for (const name of ["agent-a1.jsonl", "agent-a1.meta.json"]) await utimes(join(paths.subagents, name), ahead, ahead);
+    const store = open(60_000);
+    await store.list();
+    expect(store.behind()).toEqual({ waiting: 0, failed: 0 });
+    await store.close();
+  });
+  it("do not bring in what a link points to (#69)", async () => {
+    await writeFile(join(root, "private.txt"), "secret\n");
+    await symlink(join(root, "private.txt"), join(paths.subagents, "agent-b2.jsonl"));
+    const store = open();
+    await store.list();
+    await store.close();
+    expect((await copies()).filter((name) => name.includes("agent-b2"))).toEqual([]);
+  });
+  it.skipIf(globalThis.process.getuid?.() === 0)("count as a failed copy when their folder cannot be listed (#69)", async () => {
+    await chmod(paths.subagents, 0o000);
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    const store = open();
+    await store.list();
+    expect(store.behind().failed).toBe(1);
+    log.mockRestore();
+    await chmod(paths.subagents, 0o700);
+    await store.list();
+    expect(store.behind().failed).toBe(0);
+    await store.close();
   });
   it("keep the old copy when the history changed, and restore the new one", async () => {
     const first = open();

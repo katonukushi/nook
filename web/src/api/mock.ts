@@ -105,6 +105,7 @@ const sampleSettings: NookSettings = {
   registryFolder: "~/.claude/sessions",
   backup: { folder: "~/Library/Application Support/nook", bytes: 42_991_616, workspaces: 3, sessions: 6, waiting: 1, failed: 0 },
   cleanup: { days: 30, source: null },
+  leaving: [],
   health: { claudeVersion: "2.1.357", lines: 17, sessions: 3, kinds: [{ kind: "session-note", count: 14 }, { kind: "not JSON", count: 3 }] },
 };
 
@@ -195,7 +196,7 @@ export function createMockApi(initial: ScenarioId = "running", latencyMs = 120):
     async getSession(id) { await wait(); return detail(id); },
     async getContext() { await wait(); return sampleContext(now, { hotel: ids.hotel, lisbon: ids.lisbon, rail: ids.rail }); },
     async getAllWorkspaces() { await wait(); return sampleAllWorkspaces(now); },
-    async getSettings() { await wait(); return sampleSettings; },
+    async getSettings() { await wait(); return { ...sampleSettings, leaving: [{ id: ids.hotel, title: "Hotel shortlist, Alfama", until: new Date(now + 2 * DAY + HOUR).toISOString(), copied: true }] }; },
     async search(query) {
       await wait();
       const word = query.trim().toLowerCase();

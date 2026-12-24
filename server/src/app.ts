@@ -65,7 +65,7 @@ export async function startNook(options: NookOptions): Promise<Nook> {
   const store = createWorkspaceStore({
     folder: options.folder, display: displayPath, configFolder: options.configFolder, dataFolder: options.dataFolder,
     registry: createRegistry(options.configFolder, displayPath),
-    cleanupDays: async () => (await cleanup({ folder: options.folder, configFolder: options.configFolder, display: displayPath })).days,
+    cleanupDays: async (folder) => (await cleanup({ folder, configFolder: options.configFolder, display: displayPath })).days,
   });
 
   const everywhere = createEverywhere({ configFolder: options.configFolder, display: displayPath });
