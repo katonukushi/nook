@@ -3,6 +3,7 @@
  * put into the context, which tools were used, what got in the way, how many tokens it took.
  * Unlike the conversation, facts count every branch: a rewound tool call still ran.
  */
+import { randomUUID } from "node:crypto";
 import type { TokenCount } from "@nook/contract";
 import { count, isRecord, records, strings, text, type Json } from "../json.ts";
 import { describeCall, frictionOf, stopped, type Friction, type ToolCall } from "./outcome.ts";
@@ -233,7 +234,6 @@ export function collectFacts(): FactsCollector {
     }
   };
 
-  let added = 0;
   return {
     facts,
     calls,
@@ -242,8 +242,7 @@ export function collectFacts(): FactsCollector {
       const kind = text(line, "type") ?? "no type";
       if (!KNOWN_KINDS.has(kind)) facts.unknown.set(kind.slice(0, 60), (facts.unknown.get(kind.slice(0, 60)) ?? 0) + 1);
       const type = text(line, "type");
-      added += 1;
-      const id = text(line, "uuid") ?? `line-${String(added)}`;
+      const id = text(line, "uuid") ?? randomUUID(); // Never the same as in another file.
       const at = text(line, "timestamp") ?? facts.startedAt ?? new Date(0).toISOString();
       if (text(line, "uuid") !== undefined) {
         facts.startedAt ??= text(line, "timestamp") ?? null;
