@@ -122,3 +122,12 @@ it("does not take the Enter that ends an input method's composition", async () =
   press("Enter");
   expect(onOpen).toHaveBeenCalledOnce();
 });
+it("says when only a hidden subfolder session matches, and shows it (#67)", async () => {
+  const { root, type, press, texts } = await show({ preferences: { showSubfolders: false } });
+  type("daily budget");
+  expect(texts(".option__label")).toEqual(["Show 1 session from subfolders"]);
+  expect(root.textContent).not.toContain("No sessions match");
+  press("Enter");
+  expect(onPreference).toHaveBeenCalledWith({ showSubfolders: true });
+  expect(onClose).not.toHaveBeenCalled();
+});

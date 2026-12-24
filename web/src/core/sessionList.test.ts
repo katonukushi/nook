@@ -20,13 +20,13 @@ describe("arrange", () => {
     expect(hidden).toBe(1);
   });
   it("shows them on demand, and always the one you are reading", () => {
-    expect(arrange(all, { query: "", showHeadless: true, showSubfolders: true, openId: null })).toEqual({ visible: all, found: [], hidden: 0 });
+    expect(arrange(all, { query: "", showHeadless: true, showSubfolders: true, openId: null })).toEqual({ visible: all, found: [], hidden: 0, hiddenSubfolders: 0 });
     expect(titles(arrange(all, { query: "", showHeadless: false, showSubfolders: true, openId: script.id }).visible)).toContain("Nightly script");
   });
   it("searches title and folder, and counts only hidden matches", () => {
     expect(titles(arrange(all, { query: " PLANS ", showHeadless: false, showSubfolders: true, openId: null }).visible)).toEqual(["Plans"]);
     expect(titles(arrange(all, { query: "plans/", showHeadless: false, showSubfolders: true, openId: null }).visible)).toEqual(["Plans"]);
-    expect(arrange(all, { query: "nightly", showHeadless: false, showSubfolders: true, openId: null })).toEqual({ visible: [], found: [], hidden: 1 });
+    expect(arrange(all, { query: "nightly", showHeadless: false, showSubfolders: true, openId: null })).toEqual({ visible: [], found: [], hidden: 1, hiddenSubfolders: 0 });
   });
 });
 
@@ -40,9 +40,11 @@ describe("matches inside conversations", () => {
     expect(found.map((f) => f.session.title)).toEqual(["Mine"]);
   });
   it("counts those in hidden headless sessions, and follows the switches", () => {
-    expect(arrange(all, { ...search, hits: [hit(script)] })).toEqual({ visible: [], found: [], hidden: 1 });
+    expect(arrange(all, { ...search, hits: [hit(script)] })).toEqual({ visible: [], found: [], hidden: 1, hiddenSubfolders: 0 });
     expect(arrange(all, { ...search, showHeadless: true, hits: [hit(script)] }).found).toHaveLength(1);
-    expect(arrange(all, { ...search, showSubfolders: false, hits: [hit(sub)] })).toEqual({ visible: [], found: [], hidden: 0 });
+    expect(arrange(all, { ...search, showSubfolders: false, hits: [hit(sub)] })).toEqual({ visible: [], found: [], hidden: 0, hiddenSubfolders: 1 });
+    const ferry = s(7, "Ferry script", { folder: "plans", headless: true });
+    expect(arrange([ferry], { ...search, showSubfolders: false })).toMatchObject({ hidden: 0, hiddenSubfolders: 1 });
   });
 });
 

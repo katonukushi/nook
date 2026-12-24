@@ -46,7 +46,10 @@ export function doingOf(messages: readonly Message[]): string | null {
     case undefined: return null;
     case "read": return `Reading ${step.path}`;
     case "edit": return `Editing ${step.path}`;
-    case "command": return `Running ${(step.command.trim().split("\n")[0] ?? "").slice(0, 80)}`;
+    case "command": {
+      const lines = step.command.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+      return `Running ${(lines.find((l) => !l.startsWith("#")) ?? lines[0] ?? "").slice(0, 80)}`;
+    }
     case "tool": return `Using ${step.name}`;
   }
 }

@@ -3,6 +3,8 @@
 .link:hover { color: var(--text-primary); text-decoration-color: currentColor; }
 .table .link { text-decoration-color: transparent; vertical-align: bottom; }
 .table .link:hover { text-decoration-color: currentColor; }
+/* Above whatever the tab shows. */
+.outdated { flex: none; padding: var(--space-8) var(--space-24); }
 .empty-page { color: var(--text-secondary); }
 
 .parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-12); }

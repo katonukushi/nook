@@ -10,6 +10,8 @@ export interface Arranged {
   readonly found: readonly { readonly session: SessionSummary; readonly snippet: SearchHit["snippet"] }[];
   /** Headless sessions that match the search but are not shown. */
   readonly hidden: number;
+  /** The same for sessions from subfolders. */
+  readonly hiddenSubfolders: number;
 }
 
 export interface Arrangement {
@@ -26,7 +28,8 @@ export function arrange(sessions: readonly SessionSummary[], { query, showHeadle
   const matches = (s: SessionSummary): boolean =>
     q === "" || s.title.toLowerCase().includes(q) || (s.folder !== null && `${s.folder}/`.toLowerCase().includes(q));
   const snippets = new Map(hits.map((hit) => [hit.id, hit.snippet]));
-  const inScope = sessions.filter((s) => showSubfolders || s.folder === null || s.id === openId);
+  const listed = (s: SessionSummary): boolean => showSubfolders || s.folder === null || s.id === openId;
+  const inScope = sessions.filter(listed);
   // What runs right now is always worth seeing, and the open session must not vanish from the list.
   const shown = (s: SessionSummary): boolean => showHeadless || !s.headless || s.state === "running" || s.id === openId;
   const visible = inScope.filter((s) => matches(s) && shown(s));
@@ -34,7 +37,12 @@ export function arrange(sessions: readonly SessionSummary[], { query, showHeadle
     const snippet = snippets.get(session.id);
     return snippet === undefined || matches(session) || !shown(session) ? [] : [{ session, snippet }];
   });
-  return { visible, found, hidden: inScope.filter((s) => !shown(s) && (matches(s) || snippets.has(s.id))).length };
+  const wanted = (s: SessionSummary): boolean => matches(s) || snippets.has(s.id);
+  return {
+    visible, found,
+    hidden: inScope.filter((s) => !shown(s) && wanted(s)).length,
+    hiddenSubfolders: sessions.filter((s) => !listed(s) && wanted(s)).length,
+  };
 }
 
 /** The one above or below in the sidebar, where the running sessions come first and the archived ones last. */

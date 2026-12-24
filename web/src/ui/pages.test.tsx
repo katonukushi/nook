@@ -4,7 +4,7 @@ import { act } from "preact/test-utils";
 import { expect, it, vi } from "vitest";
 import type { WorkspaceContext } from "@nook/contract";
 import { createMockApi } from "../api/mock";
-import type { ContextTab } from "../core/view";
+import { CONTEXT_TABS, type ContextTab } from "../core/view";
 import { testRoot } from "../testRoot";
 import { ContextView } from "./contextView";
 
@@ -76,7 +76,9 @@ it("keeps an old answer, but says so when it could not be read again", async () 
   const api = createMockApi("running", 0);
   const [context, all] = [await api.getContext(), await api.getAllWorkspaces()];
   const root = testRoot();
-  void act(() => { render(<ContextView context={context} all={all} error="HTTP 500" now={0} tab="workspaces" onTab={() => undefined} onSession={() => undefined} />, root); });
-  expect(texts(root, ".notice__title")[0]).toBe("This may be out of date");
+  for (const tab of CONTEXT_TABS) {
+    void act(() => { render(<ContextView context={context} all={all} error="HTTP 500" now={0} tab={tab} onTab={() => undefined} onSession={() => undefined} />, root); });
+    expect(texts(root, ".notice__title")[0]).toBe("This may be out of date");
+  }
   expect(root.querySelectorAll("tbody tr")).toHaveLength(6);
 });
