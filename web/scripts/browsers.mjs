@@ -24,7 +24,8 @@ async function check(name) {
     page.setDefaultTimeout(5000);
     let at = "";
     page.on("pageerror", (e) => problems.push(`${at}: ${e.message}`));
-    page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") problems.push(`${at}: ${m.text()}`); });
+    // Firefox comments on a glyph of Roboto Mono that nook never shows.
+    page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !m.text().includes("downloadable font: glyf")) problems.push(`${at}: ${m.text()}`); });
     const open = async (id) => {
       at = id;
       await page.goto(`${base}?scenario=${id}`);

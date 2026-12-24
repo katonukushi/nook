@@ -20,8 +20,9 @@ jobs:
       - run: nix build .#nook
 
   # Safari's engine and Firefox too, with an accessibility check: its own job, because the browsers take a while to install.
+  # On macOS, where WebKit is closest to Safari; under Linux it does not run inside the Nix shell.
   browsers:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
@@ -30,12 +31,7 @@ jobs:
           path: ~/.npm
           key: npm-${{ hashFiles('package-lock.json') }}
       - run: nix develop -c npm ci
-      # System libraries; `just browsers` downloads the browsers themselves.
-      - run: nix develop -c npx playwright install-deps
-      # Playwright looks for the libraries with the ldd from Nix, which does not know the system's. A browser that lacks one still fails to start.
       - run: nix develop -c just browsers
-        env:
-          PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS: 1
 
   fullstack:
     runs-on: ubuntu-latest
