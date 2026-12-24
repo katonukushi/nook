@@ -184,9 +184,14 @@ const SHARED_COLUMNS: readonly Column[] = [
 const nameOf = (folder: string): string => folder.split("/").at(-1) ?? folder;
 
 function sharedCells(c: SharedCapability, unit: string, workspaces: number, now: number): readonly JSX.Element[] {
+  // Next to a terminal there is no column for it, only a second line.
+  const where = c.usedIn.map(nameOf).join(", ");
   return [
-    <span class="type-code" title={c.tools === null ? c.name : `${c.name}: ${plural(c.tools, "tool")}`}>{c.kind === "skill" ? `/${c.name}` : c.name}</span>,
-    c.usedIn.length === 0 ? <>Nowhere</> : <span title={c.usedIn.join("\n")}>{c.usedIn.map(nameOf).join(", ")}</span>,
+    <>
+      <span class="type-code" title={c.tools === null ? c.name : `${c.name}: ${plural(c.tools, "tool")}`}>{c.kind === "skill" ? `/${c.name}` : c.name}</span>
+      {where !== "" && <span class="table__second type-caption" title={c.usedIn.join("\n")}>{`in ${where}`}</span>}
+    </>,
+    where === "" ? <>Nowhere</> : <span title={c.usedIn.join("\n")}>{where}</span>,
     <>{tokenCount(c.chars)}</>,
     <>{`${String(c.inContext)} of ${String(workspaces)}`}</>,
     c.lastUsedAt === null ? <>Never</> : <>{plural(c.uses, unit)}, {timeAgo(c.lastUsedAt, now)}</>,
@@ -199,6 +204,7 @@ function Everywhere({ all, error, now }: { readonly all: AllWorkspaces | null; r
   }
   return (
     <Page wide>
+      {error !== null && <Notice kind="problem" title="This may be out of date"><span class="type-interface">{`nook could not read it again: ${error}`}</span></Notice>}
       <Hints hints={all.hints} />
       {KINDS.map(({ kind, title, unit }) => {
         const rows = all.capabilities.filter((c) => c.kind === kind);

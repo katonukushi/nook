@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type {
   Capability, CapabilityKind, ContextPart, FrictionGroup, Hint, InstructionFile, InstructionsCheck, SessionRef, WorkspaceContext,
 } from "@nook/contract";
-import { serverOf, type Facts, type Part, type Used } from "../sessions/facts.ts";
+import { serverOf, type Facts, type Part, type Uses } from "../sessions/facts.ts";
 import type { SessionRecord } from "../sessions/store.ts";
 import type { FoundFile, FoundFiles } from "./files.ts";
 
@@ -28,7 +28,7 @@ const BUILT_IN_AGENTS = new Set(["claude", "claude-code-guide", "Explore", "gene
 
 const refOf = (record: SessionRecord): SessionRef => ({ id: record.summary.id, title: record.summary.title });
 /** Four characters per token is rough, so nook always says "about". */
-export const tokens = (chars: number): string => `about ${(Math.round(chars / 40) * 10).toLocaleString("en-US")} tokens`;
+export const tokens = (chars: number): string => (chars < 40 ? "less than 10 tokens" : `about ${(Math.round(chars / 40) * 10).toLocaleString("en-US")} tokens`);
 
 async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }
@@ -99,12 +99,19 @@ function atStart(records: readonly SessionRecord[]): readonly ContextPart[] {
 
 // ---------- Capabilities ----------
 
-interface Row { offeredIn: number; chars: number; uses: number; usedIn: number; lastUsedAt: string | null; tools: Set<string> }
+interface Row { offeredIn: number; chars: number; readonly uses: Map<string, string>; usedIn: number; readonly tools: Set<string> }
 
-function tally(records: readonly SessionRecord[], offered: (facts: Facts) => ReadonlyMap<string, number>, used: (facts: Facts) => ReadonlyMap<string, Used>): Map<string, Row> {
+/** The time of the last use, or null. */
+export function lastOf(uses: Uses): string | null {
+  let last: string | null = null;
+  for (const at of uses.values()) if (last === null || at > last) last = at;
+  return last;
+}
+
+function tally(records: readonly SessionRecord[], offered: (facts: Facts) => ReadonlyMap<string, number>, used: (facts: Facts) => ReadonlyMap<string, Uses>): Map<string, Row> {
   const rows = new Map<string, Row>();
   const row = (name: string): Row => {
-    const known = rows.get(name) ?? { offeredIn: 0, chars: 0, uses: 0, usedIn: 0, lastUsedAt: null, tools: new Set<string>() };
+    const known = rows.get(name) ?? { offeredIn: 0, chars: 0, uses: new Map<string, string>(), usedIn: 0, tools: new Set<string>() };
     rows.set(name, known);
     return known;
   };
@@ -117,11 +124,13 @@ function tally(records: readonly SessionRecord[], offered: (facts: Facts) => Rea
     }
     const usedHere = new Set<string>();
     for (const source of [facts, ...subagents]) {
-      for (const [name, { count, lastAt }] of used(source)) {
-        const r = row(name);
-        r.uses += count;
-        usedHere.add(name);
-        if (r.lastUsedAt === null || lastAt > r.lastUsedAt) r.lastUsedAt = lastAt;
+      for (const [name, uses] of used(source)) {
+        const known = row(name).uses;
+        for (const [id, at] of uses) {
+          if (known.has(id)) continue; // Copied from the session it was resumed or forked from.
+          known.set(id, at);
+          usedHere.add(name);
+        }
       }
     }
     for (const name of usedHere) row(name).usedIn += 1;
@@ -139,13 +148,11 @@ export function serversOf(facts: Facts): ReadonlyMap<string, number> {
   return servers;
 }
 
-export function usedServers(facts: Facts): ReadonlyMap<string, Used> {
-  const servers = new Map<string, Used>();
-  for (const [tool, { count, lastAt }] of facts.usedTools) {
+export function usedServers(facts: Facts): ReadonlyMap<string, Uses> {
+  const servers = new Map<string, Uses>();
+  for (const [tool, uses] of facts.usedTools) {
     const server = serverOf(tool);
-    if (server === null) continue;
-    const known = servers.get(server);
-    servers.set(server, { count: (known?.count ?? 0) + count, lastAt: known !== undefined && known.lastAt > lastAt ? known.lastAt : lastAt });
+    if (server !== null) servers.set(server, new Map([...servers.get(server) ?? [], ...uses]));
   }
   return servers;
 }
@@ -185,8 +192,8 @@ async function capabilities(options: ReportOptions): Promise<readonly Capability
     const all: Capability[] = [];
     for (const [name, row] of rows) {
       if (!keep(row)) continue;
-      const { offeredIn, chars, uses, usedIn, lastUsedAt } = row;
-      all.push({ kind, name, source: await source(name), tools: kind === "server" ? row.tools.size : null, offeredIn, chars, uses, usedIn, lastUsedAt });
+      const { offeredIn, chars, usedIn } = row;
+      all.push({ kind, name, source: await source(name), tools: kind === "server" ? row.tools.size : null, offeredIn, chars, uses: row.uses.size, usedIn, lastUsedAt: lastOf(row.uses) });
     }
     return all.sort((a, b) => b.uses - a.uses || b.chars - a.chars || a.name.localeCompare(b.name));
   };
@@ -198,7 +205,7 @@ async function capabilities(options: ReportOptions): Promise<readonly Capability
   const hooks = tally(
     records,
     (facts) => new Map([...facts.hooks].map(([name, hook]) => [name, hook.chars])),
-    (facts) => new Map([...facts.hooks].map(([name, hook]) => [name, { count: hook.runs, lastAt: hook.lastAt }])),
+    (facts) => new Map([...facts.hooks].map(([name, hook]) => [name, hook.runs])),
   );
   return [
     // A typed "/clear" is a command, not a skill: only names Claude Code listed as skills count.
@@ -215,10 +222,14 @@ async function capabilities(options: ReportOptions): Promise<readonly Capability
 function frictionGroups(options: ReportOptions): readonly FrictionGroup[] {
   interface Group extends Omit<FrictionGroup, "sessions"> { readonly sessions: Map<string, SessionRef> }
   const groups = new Map<string, Group>();
+  const seen = new Set<string>();
   for (const record of options.records) {
     for (const facts of [record.facts, ...record.subagents]) {
       for (const event of facts.friction) {
         const key = `${event.cause} ${event.subject}`;
+        // A resumed or forked session has copies of older lines.
+        if (seen.has(`${event.id} ${key}`)) continue;
+        seen.add(`${event.id} ${key}`);
         const known = groups.get(key);
         const newer = known === undefined || event.at >= known.lastAt;
         const sessions = known?.sessions ?? new Map<string, SessionRef>();

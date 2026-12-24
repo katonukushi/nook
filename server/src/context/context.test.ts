@@ -133,9 +133,22 @@ describe("describeContext (#53)", () => {
     expect(report.hints.map(({ about, title }) => `${about}: ${title}`)).toEqual([
       "tools: claude_ai_Figma is in every session here, but never used", "tools: 1 of 2 skills were never used here",
     ]);
-    expect(report.hints[0]?.text).toMatch(/^1 tool, about \d+ tokens at every start\. /);
+    expect(report.hints[0]?.text).toMatch(/^1 tool, less than 10 tokens at every start\. /);
     expect(report.files.find((f) => f.path === "CLAUDE.md")).toMatchObject({ loadedIn: 3, changedBy: { title: "Session 1" } });
     expect(report.check).toMatchObject({ session: { title: "Session 3" }, notLoaded: [], unexpected: [], changedSince: [] });
+  });
+  it("counts a call, a hook and an interruption once when a resumed or forked session copied them", async () => {
+    const copied = [
+      tool("t1", "Bash", { command: "ls" }),
+      { type: "user", uuid: "r1", parentUuid: "t1", toolDenialKind: "rule", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", is_error: true, content: "The user doesn't want to proceed with this tool use. The tool use was rejected" }] } },
+      { type: "attachment", uuid: "h1", parentUuid: "r1", attachment: { type: "hook_success", hookName: "Stop", content: "ok" } },
+    ];
+    await session(1, copied, []);
+    await session(2, [...copied, tool("t9", "Bash", { command: "pwd" })], []);
+    const report = await context();
+    expect(report.capabilities.find((c) => c.name === "Bash")).toMatchObject({ uses: 2, usedIn: 1 });
+    expect(report.capabilities.find((c) => c.name === "Stop")).toMatchObject({ uses: 1 });
+    expect(report.friction.map((f) => f.count)).toEqual([1]);
   });
   it("names no session when the file changed again after Claude's edit", async () => {
     await put("work/app/CLAUDE.md");
