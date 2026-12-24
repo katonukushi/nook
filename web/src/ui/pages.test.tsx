@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import type { WorkspaceContext } from "@nook/contract";
 import { createMockApi } from "../api/mock";
 import { CONTEXT_TABS, type ContextTab } from "../core/view";
+import { healthReport } from "./settings";
 import { testRoot } from "../testRoot";
 import { ContextView } from "./contextView";
 
@@ -81,4 +82,12 @@ it("keeps an old answer, but says so when it could not be read again", async () 
     expect(texts(root, ".notice__title")[0]).toBe("This may be out of date");
   }
   expect(root.querySelectorAll("tbody tr")).toHaveLength(6);
+});
+
+it("puts only plain names into the summary for a public issue", () => {
+  const health = {
+    claudeVersion: "2.1.0\nprivate", lines: 6, sessions: 1,
+    kinds: [{ kind: "queue-operation", count: 3 }, { kind: "odd kind\nwith my text", count: 2 }, { kind: "/Users/me", count: 1 }],
+  };
+  expect(healthReport({ version: "0.1.0", health })).toBe("nook 0.1.0\nClaude Code unknown\nqueue-operation: 3\nother: 3");
 });

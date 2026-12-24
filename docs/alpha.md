@@ -47,9 +47,14 @@ For a second folder at the same time, add `--port 0`.
 
 | | |
 |---|---|
-| **Reads** | Claude Code's transcripts, its list of running sessions, its settings, and the instruction files, skills and subagents it loads. From folders other than the open one, only "All workspaces" reads, and it keeps names and numbers, no conversation |
-| **Keeps** | A copy of every session of the folders you open, with its subagents, and a search index. It stays after Claude Code deletes the original, until you delete nook's folder: `~/Library/Application Support/nook` on macOS, `~/.local/share/nook` on Linux |
-| **Never** | Sends anything over the network, starts `claude`, reads sign-in tokens, or changes Claude Code's files. The one exception is `nook restore`, which you run yourself: it puts a deleted transcript back |
+| **Reads** | Claude Code's transcripts, its list of running sessions, its settings files, and the instruction files, skills and subagents it loads. Instruction files can lie outside the folder: in the folders above it, in `~/.claude`, and where an import points |
+| **Reads from other folders** | The start of transcripts, to find out which folder they belong to. "All workspaces" reads all transcripts, but only when you open it, and it keeps names and numbers, no conversation |
+| **Keeps** | A copy of every session of the folder you open and its subfolders, with their subagents, and a search index. It stays after Claude Code deletes the original, until you delete nook's folder: `~/Library/Application Support/nook` on macOS, `~/.local/share/nook` on Linux |
+| **Never** | Sends anything over the network, starts `claude`, opens the files with your sign-in, or changes Claude Code's files. The one exception is `nook restore`, which you run yourself: it puts a deleted transcript back |
+
+A subfolder with a git repository of its own counts as a different folder.
+In your home folder that still means almost everything: start nook in a project instead, unless you want that.
+Claude Code's settings files can hold keys; nook takes only the few settings it shows and leaves the rest.
 
 The server listens on `127.0.0.1` only.
 Your sessions can hold secrets that Claude read, and so can nook's copy: it is readable for your user only, but not encrypted.

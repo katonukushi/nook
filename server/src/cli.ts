@@ -5,6 +5,7 @@
  * `nook restore <ID>`: puts an archived session back for `claude --resume` (#17).
  */
 import { access, realpath, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isSessionId } from "@nook/contract";
@@ -83,6 +84,7 @@ async function main(): Promise<void> {
   try { await access(configFolder); } catch {
     console.log(`  no Claude Code folder at ${displayPath(configFolder)} yet. If yours is somewhere else, set CLAUDE_CONFIG_DIR.`);
   }
+  if (folder === homedir() || folder === "/") console.log("  this is no project: nook shows and copies the sessions of every folder in here that is not a git repository of its own.");
   console.log("  Ctrl+C stops it.");
 
   const stop = (): void => { nook.close().then(() => process.exit(0), () => process.exit(1)); };

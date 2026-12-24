@@ -6,7 +6,7 @@ The contract in `contract/` is what lets them run apart: as long as the mock and
 | Pipeline | Runs when | Does | Deploys |
 |---|---|---|---|
 | **Front end** | `web/`, `contract/`, `package.json`, `wrangler.jsonc` or the lockfile change | Cloudflare builds the front end with the mock back end; `frontend.yml` saves screenshots of every scenario as the `ui-screenshots` artifact | Cloudflare preview (Workers Builds) |
-| **Full stack** | every change | `fullstack.yml`: `just check`, `just test` and `just browsers` through Nix, exactly as locally | nothing: it is the required check for `main` |
+| **Full stack** | every change | `fullstack.yml`: `just check` and `just test` through Nix, exactly as locally, and `just browsers` on macOS | nothing: the job `fullstack` (check and test) is required for `main`; `browsers` is not, because macOS runners can wait long in the queue, so look at it before you merge |
 
 The server's tests run in the same `just test`, and they decode every response with `@nook/contract`, so the server cannot drift from the contract.
 With #6 the pipeline also gets end-to-end tests with a fake `claude` that replays recorded output.
@@ -47,7 +47,7 @@ For the session index (#11) the server uses Node's built-in `node:sqlite`.
 | `wrangler.jsonc` | At the root so the default commands work: Worker name `nook`, serves `web/dist/` as static assets; the empty `previews` block is required by `wrangler preview` (branch previews) |
 | `web/scripts/build.mjs` | Runs after the preview build: adds `_headers` and `404.html` to `web/dist/` |
 | `web/scripts/screenshots.mjs` | Serves `web/dist/` and saves every mock scenario at 1280×800 into `web/screenshots/` |
-| `.github/workflows/fullstack.yml` | The gate: `just check`, `just test` and `just browsers` on every push and PR, and `nix build` of the `nook` command |
+| `.github/workflows/fullstack.yml` | The gate: `just check` and `just test` on every push and PR, `just browsers`, and `nix build` of the `nook` command |
 | `.github/workflows/frontend.yml` | Screenshots for front-end changes, uploaded as `ui-screenshots` |
 
 ## Locally

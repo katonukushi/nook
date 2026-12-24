@@ -43,7 +43,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   Raise it with every release for testers, and tag the commit `v<version>`.
   [`docs/alpha.md`](docs/alpha.md) is what testers read: keep its limits and the table of what nook reads and keeps true.
 - Tools come from `flake.nix`; the justfile runs everything through `nix develop -c`, and so does CI.
-- Two pipelines ([`docs/deploy.md`](docs/deploy.md)): `fullstack.yml` gates `main` with `just check`, `just test` and `just browsers`; `frontend.yml` only takes screenshots and runs for front-end paths.
+- Two pipelines ([`docs/deploy.md`](docs/deploy.md)): `fullstack.yml` gates `main` with `just check` and `just test`, and runs `just browsers`, which is not required but has to be green before a merge; `frontend.yml` only takes screenshots and runs for front-end paths.
   Do not add lint or tests to `frontend.yml`.
 - No native npm modules anywhere: Cloudflare runs `npm ci` for the whole repo. The server uses Node's built-in `node:sqlite`.
 - `contract/` imports with `.ts` extensions so Node can run it unbuilt.
