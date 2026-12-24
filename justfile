@@ -103,6 +103,18 @@ screenshots: _deps
     done
     echo "ok: web/screenshots/"
 
+# The front end in real browsers (default: Chromium, Safari's WebKit and Firefox), with an accessibility check (CI: fullstack.yml).
+browsers *names="chromium webkit firefox": _deps
+    #!/usr/bin/env bash
+    set -uo pipefail
+    : > .just/browsers.log
+    for step in "npx playwright install {{names}}" "npm run build:preview -w @nook/web"; do
+      if ! {{nix}} $step >> .just/browsers.log 2>&1; then
+        tail -n 30 .just/browsers.log; echo "browsers failed at '$step': .just/browsers.log" >&2; exit 1
+      fi
+    done
+    {{nix}} npm run --silent browsers -w @nook/web -- {{names}} 2>&1 | tee -a .just/browsers.log
+
 # Install npm packages when node_modules is missing or older than the lockfile.
 _deps:
     mkdir -p .just

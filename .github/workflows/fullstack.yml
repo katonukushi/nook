@@ -19,6 +19,21 @@ jobs:
       - uses: cachix/install-nix-action@v32
       - run: nix build .#nook
 
+  # Safari's engine and Firefox too, with an accessibility check: its own job, because the browsers take a while to install.
+  browsers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+      - run: nix develop -c npm ci
+      # System libraries; `just browsers` downloads the browsers themselves.
+      - run: nix develop -c npx playwright install-deps
+      - run: nix develop -c just browsers
+
   fullstack:
     runs-on: ubuntu-latest
     steps:

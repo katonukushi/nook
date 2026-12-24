@@ -6,6 +6,7 @@ import { Fragment, type ComponentChildren, type JSX } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ActivityStep, Message, MessageId, SessionDetail } from "@nook/contract";
+import { scrollable } from "../core/scrollable";
 import { useNewSince } from "../core/lastSeen";
 import { plural } from "../core/numbers";
 import { clock, timeOfDay } from "../core/time";
@@ -38,7 +39,7 @@ function Output({ step }: { readonly step: Extract<ActivityStep, { kind: "comman
   const lines = step.output.split("\n");
   const rest = lines.length - PREVIEW_LINES;
   return (
-    <div class="block type-code">
+    <div class="block type-code" {...scrollable}>
       <pre>{(all ? lines : lines.slice(0, PREVIEW_LINES)).join("\n")}</pre>
       {!all && rest > 0 && (
         <button type="button" class="output__more" onClick={() => { setAll(true); }}>Show {plural(rest, "more line")}</button>
@@ -83,7 +84,7 @@ function Step({ step }: { readonly step: ActivityStep }): JSX.Element {
             {`+${String(added)} −${String(removed)}`}
           </StepRow>
           {open && (
-            <pre class="block block--diff type-code">
+            <pre class="block block--diff type-code" {...scrollable}>
               {step.diff.map((line, i) => (
                 <span key={i} class={`diff__line diff__line--${line.kind}`}>
                   {line.kind === "add" ? "+ " : line.kind === "remove" ? "- " : "  "}{line.text}
@@ -103,7 +104,7 @@ function Step({ step }: { readonly step: ActivityStep }): JSX.Element {
           {more
             ? <StepRow verb="Ran" target={step.command} blocked={step.blocked} open={open} onToggle={toggle}>{exit}</StepRow>
             : <StepRow verb="Ran" target={step.command} blocked={step.blocked}>{exit}</StepRow>}
-          {open && long && <pre class="block type-code">{step.command}</pre>}
+          {open && long && <pre class="block type-code" {...scrollable}>{step.command}</pre>}
           {open && step.output !== "" && <Output step={step} />}
         </li>
       );

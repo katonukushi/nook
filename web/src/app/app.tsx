@@ -212,7 +212,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
         <>
           <Toolbar />
           <div class="empty-state">
-            <p class="type-title">No sessions yet</p>
+            <h1 class="type-title">No sessions yet</h1>
             <p class="empty-state__text type-interface">Run <code class="type-code">claude</code> in this folder. Its sessions appear here by themselves.</p>
           </div>
         </>

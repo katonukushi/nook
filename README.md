@@ -65,6 +65,7 @@ just up [folder]  # nook server on FOLDER (default: this repo) + mock front end
 just down         # stop both
 just test     # Vitest, or `just test <filter>`
 just check    # lint, typecheck, builds: the same as CI
+just browsers # the front end in Chromium, WebKit and Firefox, with an accessibility check
 just screenshots  # every scenario into web/screenshots/
 ```
 

@@ -112,3 +112,13 @@ it("closes only for a click that began outside, and ignores a held Enter", async
   mouse(dialog, "mousedown"); mouse(dialog, "click");
   expect(onClose).toHaveBeenCalledOnce();
 });
+it("does not take the Enter that ends an input method's composition", async () => {
+  const { root, press } = await show();
+  // Safari ends the composition first, and then sends an Enter that looks like any other.
+  void act(() => { root.querySelector("input")?.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })); });
+  press("Enter");
+  expect(onOpen).not.toHaveBeenCalled();
+  await new Promise((resolve) => { setTimeout(resolve, 120); });
+  press("Enter");
+  expect(onOpen).toHaveBeenCalledOnce();
+});

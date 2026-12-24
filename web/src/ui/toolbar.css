@@ -33,5 +33,5 @@
   .tab:focus-visible { outline-offset: -2px; }
 }
 @media (max-width: 440px) {
-  .toolbar__title--page { display: none; }
+  .toolbar__title--page { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } /* The tabs say it; screen readers still want a heading. */
 }
