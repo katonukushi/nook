@@ -24,5 +24,6 @@ it("knows the home folder behind a link and with a slash at the end", async () =
     expect(displayPath(join(base, "real", "project"), homeFolder(home))).toBe("~/project");
   }
   expect(homeFolder(join(base, "gone"))).toBe(join(base, "gone"));
+  expect(displayPath(process.cwd(), homeFolder(""))).toBe(process.cwd());
   await rm(base, { recursive: true });
 });

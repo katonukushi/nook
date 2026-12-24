@@ -208,11 +208,11 @@ const [BEFORE, MATCH, AFTER] = [24, 60, 120];
 const charsOf = (text: string): readonly string[] => Array.from(new Intl.Segmenter().segment(text), (part) => part.segment);
 function endOf(text: string): string {
   const chars = charsOf(text.slice(-1000)); // Splitting a word of a megabyte takes long.
-  return chars.length <= BEFORE + 1 ? text : `…${chars.slice(-BEFORE).join("")}`;
+  return text.length <= 1000 && chars.length <= BEFORE + 1 ? text : `…${chars.slice(-BEFORE).join("")}`;
 }
 function startOf(text: string, length = AFTER): string {
   const chars = charsOf(text.slice(0, 1000));
-  return chars.length <= length + 1 ? text : `${chars.slice(0, length).join("")}…`;
+  return text.length <= 1000 && chars.length <= length + 1 ? text : `${chars.slice(0, length).join("")}…`;
 }
 
 /** SQLite marks each match with \u0002 and \u0003, which no conversation contains. */
