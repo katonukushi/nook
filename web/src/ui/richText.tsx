@@ -6,6 +6,7 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useMemo } from "preact/hooks";
 import { marked, type MarkedToken, type Token, type Tokens } from "marked";
+import { scrollable } from "../core/scrollable";
 import "./richText.css";
 
 const KNOWN: ReadonlySet<string> = new Set<MarkedToken["type"]>([
@@ -59,7 +60,7 @@ function Node({ token }: { readonly token: Token }): JSX.Element {
     case "list": return <List list={token} />;
     case "list_item": return <Nodes tokens={token.tokens} />;
     case "table": return <Table table={token} />;
-    case "code": return <pre class="md-code type-code"><code>{token.text}</code></pre>;
+    case "code": return <pre class="md-code type-code" {...scrollable}><code>{token.text}</code></pre>;
     case "blockquote": return <blockquote><Nodes tokens={token.tokens} /></blockquote>;
     case "hr": return <hr />;
     case "space": case "def": return <></>;

@@ -11,6 +11,7 @@ body {
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+[tabindex="0"]:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
 h1, h2, h3, p { margin: 0; }
 .icon { display: block; flex: none; }
 pre, code { font: inherit; } /* the type-code class or the parent sets the font */

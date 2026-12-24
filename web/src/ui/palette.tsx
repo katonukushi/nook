@@ -36,6 +36,8 @@ interface Row {
 
 /** Sessions listed before you type. */
 const RECENT = 5;
+/** Nobody presses Enter twice within this time. */
+const COMPOSED_MS = 100;
 
 function Note({ note }: { readonly note: string | SearchHit["snippet"] }): JSX.Element {
   return (
@@ -86,11 +88,15 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
   const dialog = useRef<HTMLDialogElement>(null);
   /** Selecting text in the field can end outside: that is not a click outside. */
   const pressedOutside = useRef(false);
+  const composedAt = useRef(-Infinity);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = dialog.current;
     el?.showModal();
-    return () => { el?.close(); }; // Gives the focus back.
+    // Preact alone does not know onCompositionEnd.
+    const composed = (e: Event): void => { composedAt.current = e.timeStamp; };
+    el?.addEventListener("compositionend", composed);
+    return () => { el?.removeEventListener("compositionend", composed); el?.close(); }; // Closing gives the focus back.
   }, []);
   useLayoutEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [active?.key]);
 
@@ -115,7 +121,8 @@ export function Palette({ api, sessions, commands, preferences, now, onOpen, onP
     setChosen(rows[(at + by + rows.length) % rows.length]?.key ?? null);
   };
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.isComposing) return;
+    // Safari sends the Enter that ends a composition right after its end.
+    if (e.isComposing || (e.key === "Enter" && e.timeStamp - composedAt.current < COMPOSED_MS)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (rows.length > 0) move(e.key === "ArrowDown" ? 1 : -1); }
     // Holding Enter on the button that opened the palette must not choose the first row.
     if (e.key === "Enter") { e.preventDefault(); if (active !== undefined && !e.repeat) run(active); }

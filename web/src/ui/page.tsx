@@ -1,9 +1,10 @@
 /** Figma: Page and Section. One column under the toolbar; sections have a title and at most one line under it. */
 import type { ComponentChildren, JSX } from "preact";
+import { scrollable } from "../core/scrollable";
 import "./page.css";
 
 export function Page({ wide = false, children }: { readonly wide?: boolean; readonly children: ComponentChildren }): JSX.Element {
-  return <div class="page"><div class={`page__column${wide ? " page__column--wide" : ""}`}>{children}</div></div>;
+  return <div class="page" {...scrollable}><div class={`page__column${wide ? " page__column--wide" : ""}`}>{children}</div></div>;
 }
 
 export function Section({ title, note, children }: { readonly title: string; readonly note?: string; readonly children: ComponentChildren }): JSX.Element {
