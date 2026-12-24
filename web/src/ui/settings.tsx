@@ -40,7 +40,7 @@ interface Note { readonly note: string; readonly tone?: "bad" }
 /** Says "everything" only when every copy is current. */
 export function backupNote(backup: NonNullable<NookSettings["backup"]>, sessions: number): Note {
   if (backup.failed > 0) return { note: `${plural(backup.failed, "copy", "copies")} failed. The terminal nook runs in says why.`, tone: "bad" };
-  if (backup.waiting > 0) return { note: `${String(backup.waiting)} still running: copied every 30 seconds and when it ends` };
+  if (backup.waiting > 0) return { note: `${String(backup.waiting)} still being written: copied every 30 seconds and when nook stops` };
   if (backup.sessions < sessions) return { note: `${String(sessions - backup.sessions)} not copied yet`, tone: "bad" };
   return { note: "Every transcript of this folder. nook copies only the folders you open with it, and only while it runs." };
 }

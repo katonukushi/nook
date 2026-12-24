@@ -138,8 +138,11 @@ interface Cached {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
-/** A subagent that wrote within this time probably goes on. */
+/** A subagent that wrote within this time probably goes on. The others are looked at this often. */
 const SUBAGENT_QUIET_MS = 10 * 60 * 1000;
+
+/** `at` was less than `span` before `now`. A file dated in the future says nothing. */
+const within = (span: number, at: number, now: number): boolean => now >= at && now - at < span;
 
 /** Claude Code's cleanup goes by the time of the last write. A setting of a million years has no date. */
 function keptUntil(mtimeMs: number, days: number): string | null {
@@ -227,15 +230,18 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     const version = versionOf(loaded);
     if (last !== undefined) {
       // A subagent can go on after its session ended, for example after /clear.
-      const busy = growing || last.failed || Date.now() - last.wroteAt < SUBAGENT_QUIET_MS;
-      const again = busy ? Date.now() - last.at >= backupEveryMs : last.version !== version;
+      const busy = growing || last.failed || within(SUBAGENT_QUIET_MS, last.wroteAt, Date.now());
+      const again = busy ? Date.now() - last.at >= backupEveryMs : last.version !== version || Date.now() - last.at >= SUBAGENT_QUIET_MS;
       if (!again && !(last.growing && !growing)) return;
     }
     const folder = join(dir, id, "subagents");
     let names: string[] = [];
     let failed = false;
     let wroteAt = 0;
-    try { names = await readdir(folder); } catch (error) {
+    try {
+      if (!(await lstat(folder)).isDirectory()) throw new Error("not a folder");
+      names = await readdir(folder);
+    } catch (error) {
       // Most sessions have no such folder. One that cannot be listed is not "nothing to copy".
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
         failed = true;
@@ -289,13 +295,17 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     return bytes === null ? null : { parsed: parseSession(bytes.toString("utf8"), options.folder), bytes: bytes.length };
   };
 
-  const keptOf = (id: SessionId, loaded: Cached, days: number | undefined): Kept => {
+  /** The transcript and its subagents: Claude Code deletes them together. */
+  const copyOf = (id: SessionId, loaded: Cached): Kept["copy"] => {
+    if (backup === null) return "off";
     const version = copied.get(id)?.version;
-    return {
-      transcriptUntil: days === undefined ? null : keptUntil(loaded.mtimeMs, days),
-      copy: backup === null ? "off" : version === null ? "failed" : version === versionOf(loaded) ? "current" : "behind",
-    };
+    const looked = subagentsAt.get(id);
+    if (version === null || looked?.failed === true) return "failed";
+    // What a subagent wrote since the last look is not copied yet.
+    return version !== versionOf(loaded) || (looked !== undefined && within(backupEveryMs, looked.wroteAt, looked.at)) ? "behind" : "current";
   };
+  const keptOf = (id: SessionId, loaded: Cached, days: number | undefined): Kept =>
+    ({ transcriptUntil: days === undefined ? null : keptUntil(loaded.mtimeMs, days), copy: copyOf(id, loaded) });
 
   const summarize = (id: SessionId, loaded: Cached, process: SessionProcess | undefined): SessionSummary => ({
     id,
@@ -336,11 +346,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (backup !== null) {
       behind = { waiting: 0, failed: 0 };
       for (const { id, loaded } of all) {
-        const version = copied.get(id)?.version;
-        const looked = subagentsAt.get(id);
-        if (version === null || looked?.failed === true) behind.failed++;
-        // What a subagent wrote since the last look is not copied yet.
-        else if (version !== versionOf(loaded) || (looked !== undefined && looked.at - looked.wroteAt < backupEveryMs)) behind.waiting++;
+        const copy = copyOf(id, loaded);
+        if (copy === "failed") behind.failed++;
+        else if (copy === "behind") behind.waiting++;
       }
     }
     return all;
@@ -354,7 +362,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     async close() {
       if (backup === null) return;
       for (const [id, { version }] of copied) if (version === null) copied.delete(id); // One last try.
-      for (const [id, { failed, wroteAt }] of subagentsAt) if (failed || Date.now() - wroteAt < SUBAGENT_QUIET_MS) subagentsAt.delete(id);
+      subagentsAt.clear(); // Any of them can have gone on.
       await loadAll(() => false); // What a running session wrote since its last copy.
       backup.close();
     },

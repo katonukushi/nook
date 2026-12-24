@@ -323,7 +323,7 @@ export interface ReadingHealth {
 export interface LeavingSession extends SessionRef {
   /** The next start of `claude` after this time deletes it. */
   readonly until: string;
-  /** nook has a copy of all of it, so the session stays as archived. */
+  /** nook has a copy of all of it, with its subagents, so the session stays as archived. */
   readonly copied: boolean;
 }
 
@@ -349,7 +349,7 @@ export interface NookSettings {
     readonly failed: number;
   } | null;
   readonly cleanup: CleanupSetting;
-  /** Within the next seven days, the first to go first (#10). */
+  /** Within the next seven days: first those without a full copy, then the first to go (#10). */
   readonly leaving: readonly LeavingSession[];
   readonly health: ReadingHealth;
 }

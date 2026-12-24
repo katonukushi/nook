@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -121,6 +121,25 @@ describe("subagents (#56)", () => {
     await appendFile(file, '{"n":3}\n');
     await slow.close();
     expect(await copied()).toBe('{"n":1}\n{"n":2}\n{"n":3}\n');
+  });
+  it("are copied when nook stops, also after a long silence (#69)", async () => {
+    const file = join(paths.subagents, "agent-a1.jsonl");
+    const old = new Date(Date.now() - 11 * 60_000);
+    for (const name of ["agent-a1.jsonl", "agent-a1.meta.json"]) await utimes(join(paths.subagents, name), old, old);
+    const store = open(60_000);
+    await store.list();
+    await appendFile(file, '{"n":2}\n');
+    await store.close();
+    const copy = (await copies()).find((name) => name.endsWith("agent-a1.jsonl")) ?? "";
+    expect(await readFile(join(paths.data, "backup", copy), "utf8")).toBe('{"n":1}\n{"n":2}\n');
+  });
+  it("do not wait for a file dated in the future", async () => {
+    const ahead = new Date(Date.now() + 86_400_000);
+    for (const name of ["agent-a1.jsonl", "agent-a1.meta.json"]) await utimes(join(paths.subagents, name), ahead, ahead);
+    const store = open(60_000);
+    await store.list();
+    expect(store.behind()).toEqual({ waiting: 0, failed: 0 });
+    await store.close();
   });
   it("do not bring in what a link points to (#69)", async () => {
     await writeFile(join(root, "private.txt"), "secret\n");

@@ -76,7 +76,7 @@ function leavingSoon(records: readonly SessionRecord[]): readonly LeavingSession
     kept.transcriptUntil === null || state === "running" || Date.parse(kept.transcriptUntil) - Date.now() > SOON_MS
       ? []
       : [{ id, title, until: kept.transcriptUntil, copied: kept.copy === "current" }],
-  ).sort((a, b) => a.until.localeCompare(b.until));
+  ).sort((a, b) => Number(a.copied) - Number(b.copied) || a.until.localeCompare(b.until));
 }
 
 export async function describeSettings(options: SettingsOptions): Promise<NookSettings> {

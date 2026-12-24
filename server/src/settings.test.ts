@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, mkdtemp, readdir, realpath, rm, utimes, writeFile } from "node:fs/promises";
+import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,6 +85,36 @@ describe("settings (#48)", () => {
     await age(join(folder, "plans"), 2, 31);
     expect((await settings()).leaving).toMatchObject([{ id: "3b9e2f1a-7c4d-4e8b-9a6f-000000000002", copied: true }, { id: "3b9e2f1a-7c4d-4e8b-9a6f-000000000001", copied: true }]);
     expect((await settings(false)).leaving.map((s) => s.copied)).toEqual([false, false]);
+  });
+  it.skipIf(process.getuid?.() === 0)("does not call a session copied when one of its subagents is not, and lists it first (#10)", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const project = join(root, "claude", "projects", encodeProjectFolder(folder));
+    const at = new Date(Date.now() - 24 * day);
+    const older = new Date(Date.now() - 29 * day);
+    const id = "3b9e2f1a-7c4d-4e8b-9a6f-000000000001";
+    await utimes(join(project, `${id}.jsonl`), at, at);
+    await utimes(join(root, "claude", "projects", encodeProjectFolder(join(folder, "plans")), "3b9e2f1a-7c4d-4e8b-9a6f-000000000002.jsonl"), older, older);
+    await mkdir(join(project, id, "subagents"), { recursive: true });
+    await writeFile(join(project, id, "subagents", "agent-a.jsonl"), "{}\n");
+    await chmod(join(project, id, "subagents", "agent-a.jsonl"), 0o000);
+    const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+    const { leaving, backup } = await settings();
+    log.mockRestore();
+    expect(leaving.map((s) => s.copied)).toEqual([false, true]);
+    expect(backup?.failed).toBe(1);
+  });
+  it("goes by the setting of the folder a session was started in, and counts a session in two folders once", async () => {
+    const store = createWorkspaceStore({
+      folder, display: (p) => p, configFolder: join(root, "claude"), dataFolder: null, registry: { read: () => Promise.resolve(new Map()) },
+      cleanupDays: (of) => Promise.resolve(of === folder ? 30 : 10),
+    });
+    const until = (await store.allRecords()).map(({ summary, kept }) => [summary.folder, Math.round((Date.parse(kept.transcriptUntil ?? "") - Date.now()) / 86_400_000)]);
+    expect(Object.fromEntries(until)).toEqual({ null: 30, plans: 10 });
+    const projects = join(root, "claude", "projects");
+    const name = "3b9e2f1a-7c4d-4e8b-9a6f-000000000001.jsonl";
+    await writeFile(join(projects, encodeProjectFolder(join(folder, "plans")), name), await readFile(join(projects, encodeProjectFolder(folder), name)));
+    expect(await store.allRecords()).toHaveLength(2);
+    await store.close();
   });
   it("counts the lines nook did not understand by kind, without their content", async () => {
     const { health } = await settings();

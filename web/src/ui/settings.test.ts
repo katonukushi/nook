@@ -19,5 +19,5 @@ it("raises a worry only when a session would be lost for good (#10)", () => {
 it("says when a transcript goes", () => {
   const now = new Date(2026, 11, 24, 22).getTime();
   const at = (days: number, hour: number): string => new Date(2026, 11, 24 + days, hour).toISOString();
-  expect([at(0, 21), at(0, 23), at(1, 1), at(3, 1)].map((iso) => dayAhead(iso, now))).toEqual(["At the next start", "Today", "Tomorrow", "In 3 d"]);
+  expect([at(0, 21), at(0, 23), at(1, 1), at(3, 1)].map((iso) => dayAhead(iso, now))).toEqual(["Next start", "Today", "Tomorrow", "In 3 d"]);
 });
