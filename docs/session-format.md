@@ -97,3 +97,10 @@ Trimmed to the fields nook reads, a reply that reads a file looks like this:
 
 - Long folder paths: none of the 76 folders was longer than 84 characters, so whether Claude Code shortens very long names is untested.
 - Running state comes from [registry.md](registry.md), archived state from the backup ([backup.md](backup.md)).
+
+## Which session wrote a memory or an instruction file (#45)
+
+Claude writes them with ordinary `Write` and `Edit` calls, with the full path in `input.file_path`; there is no line of its own for a memory.
+On one computer 33 of 58 memory files had such a call in a transcript.
+For 13 no transcript was as old as the file, and 12 changed in some other way, most likely in a shell command.
+So nook can name the session often, but not always; when a file changed again after the last known edit, it names none.
