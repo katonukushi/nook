@@ -5,7 +5,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { CleanupSetting, NookSettings, ReadingHealth } from "@nook/contract";
+import type { CleanupSetting, LeavingSession, NookSettings, ReadingHealth } from "@nook/contract";
 import { backedUpFolders } from "./backup/backup.ts";
 import { repositoryRoot } from "./context/files.ts";
 import { isRecord, parseJson } from "./json.ts";
@@ -68,6 +68,17 @@ function health(records: readonly SessionRecord[]): ReadingHealth {
   };
 }
 
+/** Seven days: enough to notice it in time, also after a week away. */
+const SOON_MS = 7 * 24 * 60 * 60 * 1000;
+
+function leavingSoon(records: readonly SessionRecord[]): readonly LeavingSession[] {
+  return records.flatMap(({ summary: { id, title, state }, kept }): readonly LeavingSession[] =>
+    kept.transcriptUntil === null || state === "running" || Date.parse(kept.transcriptUntil) - Date.now() > SOON_MS
+      ? []
+      : [{ id, title, until: kept.transcriptUntil, copied: kept.copy === "current" }],
+  ).sort((a, b) => Number(a.copied) - Number(b.copied) || a.until.localeCompare(b.until));
+}
+
 export async function describeSettings(options: SettingsOptions): Promise<NookSettings> {
   const { folder, configFolder, configured, dataFolder, store, display } = options;
   const records = await store.allRecords();
@@ -80,6 +91,7 @@ export async function describeSettings(options: SettingsOptions): Promise<NookSe
       folder: display(dataFolder), bytes: await sizeOf(dataFolder), workspaces: backedUpFolders(dataFolder).length, ...store.backedUp(),
     },
     cleanup: await cleanup(options),
+    leaving: leavingSoon(records),
     health: health(records),
   };
 }

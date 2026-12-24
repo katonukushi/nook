@@ -1,10 +1,13 @@
 /** Figma: Settings. What nook reads and keeps, and what this browser shows (#48). */
 import type { ComponentChildren, JSX } from "preact";
-import type { NookSettings, SessionSummary } from "@nook/contract";
+import type { NookSettings, SessionId, SessionSummary } from "@nook/contract";
 import { bytes, plural } from "../core/numbers";
 import type { Preferences } from "../core/preference";
+import { dayAhead } from "../core/time";
+import { Notice } from "./notice";
 import { Page, Section } from "./page";
 import { Snippet } from "./snippet";
+import { Table } from "./table";
 import { Toolbar } from "./toolbar";
 import "./settings.css";
 
@@ -37,9 +40,21 @@ interface Note { readonly note: string; readonly tone?: "bad" }
 /** Says "everything" only when every copy is current. */
 export function backupNote(backup: NonNullable<NookSettings["backup"]>, sessions: number): Note {
   if (backup.failed > 0) return { note: `${plural(backup.failed, "copy", "copies")} failed. The terminal nook runs in says why.`, tone: "bad" };
-  if (backup.waiting > 0) return { note: `${String(backup.waiting)} still running: copied every 30 seconds and when it ends` };
+  if (backup.waiting > 0) return { note: `${String(backup.waiting)} still being written: copied every 30 seconds and when nook stops` };
   if (backup.sessions < sessions) return { note: `${String(sessions - backup.sessions)} not copied yet`, tone: "bad" };
-  return { note: "Every transcript nook has read. It copies only while it runs." };
+  return { note: "Every transcript of this folder. nook copies only the folders you open with it, and only while it runs." };
+}
+
+/** What Claude Code deletes within a week (#10). Losing one for good is the only problem here. */
+export function leavingNotice(leaving: NookSettings["leaving"]): { readonly kind: "neutral" | "problem"; readonly title: string; readonly text: string } {
+  const missing = leaving.filter((s) => !s.copied).length;
+  return {
+    kind: missing > 0 ? "problem" : "neutral",
+    title: `Claude Code deletes ${plural(leaving.length, "session")} of this workspace within a week`,
+    text: missing === 0
+      ? `nook has a copy, so ${leaving.length === 1 ? "it stays" : "they stay"} in the list as archived.`
+      : `nook has no full copy of ${missing < leaving.length ? String(missing) : missing === 1 ? "it" : "them"}. Raise cleanupPeriodDays before you start claude again.`,
+  };
 }
 
 /** Kinds and counts only, so it can go into a public issue. */
@@ -51,10 +66,13 @@ export function Settings(props: {
   readonly settings: NookSettings;
   readonly sessions: readonly SessionSummary[];
   readonly preferences: Preferences;
+  readonly now: number;
   readonly onPreference: (change: Partial<Preferences>) => void;
+  readonly onSession: (id: SessionId) => void;
 }): JSX.Element {
-  const { settings, sessions, preferences, onPreference } = props;
-  const { backup, cleanup, health } = settings;
+  const { settings, sessions, preferences, now, onPreference, onSession } = props;
+  const { backup, cleanup, leaving, health } = settings;
+  const notice = leavingNotice(leaving);
   const subfolders = sessions.filter((s) => s.folder !== null).length;
   const headless = sessions.filter((s) => s.headless).length;
   const kinds = health.kinds.slice(0, 5).map((k) => k.kind).join(", ");
@@ -77,6 +95,7 @@ export function Settings(props: {
           </Row>
         </Section>
         <Section title="Keeping sessions">
+          {leaving.length > 0 && <Notice kind={notice.kind} title={notice.title}><span class="type-interface">{notice.text}</span></Notice>}
           <div>
             {backup === null ? <Row label="Backup" note="nook runs without its data folder.">Off</Row> : (
               <>
@@ -86,6 +105,15 @@ export function Settings(props: {
             )}
             <Row label="Claude Code's cleanup" note={`Transcripts older than this are deleted when claude starts. ${cleanup.source === null ? "The default." : `Set in ${cleanup.source}.`}`}>{`After ${plural(cleanup.days, "day")}`}</Row>
           </div>
+          {leaving.length > 0 && (
+            <Table
+              columns={[{ label: "Session", kind: "name" }, { label: "Copy", kind: "wide" }, { label: "Deleted", kind: "last" }]}
+              rows={leaving.map(({ id, title, until, copied }) => ({
+                key: id,
+                cells: [<><button type="button" class="link" title={title} onClick={() => { onSession(id); }}>{title}</button>{!copied && <span class="table__second type-caption">No full copy</span>}</>, copied ? "In nook's backup" : "No full copy", dayAhead(until, now)],
+              }))}
+            />
+          )}
           {cleanup.days < YEAR && <Snippet label={`To keep them for a year, ${cleanup.source === null ? `add to ${settings.configFolder}/settings.json` : `change it in ${cleanup.source}`}`} text={`"cleanupPeriodDays": ${String(YEAR)}`} />}
         </Section>
         <Section title="Where nook reads">

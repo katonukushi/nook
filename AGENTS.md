@@ -34,7 +34,6 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
   `everywhere.ts` is the only code that looks beyond the open folder: only names and numbers may leave it.
 - `server/src/live.ts` polls for changes; `restore.ts` is `nook restore`.
 - `server/src/settings.ts` reports what the settings screen shows; choices about the view (`web/src/core/preference.ts`) and what you have seen (`lastSeen.ts`) stay in the browser.
-- Not built yet: the cleanup warning (#10).
 - Cloudflare stays as the preview of the front end on the mock back end, so the UI can be polished without the server (#26).
   The contract keeps both sides honest: change it first, then the mock, the HTTP adapter and the server.
 

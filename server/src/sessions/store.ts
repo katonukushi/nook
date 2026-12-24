@@ -8,7 +8,7 @@
  * With a data folder, transcripts are also copied into nook's backup (#11, docs/backup.md),
  * and a session whose transcript Claude Code deleted is listed as archived.
  */
-import { open, readdir, readFile, stat } from "node:fs/promises";
+import { lstat, open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isSessionId, type Message, type Kept, type SessionDetail, type SessionId, type SessionProcess, type SessionSummary } from "@nook/contract";
@@ -91,6 +91,7 @@ export interface SessionRecord {
   readonly summary: SessionSummary;
   readonly facts: Facts;
   readonly subagents: readonly Facts[];
+  readonly kept: Kept;
 }
 
 export interface SessionStore {
@@ -137,6 +138,11 @@ interface Cached {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+/** A subagent that wrote within this time probably goes on. The others are looked at this often. */
+const SUBAGENT_QUIET_MS = 10 * 60 * 1000;
+
+/** `at` was less than `span` before `now`. A file dated in the future says nothing. */
+const within = (span: number, at: number, now: number): boolean => now >= at && now - at < span;
 
 /** Claude Code's cleanup goes by the time of the last write. A setting of a million years has no date. */
 function keptUntil(mtimeMs: number, days: number): string | null {
@@ -193,7 +199,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
   /** The version of each subagent file that is in the backup, by path. */
   const copiedFiles = new Map<string, string>();
   /** When a session's subagents were last looked at, for which transcript, and why to look again. */
-  const subagentsAt = new Map<SessionId, { readonly version: string; readonly at: number; readonly growing: boolean; readonly failed: boolean }>();
+  const subagentsAt = new Map<SessionId, { readonly version: string; readonly at: number; readonly growing: boolean; readonly failed: boolean; /** The newest write of one of them. */ readonly wroteAt: number }>();
   let behind = { waiting: 0, failed: 0 };
   let stamps: ReadonlyMap<SessionId, string> = new Map();
   const backup = options.dataFolder === null ? null : openBackup({
@@ -223,17 +229,32 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     const last = subagentsAt.get(id);
     const version = versionOf(loaded);
     if (last !== undefined) {
-      const again = growing || last.failed ? Date.now() - last.at >= backupEveryMs : last.version !== version;
+      // A subagent can go on after its session ended, for example after /clear.
+      const busy = growing || last.failed || within(SUBAGENT_QUIET_MS, last.wroteAt, Date.now());
+      const again = busy ? Date.now() - last.at >= backupEveryMs : last.version !== version || Date.now() - last.at >= SUBAGENT_QUIET_MS;
       if (!again && !(last.growing && !growing)) return;
     }
     const folder = join(dir, id, "subagents");
-    let names: string[];
-    try { names = await readdir(folder); } catch { names = []; }
+    let names: string[] = [];
     let failed = false;
+    let wroteAt = 0;
+    try {
+      if (!(await lstat(folder)).isDirectory()) throw new Error("not a folder");
+      names = await readdir(folder);
+    } catch (error) {
+      // Most sessions have no such folder. One that cannot be listed is not "nothing to copy".
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+        failed = true;
+        if (last?.failed !== true) console.error(`nook: could not list the subagents of ${id}:`, error);
+      }
+    }
     for (const name of names.filter(isSubagentFile)) {
       const file = join(folder, name);
       try {
-        const now = versionOf(await stat(file));
+        const info = await lstat(file);
+        if (!info.isFile()) continue; // A link could bring any file into the backup.
+        wroteAt = Math.max(wroteAt, info.mtimeMs);
+        const now = versionOf(info);
         if (copiedFiles.get(file) === now) continue;
         backup.saveSubagentFile(id, name, await readFile(file));
         copiedFiles.set(file, now);
@@ -242,7 +263,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
         if (last?.failed !== true) console.error(`nook: could not back up a subagent of ${id}:`, error);
       }
     }
-    subagentsAt.set(id, { version, at: Date.now(), growing, failed });
+    subagentsAt.set(id, { version, at: Date.now(), growing, failed, wroteAt });
   };
 
   /** Transcripts nook could not read: reported once, not at every look. */
@@ -274,13 +295,17 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     return bytes === null ? null : { parsed: parseSession(bytes.toString("utf8"), options.folder), bytes: bytes.length };
   };
 
-  const keptOf = async (id: SessionId, loaded: Cached): Promise<Kept> => {
+  /** The transcript and its subagents: Claude Code deletes them together. */
+  const copyOf = (id: SessionId, loaded: Cached): Kept["copy"] => {
+    if (backup === null) return "off";
     const version = copied.get(id)?.version;
-    return {
-      transcriptUntil: options.cleanupDays === undefined ? null : keptUntil(loaded.mtimeMs, await options.cleanupDays()),
-      copy: backup === null ? "off" : version === null ? "failed" : version === versionOf(loaded) ? "current" : "behind",
-    };
+    const looked = subagentsAt.get(id);
+    if (version === null || looked?.failed === true) return "failed";
+    // What a subagent wrote since the last look is not copied yet.
+    return version !== versionOf(loaded) || (looked !== undefined && within(backupEveryMs, looked.wroteAt, looked.at)) ? "behind" : "current";
   };
+  const keptOf = (id: SessionId, loaded: Cached, days: number | undefined): Kept =>
+    ({ transcriptUntil: days === undefined ? null : keptUntil(loaded.mtimeMs, days), copy: copyOf(id, loaded) });
 
   const summarize = (id: SessionId, loaded: Cached, process: SessionProcess | undefined): SessionSummary => ({
     id,
@@ -321,9 +346,9 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     if (backup !== null) {
       behind = { waiting: 0, failed: 0 };
       for (const { id, loaded } of all) {
-        const version = copied.get(id)?.version;
-        if (version === null || subagentsAt.get(id)?.failed === true) behind.failed++;
-        else if (version !== versionOf(loaded)) behind.waiting++;
+        const copy = copyOf(id, loaded);
+        if (copy === "failed") behind.failed++;
+        else if (copy === "behind") behind.waiting++;
       }
     }
     return all;
@@ -337,7 +362,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     async close() {
       if (backup === null) return;
       for (const [id, { version }] of copied) if (version === null) copied.delete(id); // One last try.
-      for (const [id, { failed }] of subagentsAt) if (failed) subagentsAt.delete(id);
+      subagentsAt.clear(); // Any of them can have gone on.
       await loadAll(() => false); // What a running session wrote since its last copy.
       backup.close();
     },
@@ -366,7 +391,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
       // A transcript cut to nothing is as good as gone.
       const kept = loaded === null || loaded.size === 0 ? archived(id) : null;
       if (loaded !== null && kept === null) {
-        return detail(summarize(id, loaded, process), loaded.parsed, loaded.size, process ?? null, await keptOf(id, loaded));
+        return detail(summarize(id, loaded, process), loaded.parsed, loaded.size, process ?? null, keptOf(id, loaded, await options.cleanupDays?.()));
       }
       if (kept === null) return null;
       const described = describeTranscript(kept.parsed, new Date(0).toISOString());
@@ -377,6 +402,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     },
     async records() {
       const running = await options.registry.read();
+      const days = await options.cleanupDays?.();
       const all: SessionRecord[] = [];
       for (const { id, loaded } of await loadAll((id) => running.has(id))) {
         const folder = join(dir, id, "subagents");
@@ -387,7 +413,7 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
           const sub = await readSubagent(join(folder, name)).catch(() => null); // The backup reports what it cannot read.
           if (sub !== null) subagents.push(sub.parsed.facts);
         }
-        all.push({ summary: summarize(id, loaded, running.get(id)), facts: loaded.parsed.facts, subagents });
+        all.push({ summary: summarize(id, loaded, running.get(id)), facts: loaded.parsed.facts, subagents, kept: keptOf(id, loaded, days) });
       }
       return all.sort((a, b) => newestFirst(a.summary, b.summary));
     },

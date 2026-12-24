@@ -66,7 +66,18 @@ should not happen; if it does, nothing is overwritten.
 
 Subagent transcripts (#56) follow the same rules, but have no row in the index and are not searched.
 nook looks at them whenever the session's own transcript changed, every 30 seconds while it runs, and once when it ends.
+A subagent can go on after its session ended, so nook keeps looking every 30 seconds until none wrote for ten minutes, then every ten minutes, and once more when it stops.
+When the history of one changed, the old copy stays next to it as `<name>.<time>.old`.
+Links are not followed, and a `subagents/` folder that cannot be listed counts as a failed copy.
 `tool-results/` is not copied.
+
+## What Claude Code deletes next (#10)
+
+Settings lists the sessions whose transcript is older than `cleanupPeriodDays` within the next seven days, and whether nook has a full copy, subagents included.
+It goes by the settings of the folder the session was started in.
+Which folder's setting Claude Code applies when it starts somewhere else is not documented, so the day is an estimate.
+nook copies only the folders you open with it, and only while it runs: a session in a folder nook never saw is gone after the cleanup.
+nook does not change the setting itself; it shows the line to copy.
 
 ## Why the three layers do not drift
 

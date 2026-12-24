@@ -24,6 +24,14 @@ export function dayAgo(iso: string, now: number): string {
   return days <= 0 ? "Today" : days === 1 ? "Yesterday" : `${String(days)} d ago`;
 }
 
+/** By the calendar: "Next start" once the time is over, "Tomorrow", "In 3 d". */
+export function dayAhead(iso: string, now: number): string {
+  if (Date.parse(iso) <= now) return "Next start";
+  const midnight = (at: number): number => new Date(at).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(Date.parse(iso)) - midnight(now)) / DAY);
+  return days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${String(days)} d`;
+}
+
 /** "14:02" */
 export function timeOfDay(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

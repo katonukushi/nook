@@ -103,9 +103,9 @@ screenshots: _deps
     done
     echo "ok: web/screenshots/"
 
-# Install npm packages when node_modules is missing or older than the lockfile.
+# Install npm packages when the lockfile changed. npm writes its own copy last, so an install that failed runs again.
 _deps:
     mkdir -p .just
-    if [ ! -d node_modules ] || [ package-lock.json -nt node_modules ]; then \
+    if [ package-lock.json -nt node_modules/.package-lock.json ]; then \
       {{nix}} npm ci > .just/deps.log 2>&1 || { tail -n 20 .just/deps.log; exit 1; }; \
     fi
