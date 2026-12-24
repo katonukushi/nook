@@ -60,7 +60,7 @@ it("says where each skill and server is used, across workspaces", async () => {
   expect(texts(root, ".notice__title")).toEqual(["github is in context in 5 workspaces, but used in none"]);
   const rows = [...root.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
   expect(rows[0]).toEqual(["github", "Nowhere", "930", "5 of 6", "Never"]);
-  expect(rows[2]).toEqual(["rail-api", "traveling, budget", "140", "2 of 6", "14 calls, 5 d ago"]);
+  expect(rows[2]).toEqual(["rail-apiin traveling, budget", "traveling, budget", "140", "2 of 6", "14 calls, 5 d ago"]);
   expect(root.querySelectorAll("tbody tr")[2]?.querySelector(".col-wide span")?.getAttribute("title")).toBe("~/workspaces/traveling\n~/workspaces/budget");
 });
 it("says that reading every workspace takes a moment, and when it failed", async () => {
@@ -71,4 +71,12 @@ it("says that reading every workspace takes a moment, and when it failed", async
     expect(root.querySelector(".empty-page")?.textContent).toContain(text);
     expect(texts(root, '[aria-selected="true"], [aria-current], .tab--open')).toContain("All workspaces");
   }
+});
+it("keeps an old answer, but says so when it could not be read again", async () => {
+  const api = createMockApi("running", 0);
+  const [context, all] = [await api.getContext(), await api.getAllWorkspaces()];
+  const root = testRoot();
+  void act(() => { render(<ContextView context={context} all={all} error="HTTP 500" now={0} tab="workspaces" onTab={() => undefined} onSession={() => undefined} />, root); });
+  expect(texts(root, ".notice__title")[0]).toBe("This may be out of date");
+  expect(root.querySelectorAll("tbody tr")).toHaveLength(6);
 });

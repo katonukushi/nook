@@ -37,7 +37,8 @@ export interface WorkspaceStoreOptions {
   readonly configFolder: string;
   readonly dataFolder: string | null;
   readonly registry: Registry;
-  readonly cleanupDays?: () => Promise<number>;
+  /** Claude Code's `cleanupPeriodDays` for a folder: a subfolder can have settings of its own. */
+  readonly cleanupDays?: (folder: string) => Promise<number>;
 }
 
 /** The first `cwd` comes within the first lines, but a large system prompt can come before it. */
@@ -70,9 +71,10 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
   const inside = folder.endsWith("/") ? folder : `${folder}/`;
   const encodedPrefix = encodeProjectFolder(inside);
 
+  const { cleanupDays } = options;
   const storeFor = (path: string): SessionStore => createSessionStore({
     folder: path, displayPath: options.display(path), label: path === folder ? null : relative(folder, path),
-    configFolder, dataFolder, registry, ...(options.cleanupDays === undefined ? {} : { cleanupDays: options.cleanupDays }),
+    configFolder, dataFolder, registry, ...(cleanupDays === undefined ? {} : { cleanupDays: () => cleanupDays(path) }),
   });
   const own = storeFor(folder);
   const stores = new Map<string, SessionStore>([[folder, own]]);
@@ -153,9 +155,12 @@ export function createWorkspaceStore(options: WorkspaceStoreOptions): WorkspaceS
     },
     records: () => own.records(),
     async allRecords() {
-      const lists: SessionRecord[] = [];
-      for (const store of await all()) lists.push(...await store.records());
-      return lists.sort((a, b) => newestFirst(a.summary, b.summary));
+      // As in the list: a transcript that is in two project folders is one session.
+      const records = new Map<SessionId, SessionRecord>();
+      for (const store of await all()) {
+        for (const record of await store.records()) if (!records.has(record.summary.id)) records.set(record.summary.id, record);
+      }
+      return [...records.values()].sort((a, b) => newestFirst(a.summary, b.summary));
     },
     backedUp() {
       const ids = new Set<SessionId>();

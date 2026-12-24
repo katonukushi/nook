@@ -57,6 +57,20 @@ describe("all workspaces", () => {
     ]);
   });
 
+  it("counts a call once when a resumed or forked session copied it", async () => {
+    const copied = [...offers(["plan"], ["maps"]), call("mcp__maps__look"), { type: "user", uuid: "typed", timestamp: AT, message: { role: "user", content: "<command-name>/plan</command-name>" } }];
+    await session("traveling", copied);
+    await session("traveling", [...copied, call("mcp__maps__look")]);
+    expect((await everywhere.read()).capabilities).toMatchObject([{ name: "maps", uses: 2 }, { name: "plan", uses: 1 }]);
+  });
+
+  it("counts every use without an id, in every file", async () => {
+    const bare: Line = { type: "assistant", timestamp: AT, message: { role: "assistant", content: [{ type: "tool_use", name: "mcp__maps__look", input: {} }] } };
+    await session("traveling", [...offers([], ["maps"]), bare]);
+    await session("budget", [...offers([], ["maps"]), bare]);
+    expect((await everywhere.read()).capabilities[0]?.uses).toBe(2);
+  });
+
   it("goes by the newest session of each workspace: what is turned off already is not in context", async () => {
     await session("traveling", offers([], ["github"]));
     await new Promise((resolve) => { setTimeout(resolve, 20); });

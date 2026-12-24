@@ -229,7 +229,7 @@ export function App({ api, mock }: AppProps): JSX.Element {
       );
     }
     if (view.kind === "settings") {
-      return settings === null ? waiting : <Settings settings={settings} sessions={sessions} preferences={preferences} onPreference={setPreference} />;
+      return settings === null ? waiting : <Settings settings={settings} sessions={sessions} preferences={preferences} now={now} onPreference={setPreference} onSession={(id) => { open({ kind: "session", id }); }} />;
     }
     if (detail?.summary.id !== view.id) return waiting;
     return (

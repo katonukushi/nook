@@ -10,8 +10,8 @@ import { open, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { isSessionId, type AllWorkspaces, type Hint, type SharedCapability } from "@nook/contract";
 import { isRecord, parseJson } from "../json.ts";
-import { collectFacts, serverOf, type Facts, type FactsCollector, type Used } from "../sessions/facts.ts";
-import { ENOUGH_SESSIONS, serversOf, tokens, usedServers } from "./report.ts";
+import { collectFacts, serverOf, type Facts, type FactsCollector, type Uses } from "../sessions/facts.ts";
+import { ENOUGH_SESSIONS, lastOf, serversOf, tokens, usedServers } from "./report.ts";
 
 export interface Everywhere {
   /** Whoever asks during a look waits for that look. */
@@ -34,7 +34,7 @@ interface Digest {
   readonly recorded: boolean;
   /** Names in the context, with the characters they take. */
   readonly offered: Readonly<Record<Kind, ReadonlyMap<string, number>>>;
-  readonly used: Readonly<Record<Kind, ReadonlyMap<string, Used>>>;
+  readonly used: Readonly<Record<Kind, ReadonlyMap<string, Uses>>>;
   /** How many tools each server brings. */
   readonly tools: ReadonlyMap<string, number>;
 }
@@ -64,7 +64,7 @@ function digestOf({ facts }: FactsCollector, talked: boolean): Digest {
     const server = serverOf(tool);
     if (server !== null) tools.set(server, (tools.get(server) ?? new Set()).add(tool));
   }
-  const used = (f: Facts): Digest["used"] => ({ server: usedServers(f), skill: new Map(f.usedSkills) });
+  const used = (f: Facts): Digest["used"] => ({ server: usedServers(f), skill: new Map([...f.usedSkills].map(([name, uses]) => [name, new Map(uses)])) });
   return {
     cwd: facts.cwd, talked, recorded: facts.instructions !== null,
     offered: { server: serversOf(facts), skill: new Map(facts.skills) }, used: used(facts),
@@ -107,7 +107,7 @@ async function isFolder(path: string): Promise<boolean> {
 
 interface Session { readonly at: number; readonly own: Digest; readonly all: readonly Digest[] }
 
-interface Row { chars: number; tools: number | null; inContext: number; uses: number; readonly usedIn: Map<string, number>; lastUsedAt: string | null }
+interface Row { chars: number; tools: number | null; inContext: number; readonly uses: Map<string, string>; readonly usedIn: Map<string, number> }
 
 export function createEverywhere(options: EverywhereOptions): Everywhere {
   const projects = join(options.configFolder, "projects");
@@ -159,7 +159,7 @@ export function createEverywhere(options: EverywhereOptions): Everywhere {
   const describe = async (): Promise<AllWorkspaces> => {
     const rows: Readonly<Record<Kind, Map<string, Row>>> = { server: new Map(), skill: new Map() };
     const row = (kind: Kind, name: string): Row => {
-      const known = rows[kind].get(name) ?? { chars: 0, tools: null, inContext: 0, uses: 0, usedIn: new Map<string, number>(), lastUsedAt: null };
+      const known = rows[kind].get(name) ?? { chars: 0, tools: null, inContext: 0, uses: new Map<string, string>(), usedIn: new Map<string, number>() };
       rows[kind].set(name, known);
       return known;
     };
@@ -169,11 +169,13 @@ export function createEverywhere(options: EverywhereOptions): Everywhere {
     for (const [folder, all] of await sessions()) {
       for (const digest of all.flatMap((s) => s.all)) {
         for (const kind of kinds) {
-          for (const [name, { count: uses, lastAt }] of digest.used[kind]) {
+          for (const [name, uses] of digest.used[kind]) {
             const r = row(kind, name);
-            r.uses += uses;
-            r.usedIn.set(folder, (r.usedIn.get(folder) ?? 0) + uses);
-            if (r.lastUsedAt === null || lastAt > r.lastUsedAt) r.lastUsedAt = lastAt;
+            for (const [id, at] of uses) {
+              if (r.uses.has(id)) continue; // Copied from the session it was resumed or forked from.
+              r.uses.set(id, at);
+              r.usedIn.set(folder, (r.usedIn.get(folder) ?? 0) + 1);
+            }
           }
         }
       }
@@ -197,8 +199,8 @@ export function createEverywhere(options: EverywhereOptions): Everywhere {
     }
     const capabilities = kinds.flatMap((kind) => [...rows[kind]]
       .filter(([, r]) => r.inContext > 0)
-      .map(([name, { usedIn, ...r }]): SharedCapability => ({
-        kind, name, ...r, usedIn: [...usedIn].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([folder]) => options.display(folder)),
+      .map(([name, { usedIn, uses, ...r }]): SharedCapability => ({
+        kind, name, ...r, uses: uses.size, lastUsedAt: lastOf(uses), usedIn: [...usedIn].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([folder]) => options.display(folder)),
       }))
       // First what is used nowhere, and of that what costs most.
       .sort((a, b) => Number(a.uses > 0) - Number(b.uses > 0) || (a.uses === 0 ? b.chars * b.inContext - a.chars * a.inContext : b.uses - a.uses) || a.name.localeCompare(b.name)));

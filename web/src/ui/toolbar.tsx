@@ -35,11 +35,19 @@ export function Tabs<T extends string>(props: { readonly label: string; readonly
   const list = useRef<HTMLElement>(null);
   // In a narrow window the tabs scroll: the open one has to be in sight.
   useEffect(() => {
-    const all = list.current?.getBoundingClientRect();
-    const tab = list.current?.querySelector(".tab--open")?.getBoundingClientRect();
-    if (list.current === null || all === undefined || tab === undefined) return;
-    if (tab.right > all.right) list.current.scrollLeft += tab.right - all.right;
-    else if (tab.left < all.left) list.current.scrollLeft -= all.left - tab.left;
+    const nav = list.current;
+    if (nav === null) return;
+    const show = (): void => {
+      const all = nav.getBoundingClientRect();
+      const tab = nav.querySelector(".tab--open")?.getBoundingClientRect();
+      if (tab === undefined) return;
+      if (tab.right > all.right) nav.scrollLeft += tab.right - all.right;
+      else if (tab.left < all.left) nav.scrollLeft -= all.left - tab.left;
+    };
+    show();
+    const resized = new ResizeObserver(show);
+    resized.observe(nav);
+    return () => { resized.disconnect(); };
   }, [open]);
   return (
     <nav ref={list} class="tabs" aria-label={label}>
