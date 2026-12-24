@@ -57,9 +57,15 @@ export function leavingNotice(leaving: NookSettings["leaving"]): { readonly kind
   };
 }
 
-/** Kinds and counts only, so it can go into a public issue. */
+/** Plain names and counts only, so it can go into a public issue: a transcript could hold any text in these fields. */
 export function healthReport({ version, health }: Pick<NookSettings, "version" | "health">): string {
-  return [`nook ${version}`, `Claude Code ${health.claudeVersion ?? "unknown"}`, ...health.kinds.map(({ kind, count }) => `${kind}: ${String(count)}`)].join("\n");
+  const plain = health.kinds.filter(({ kind }) => /^[\w-]+$/.test(kind));
+  const other = health.kinds.filter((k) => !plain.includes(k)).reduce((sum, { count }) => sum + count, 0);
+  const claude = health.claudeVersion !== null && /^[\w.+-]+$/.test(health.claudeVersion) ? health.claudeVersion : "unknown";
+  return [
+    `nook ${version}`, `Claude Code ${claude}`,
+    ...plain.map(({ kind, count }) => `${kind}: ${String(count)}`), ...(other === 0 ? [] : [`other: ${String(other)}`]),
+  ].join("\n");
 }
 
 export function Settings(props: {
