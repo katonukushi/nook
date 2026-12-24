@@ -8,6 +8,7 @@
 .table .col-number { width: 13%; text-align: right; font-variant-numeric: tabular-nums; }
 .table .col-last { width: 19%; }
 .table button:focus-visible { outline-offset: -2px; } /* The cells cut off what is outside. */
+.table__second { display: none; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
 .table__more { padding: var(--space-12) 0 0; color: var(--text-secondary); }
 .table__more:hover { color: var(--text-primary); }
 
@@ -16,4 +17,6 @@
   .table .col-wide, .table .col-number { display: none; }
   .table .col-name { width: 62%; }
   .table .col-last { width: 38%; }
+  .table__second { display: block; }
+  .table td:has(.table__second) { padding-top: var(--space-8); padding-bottom: var(--space-8); }
 }

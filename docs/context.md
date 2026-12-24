@@ -28,6 +28,8 @@ To repeat the check after a Claude Code update: make a folder in `/tmp` with the
 
 All from the transcripts, for every session that still has one:
 
+- Each call counts once, by its id: a resumed or forked session starts with copies of older lines.
+  The other tabs count the same way.
 - *Tokens at start*: the characters Claude Code put into the context, divided by four. This is an estimate, so nook says "about".
 - *Offered in*: sessions that had it in context at any time.
 - *Used*: calls in the session and in its subagents. A skill counts when Claude starts it and when you type `/name`.
