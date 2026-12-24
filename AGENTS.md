@@ -57,6 +57,7 @@ The commands to drive it: [justfile](justfile) (`just up`, `test`, `check`, ...)
 - `web/dist/` is the mock build for Cloudflare, `web/dist-server/` the build the server serves; `npm run build -w @nook/web` writes the latter.
 - `just browsers` runs the front end in Chromium, WebKit (Safari) and Firefox with an accessibility check.
   Playwright's Firefox does not start on macOS 27: use `just browsers chromium webkit` there, CI runs all three.
+  Its CI job is the only one without Nix: on Linux, WebKit and Firefox do not run inside the Nix shell. Keep its steps the same as the recipe in the justfile.
   What scrolls without a control inside takes `{...scrollable}` (`web/src/core/scrollable.ts`).
 - Tests never run the real `claude`. The rules in `context/files.ts` were checked against real runs; when Claude Code changes them, the "Checked" line under Instructions turns red. Repeat the probe in `docs/context.md` then.
 - `Agent` transcripts (`<id>/subagents/`) count for tool use and friction, but are not listed as sessions.
